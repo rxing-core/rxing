@@ -91,10 +91,10 @@ fn negative_frames(c: &mut Criterion) {
 
         group.bench_function(BenchmarkId::new("try_harder", label), |b| {
             let mut reader = MultiFormatReader::default();
+            reader.set_hints(&try_harder_hints);
             b.iter(|| {
                 let mut bm = make_bitmap(&source);
-                let res =
-                    reader.decode_with_hints(black_box(&mut bm), black_box(&try_harder_hints));
+                let res = reader.decode_with_state(black_box(&mut bm));
                 debug_assert!(res.is_err());
                 res
             });
