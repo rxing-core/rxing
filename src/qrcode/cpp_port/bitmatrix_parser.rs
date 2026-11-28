@@ -115,6 +115,9 @@ pub fn ReadFormatInformation(bitMatrix: &BitMatrix) -> Result<FormatInformation>
     // part that has to be considered separately when looking for mirrored symbols.
     // See also FormatInformation::DecodeQR
     let dimension = bitMatrix.height();
+    if dimension < 8 {
+        return Err(Exceptions::FORMAT);
+    }
     let mut formatInfoBits2 = 0;
     for y in ((dimension - 8)..=(dimension - 1)).rev() {
         // for (int y = dimension - 1; y >= dimension - 8; y--)
@@ -210,16 +213,13 @@ pub fn ReadMQRCodewords(
     let mut bitsRead = 0;
     let dimension = bitMatrix.height();
     // Read columns in pairs, from right to left
-    let mut x = dimension - 1;
+    let mut x = (dimension as i32) - 1;
     while x > 0 {
-        // for (int x = dimension - 1; x > 0; x -= 2) {
         // Read alternatingly from bottom to top then top to bottom
         for row in 0..dimension {
-            // for (int row = 0; row < dimension; row++) {
             let y = if readingUp { dimension - 1 - row } else { row };
             for col in 0..2 {
-                // for (int col = 0; col < 2; col++) {
-                let xx = x - col;
+                let xx = (x - col) as u32;
                 // Ignore bits covered by the function pattern
                 if !functionPattern.get(xx, y) {
                     // Read a bit
@@ -347,9 +347,11 @@ pub fn ReadQRCodewordsModel1(
         }
     }
 
-    result[0] &= 0xf; // ignore corner
-    if (result.len()) != version.getTotalCodewords() as usize {
+    if result.len() != version.getTotalCodewords() as usize {
         return Err(Exceptions::FORMAT);
+    }
+    if let Some(first) = result.first_mut() {
+        *first &= 0xf; // ignore corner
     }
 
     Ok(result)

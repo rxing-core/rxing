@@ -43,6 +43,9 @@ pub fn DecodeHanziSegment(
 ) -> Result<()> {
     let mut count = count;
 
+    if (count as usize).saturating_mul(13) > bits.available() {
+        return Err(Exceptions::FORMAT);
+    }
     // Each character will require 2 bytes, decode as GB2312
     // There is no ECI value for GB2312, use GB18030 which is a superset
     result.switch_encoding(CharacterSet::GB18030, false);
@@ -72,6 +75,9 @@ pub fn DecodeKanjiSegment(
     result: &mut ECIStringBuilder,
 ) -> Result<()> {
     let mut count = count;
+    if (count as usize).saturating_mul(13) > bits.available() {
+        return Err(Exceptions::FORMAT);
+    }
     // Each character will require 2 bytes. Read the characters as 2-byte pairs
     // and decode as Shift_JIS afterwards
     result.switch_encoding(CharacterSet::Shift_JIS, false);
@@ -100,6 +106,9 @@ pub fn DecodeByteSegment(
     count: u32,
     result: &mut ECIStringBuilder,
 ) -> Result<()> {
+    if (count as usize).saturating_mul(8) > bits.available() {
+        return Err(Exceptions::FORMAT);
+    }
     result.switch_encoding(CharacterSet::Unknown, false);
     result.reserve(count as usize);
 
@@ -379,6 +388,9 @@ pub fn Decode(bits: &BitMatrix) -> Result<DecoderResult<bool>> {
     let Ok(formatInfo) = ReadFormatInformation(bits) else {
         return Err(Exceptions::format_with("Invalid format information"));
     };
+    if !formatInfo.isValid() {
+        return Err(Exceptions::format_with("Invalid format information"));
+    }
 
     let Ok(pversion) = ReadVersion(bits, formatInfo.qr_type()) else {
         return Err(Exceptions::format_with("Invalid version"));

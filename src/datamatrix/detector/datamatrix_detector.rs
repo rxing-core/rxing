@@ -224,7 +224,7 @@ impl<'a> Detector<'_> {
 
         // shift points for safe transition detection.
         let mut trTop = self.transitionsBetween(pointA, pointD);
-        let mut trRight = self.transitionsBetween(pointB, pointD);
+        let mut trRight = self.transitionsBetween(pointC, pointD);
         let pointAs = Self::shiftPoint(pointA, pointB, (trRight + 1) * 4);
         let pointCs = Self::shiftPoint(pointC, pointB, (trTop + 1) * 4);
 
@@ -318,7 +318,7 @@ impl<'a> Detector<'_> {
     fn isValid(&self, p: Point) -> bool {
         p.x >= 0.0
             && p.x <= self.image.getWidth() as f32 - 1.0
-            && p.y > 0.0
+            && p.y >= 0.0
             && p.y <= self.image.getHeight() as f32 - 1.0
     }
 
@@ -339,7 +339,7 @@ impl<'a> Detector<'_> {
             point(dimensionX as f32 - 0.5, dimensionY as f32 - 0.5),
             point(0.5, dimensionY as f32 - 0.5),
         );
-        let src = Quadrilateral::new(topRight, topLeft, bottomRight, bottomLeft);
+        let src = Quadrilateral::new(topLeft, topRight, bottomRight, bottomLeft);
 
         let (res, _) = sampler.sample_grid_detailed(image, dimensionX, dimensionY, dst, src)?;
         Ok(res)

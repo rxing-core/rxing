@@ -17,8 +17,7 @@
 use crate::{
     BarcodeFormat, Binarizer, BinaryBitmap, DecodeHints, ImmutableReader, RXingResult,
     RXingResultMetadataType, RXingResultMetadataValue, Reader,
-    common::{DecoderRXingResult, DetectorRXingResult, Result},
-    exceptions::Exceptions,
+    common::{DetectorRXingResult, Result},
 };
 
 use super::{decoder, detector::Detector};
@@ -72,19 +71,20 @@ impl AztecReader {
         // let formatException = None;
         let mut detector = Detector::new(image.get_black_matrix());
 
-        //  try {
-
-        let detectorRXingResult = if let Ok(det) = detector.detect(false) {
-            det
-        } else if let Ok(det) = detector.detect(true) {
-            det
-        } else {
-            return Err(Exceptions::NOT_FOUND);
+        let (detectorRXingResult, decoderRXingResult) = match detector
+            .detect(false)
+            .and_then(|det| decoder::decode(&det).map(|dec| (det, dec)))
+        {
+            Ok(pair) => pair,
+            Err(_) => {
+                let det = detector.detect(true)?;
+                let dec = decoder::decode(&det)?;
+                (det, dec)
+            }
         };
 
         let points = detectorRXingResult.getPoints();
         let reader_init = detectorRXingResult.isReaderInit();
-        let decoderRXingResult: DecoderRXingResult = decoder::decode(&detectorRXingResult)?;
         // } catch (NotFoundException e) {
         //   notFoundException = e;
         // } catch (FormatException e) {

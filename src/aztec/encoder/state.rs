@@ -72,9 +72,9 @@ impl State {
     }
 
     pub fn appendFLGn(self, eci: Eci) -> Result<Self> {
-        let bit_count = self.bit_count;
-        let mode = self.mode;
         let result = self.shiftAndAppend(HighLevelEncoder::MODE_PUNCT as u32, 0); // 0: FLG(n)
+        let bit_count = result.bit_count;
+        let mode = result.mode;
         let mut token = result.token;
         let mut bits_added = 3;
         /*if eci < 0 {

@@ -96,7 +96,8 @@ pub fn encode_with_charset(
         encode_bytes_with_charset(&bytes, minECCPercent, userSpecifiedLayers, charset)
     } else {
         Err(Exceptions::illegal_argument_with(format!(
-            "'{data}' cannot be encoded as ISO_8859_1"
+            "'{data}' cannot be encoded as {}",
+            charset.get_charset_name()
         )))
     }
 }
@@ -154,8 +155,10 @@ pub fn encode_bytes_with_charset(
     let bits = HighLevelEncoder::with_charset(data.into(), charset).encode()?;
 
     // stuff bits and choose symbol size
-    let ecc_bits = bits.get_size() as u32 * min_eccpercent / 100 + 11;
-    let total_size_bits = bits.get_size() as u32 + ecc_bits;
+    let ecc_bits = ((bits.get_size() as u64).saturating_mul(min_eccpercent as u64) / 100)
+        .saturating_add(11)
+        .min(u32::MAX as u64) as u32;
+    let total_size_bits = (bits.get_size() as u32).saturating_add(ecc_bits);
     let mut compact;
     let mut layers: u32;
     let mut total_bits_in_layer_var;
@@ -163,7 +166,7 @@ pub fn encode_bytes_with_charset(
     let mut stuffed_bits;
     if user_specified_layers != DEFAULT_AZTEC_LAYERS {
         compact = user_specified_layers < 0;
-        layers = i32::abs(user_specified_layers) as u32;
+        layers = user_specified_layers.unsigned_abs();
         if layers
             > (if compact {
                 MAX_NB_BITS_COMPACT
@@ -372,6 +375,11 @@ pub fn generateModeMessage(
     layers: u32,
     messageSizeInWords: u32,
 ) -> Result<BitArray> {
+    if layers == 0 || messageSizeInWords == 0 {
+        return Err(Exceptions::illegal_argument_with(
+            "Aztec layers and messageSizeInWords must be at least 1",
+        ));
+    }
     let mut mode_message = BitArray::new();
     if compact {
         mode_message.appendBits(layers as BitFieldBaseType - 1, 2)?;

@@ -95,12 +95,13 @@ pub fn decode(
             Mode::ECI => {
                 // Count doesn't apply to ECI
                 let value = parseECIValue(&mut bits)?;
-                currentCharacterSetECI = CharacterSet::from(value).into(); //CharacterSet::get_character_set_by_eci(value).ok();
-                if currentCharacterSetECI.is_none() {
+                let cs = CharacterSet::from(value);
+                if cs == CharacterSet::Unknown {
                     return Err(Exceptions::format_with(format!(
                         "Value of {value} not valid"
                     )));
                 }
+                currentCharacterSetECI = Some(cs);
             }
             Mode::HANZI => {
                 // First handle Hanzi mode which does not start with character count
@@ -156,7 +157,7 @@ pub fn decode(
         bytes.to_owned(),
         result.build_result().to_string(),
         byteSegments.to_vec(),
-        format!("{}", u8::from(ecLevel)),
+        ecLevel.to_string(),
         symbolSequence,
         parityData,
         symbologyModifier,

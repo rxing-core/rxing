@@ -134,7 +134,7 @@ impl HighLevelEncoder {
         //   CHAR_MAP[MODE_MIXED][mixedTable[i]] = i;
         // }
         let punct_table = [
-            b'\0', b'\r', b'\0', b'\0', b'\0', b'\0', b'!', b'\'', b'#', b'$', b'%', b'&', b'\'',
+            b'\0', b'\r', b'\0', b'\0', b'\0', b'\0', b'!', b'"', b'#', b'$', b'%', b'&', b'\'',
             b'(', b')', b'*', b'+', b',', b'-', b'.', b'/', b':', b';', b'<', b'=', b'>', b'?',
             b'[', b']', b'{', b'}',
         ];

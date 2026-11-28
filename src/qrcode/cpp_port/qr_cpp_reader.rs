@@ -218,10 +218,13 @@ impl QrReader {
         let module_size =
             fpSet.tl.distance(fpSet.tr).max(fpSet.tl.distance(fpSet.bl)) / (dimension - 7) as f32;
 
+        const MAX_DILATION_RADIUS: u32 = 32;
+        const MAX_DILATED_CACHE_ENTRIES: usize = 8;
+
         let mut last_radius = 0;
         for fraction in DILATION_MODULE_FRACTIONS {
             let radius = (module_size * fraction).round() as u32;
-            if radius == 0 || radius == last_radius {
+            if radius == 0 || radius > MAX_DILATION_RADIUS || radius == last_radius {
                 continue;
             }
             last_radius = radius;
@@ -229,6 +232,9 @@ impl QrReader {
             let idx = match cache.iter().position(|(r, _)| *r == radius) {
                 Some(idx) => idx,
                 None => {
+                    if cache.len() >= MAX_DILATED_CACHE_ENTRIES {
+                        continue;
+                    }
                     cache.push((radius, dilate(binImg, radius)?));
                     cache.len() - 1
                 }
@@ -434,9 +440,7 @@ impl QrReader {
             {
                 detectorResult = DetectPureRMQR(binImg);
             }
-        }
-
-        if detectorResult.is_err() {
+        } else {
             for decode_function in [DetectPureQR, DetectPureMQR, DetectPureRMQR] {
                 detectorResult = decode_function(binImg);
                 if detectorResult.is_ok() {
@@ -500,14 +504,14 @@ fn dilate(image: &BitMatrix, radius: u32) -> Option<BitMatrix> {
 fn dilate_line(len: u32, radius: u32, get: impl Fn(u32) -> bool, mut set: impl FnMut(u32)) {
     let mut last_set: Option<u32> = None;
     // Scan ahead by `radius` so `last_set` covers [i - radius, i + radius].
-    for lead in 0..len + radius {
+    for lead in 0..len.saturating_add(radius) {
         if lead < len && get(lead) {
             last_set = Some(lead);
         }
         let Some(i) = lead.checked_sub(radius) else {
             continue;
         };
-        if last_set.is_some_and(|s| s + radius >= i) {
+        if last_set.is_some_and(|s| s.saturating_add(radius) >= i) {
             set(i);
         }
     }

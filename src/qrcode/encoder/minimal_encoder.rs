@@ -287,17 +287,15 @@ impl MinimalEncoder {
         let mut start = 0;
         let mut end = self.encoders.len();
         let priorityEncoderIndex = self.encoders.getPriorityEncoderIndex();
-        if priorityEncoderIndex.is_some()
+        if let Some(pei) = priorityEncoderIndex
+            && let Some(first_str) = self.stringToEncode.get(from)
             && self
                 .encoders
-                .canEncode(
-                    &self.stringToEncode[from],
-                    priorityEncoderIndex.ok_or(Exceptions::FORMAT)?,
-                )
+                .canEncode(first_str, pei)
                 .ok_or(Exceptions::FORMAT)?
         {
-            start = priorityEncoderIndex.ok_or(Exceptions::FORMAT)?;
-            end = priorityEncoderIndex.ok_or(Exceptions::FORMAT)? + 1;
+            start = pei;
+            end = pei + 1;
         }
 
         for i in start..end {
@@ -322,8 +320,8 @@ impl MinimalEncoder {
                             1,
                             previous.clone(),
                             version,
-                            self.encoders.clone(),
-                            self.stringToEncode.clone(),
+                            &self.encoders,
+                            &self.stringToEncode,
                         )
                         .ok_or(Exceptions::WRITER)?,
                     )),
@@ -346,8 +344,8 @@ impl MinimalEncoder {
                         1,
                         previous.clone(),
                         version,
-                        self.encoders.clone(),
-                        self.stringToEncode.clone(),
+                        &self.encoders,
+                        &self.stringToEncode,
                     )
                     .ok_or(Exceptions::WRITER)?,
                 )),
@@ -383,8 +381,8 @@ impl MinimalEncoder {
                         },
                         previous.clone(),
                         version,
-                        self.encoders.clone(),
-                        self.stringToEncode.clone(),
+                        &self.encoders,
+                        &self.stringToEncode,
                     )
                     .ok_or(Exceptions::WRITER)?,
                 )),
@@ -428,8 +426,8 @@ impl MinimalEncoder {
                         },
                         previous,
                         version,
-                        self.encoders.clone(),
-                        self.stringToEncode.clone(),
+                        &self.encoders,
+                        &self.stringToEncode,
                     )
                     .ok_or(Exceptions::WRITER)?,
                 )),
@@ -628,8 +626,8 @@ impl Edge {
         characterLength: u32,
         previous: Option<Arc<Edge>>,
         version: VersionRef,
-        encoders: ECIEncoderSet,
-        stringToEncode: Vec<String>,
+        encoders: &ECIEncoderSet,
+        stringToEncode: &[String],
     ) -> Option<Self> {
         let nci = if mode == Mode::BYTE || previous.is_none() {
             charsetEncoderIndex
@@ -650,9 +648,9 @@ impl Edge {
                     0
                 };
 
-                let needECI = mode == Mode::BYTE &&
-                          (previous.is_none() && nci != 0) || // at the beginning and charset is not ISO-8859-1
-                          (previous.is_some() && nci != previous.as_ref()?.charsetEncoderIndex);
+                let needECI = mode == Mode::BYTE
+                    && ((previous.is_none() && nci != 0) // at the beginning and charset is not ISO-8859-1
+                        || (previous.is_some() && nci != previous.as_ref()?.charsetEncoderIndex));
 
                 if previous.is_none() || mode != previous.as_ref()?.mode || needECI {
                     size += 4 + mode.getCharacterCountBits(version) as u32;
@@ -712,9 +710,11 @@ impl RXingResultList {
             length += loop_current.characterLength;
             let previous = current.as_ref()?.previous.clone();
 
-            let needECI = loop_current.mode == Mode::BYTE &&
-          (previous.is_none() && loop_current.charsetEncoderIndex != 0) || // at the beginning and charset is not ISO-8859-1
-          (previous.is_some() && loop_current.charsetEncoderIndex != previous.as_ref()?.charsetEncoderIndex);
+            let needECI = loop_current.mode == Mode::BYTE
+                && ((previous.is_none() && loop_current.charsetEncoderIndex != 0) // at the beginning and charset is not ISO-8859-1
+                    || (previous.is_some()
+                        && loop_current.charsetEncoderIndex
+                            != previous.as_ref()?.charsetEncoderIndex));
 
             if needECI {
                 containsECI = true;
@@ -747,14 +747,16 @@ impl RXingResultList {
             current = previous;
         }
 
-        // prepend FNC1 if needed. If the bits contain an ECI then the FNC1 must be preceeded by an ECI.
-        // If there is no ECI at the beginning then we put an ECI to the default charset (ISO-8859-1)
+        // prepend FNC1 if needed. If the bits contain an ECI then the FNC1 must be preceded by an ECI.
+        // If there is no ECI at the beginning then we put an ECI to the default charset (ISO-8859-1).
+        // Note: `list` is currently in reverse order (the first segment of the QR code is `list.last()`),
+        // and will be reversed below.
         if isGS1 {
-            if let Some(first) = list.first()
+            if let Some(first) = list.last()
                 && first.mode != Mode::ECI
                 && containsECI
             {
-                // prepend a default character set ECI
+                // prepend a default character set ECI (becomes first after reverse)
                 list.push(RXingResultNode::new(
                     Mode::ECI,
                     0,
@@ -766,29 +768,25 @@ impl RXingResultList {
                 ));
             }
 
-            if let Some(first) = list.first() {
-                // prepend or insert a FNC1_FIRST_POSITION after the ECI (if any)
-                if first.mode != Mode::ECI {
-                    //&& containsECI {
-                    list.insert(
-                        if first.mode != Mode::ECI {
-                            //first
-                            list.len()
-                        } else {
-                            //second
-                            list.len() - 1
-                        },
-                        RXingResultNode::new(
-                            Mode::FNC1_FIRST_POSITION,
-                            0,
-                            0,
-                            0,
-                            encoders,
-                            stringToEncode,
-                            version,
-                        ),
-                    );
-                }
+            if let Some(first) = list.last() {
+                // prepend FNC1_FIRST_POSITION, or insert it immediately after a leading ECI
+                let insert_pos = if first.mode != Mode::ECI {
+                    list.len()
+                } else {
+                    list.len() - 1
+                };
+                list.insert(
+                    insert_pos,
+                    RXingResultNode::new(
+                        Mode::FNC1_FIRST_POSITION,
+                        0,
+                        0,
+                        0,
+                        encoders,
+                        stringToEncode,
+                        version,
+                    ),
+                );
             }
         }
 

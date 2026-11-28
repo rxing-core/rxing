@@ -232,8 +232,15 @@ impl DataMatrixWriter {
     ) -> Result<BitMatrix> {
         let matrixWidth = matrix.getWidth();
         let matrixHeight = matrix.getHeight();
-        let paddedWidth = matrixWidth + (margins * 2);
-        let paddedHeight = matrixHeight + (margins * 2);
+        let margins2 = margins
+            .checked_mul(2)
+            .ok_or_else(|| Exceptions::illegal_argument_with("Margin overflow"))?;
+        let paddedWidth = matrixWidth
+            .checked_add(margins2)
+            .ok_or_else(|| Exceptions::illegal_argument_with("Width overflow"))?;
+        let paddedHeight = matrixHeight
+            .checked_add(margins2)
+            .ok_or_else(|| Exceptions::illegal_argument_with("Height overflow"))?;
         let outputWidth = reqWidth.max(paddedWidth);
         let outputHeight = reqHeight.max(paddedHeight);
 
@@ -250,7 +257,7 @@ impl DataMatrixWriter {
             topPadding = 0;
             output = BitMatrix::new(matrixWidth, matrixHeight)?;
         } else {
-            output = BitMatrix::new(reqWidth, reqHeight)?;
+            output = BitMatrix::new(outputWidth, outputHeight)?;
         }
 
         output.clear();

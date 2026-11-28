@@ -217,6 +217,7 @@ fn locate_aztec_center(image: &BitMatrix, p: Point, spread: i32) -> Option<Bulls
 /// Scans the image row by row for Aztec center (bullseye) patterns, like zxing-cpp's
 /// `AZDetector`'s `FindFinderPatterns`.
 pub fn find_bullseye_candidates(image: &BitMatrix) -> Vec<BullseyeCandidate> {
+    const MAX_BULLSEYE_CANDIDATES: usize = 64;
     let mut res: Vec<BullseyeCandidate> = Vec::new();
     let (width, height) = (image.getWidth(), image.getHeight());
     if width < 15 || height < 15 {
@@ -276,6 +277,9 @@ pub fn find_bullseye_candidates(image: &BitMatrix) -> Vec<BullseyeCandidate> {
                         .any(|old| Point::distance(c.p, old.p) < old.size as f32 / 2.0)
                 {
                     res.push(c);
+                    if res.len() >= MAX_BULLSEYE_CANDIDATES {
+                        return res;
+                    }
                 }
             }
             x0 += runs[i] + runs[i + 1];

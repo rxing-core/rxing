@@ -429,7 +429,7 @@ impl<'a> FinderPatternFinder<'_> {
         // the original, assume it's a false positive
         let stateCountTotal = crossCheckStateCount.iter().sum::<u32>();
 
-        if 5 * (stateCountTotal as i64 - originalStateCountTotal as i64)
+        if 5 * (stateCountTotal as i64 - originalStateCountTotal as i64).abs()
             >= 2 * originalStateCountTotal as i64
         {
             return f32::NAN;
@@ -517,7 +517,7 @@ impl<'a> FinderPatternFinder<'_> {
         // the original, assume it's a false positive
         let stateCountTotal = crossCheckStateCount.iter().sum::<u32>();
 
-        if 5 * (stateCountTotal as i64 - originalStateCountTotal as i64)
+        if 5 * (stateCountTotal as i64 - originalStateCountTotal as i64).abs()
             >= originalStateCountTotal as i64
         {
             return f32::NAN;
@@ -701,8 +701,7 @@ impl<'a> FinderPatternFinder<'_> {
 
         self.possibleCenters.sort_unstable_by(|x, y| {
             x.getEstimatedModuleSize()
-                .partial_cmp(&y.getEstimatedModuleSize())
-                .unwrap_or(std::cmp::Ordering::Less) // we are making a weird assumption that uncomparable items are result in Less
+                .total_cmp(&y.getEstimatedModuleSize())
         });
 
         let mut distortion = f64::MAX;

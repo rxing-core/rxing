@@ -549,17 +549,19 @@ impl<'a> Detector<'_> {
         let mut result = 0;
 
         let d = Self::distance(p1, p2);
+        if d <= 0.0 || !d.is_finite() || size == 0 {
+            return 0;
+        }
         let module_size = d / size as f32;
         let px = p1.x;
         let py = p1.y;
         let dx = module_size * (p2.x - p1.x) / d;
         let dy = module_size * (p2.y - p1.y) / d;
         for i in 0..size {
-            // for (int i = 0; i < size; i++) {
-            if self.image.get(
-                (px + i as f32 * dx).round() as u32,
-                (py + i as f32 * dy).round() as u32,
-            ) {
+            if self.image.get_point(Point::new(
+                (px + i as f32 * dx).round(),
+                (py + i as f32 * dy).round(),
+            )) {
                 result |= 1 << (size - i - 1);
             }
         }
@@ -572,26 +574,25 @@ impl<'a> Detector<'_> {
      */
     fn is_white_or_black_rectangle(&self, p1: &Point, p2: &Point, p3: &Point, p4: &Point) -> bool {
         let corr = 3.0;
+        let max_x = (self.image.getWidth() as f32 - 1.0).max(0.0);
+        let max_y = (self.image.getHeight() as f32 - 1.0).max(0.0);
 
         let p1 = Point::new(
-            0_f32.max(p1.x - corr),
-            (self.image.getHeight() as f32 - 1.0).min(p1.y + corr),
+            (p1.x - corr).clamp(0.0, max_x),
+            (p1.y + corr).clamp(0.0, max_y),
         );
-        // let p1 =  point(Math.max(0, p1.getX() - corr), Math.min(image.getHeight() - 1, p1.getY() + corr));
-        let p2 = Point::new(0_f32.max(p2.x - corr), 0_f32.max(p2.y - corr));
-        // let p2 =  point(Math.max(0, p2.getX() - corr), Math.max(0, p2.getY() - corr));
+        let p2 = Point::new(
+            (p2.x - corr).clamp(0.0, max_x),
+            (p2.y - corr).clamp(0.0, max_y),
+        );
         let p3 = Point::new(
-            (self.image.getWidth() as f32 - 1.0).min(p3.x + corr),
-            0_f32.max((self.image.getHeight() as f32 - 1.0).min(p3.y - corr)),
+            (p3.x + corr).clamp(0.0, max_x),
+            (p3.y - corr).clamp(0.0, max_y),
         );
-        //  let p3 =  point(Math.min(image.getWidth() - 1, p3.getX() + corr),
-        //  Math.max(0, Math.min(image.getHeight() - 1, p3.getY() - corr)));
         let p4 = Point::new(
-            (self.image.getWidth() as f32 - 1.0).min(p4.x + corr),
-            (self.image.getHeight() as f32 - 1.0).min(p4.y + corr),
+            (p4.x + corr).clamp(0.0, max_x),
+            (p4.y + corr).clamp(0.0, max_y),
         );
-        //  let p4 =  point(Math.min(image.getWidth() - 1, p4.getX() + corr),
-        //  Math.min(image.getHeight() - 1, p4.getY() + corr));
 
         let c_init = self.get_color(p4, p1);
 

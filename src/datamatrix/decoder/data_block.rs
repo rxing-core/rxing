@@ -64,6 +64,17 @@ impl DataBlock {
             .iter()
             .fold(0, |acc, ecBlock| acc + ecBlock.getCount() as usize);
 
+        let expected_total_codewords: usize = ecBlockArray
+            .iter()
+            .map(|ecBlock| {
+                ecBlock.getCount() as usize
+                    * (ecBlocks.getECCodewords() as usize + ecBlock.getDataCodewords() as usize)
+            })
+            .sum();
+        if rawCodewords.len() != expected_total_codewords {
+            return Err(Exceptions::ILLEGAL_ARGUMENT);
+        }
+
         // Now establish DataBlocks of the appropriate size and number of data codewords
         let mut result = Vec::with_capacity(totalBlocks);
         let mut numRXingResultBlocks: usize = 0;

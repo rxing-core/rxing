@@ -106,7 +106,7 @@ fn get_encoded_data(corrected_bits: &[bool]) -> Result<String> {
 
     // Final decoded string result
     // (correctedBits-5) / 4 is an upper bound on the size (all-digit result)
-    let mut result = String::with_capacity((corrected_bits.len() - 5) / 4);
+    let mut result = String::with_capacity(corrected_bits.len().saturating_sub(5) / 4);
 
     // Intermediary buffer of decoded bytes, which is decoded into a string and flushed
     // when character encoding changes (ECI) or input ends.
@@ -388,11 +388,7 @@ fn correct_bits(
         // let data_word = data_words[i];
         if *data_word == 1 || *data_word == mask - 1 {
             // next codewordSize-1 bits are all zeros or all ones
-            corrected_bits.splice(
-                index..index + codeword_size - 1,
-                vec![*data_word > 1; codeword_size - 1],
-            );
-            // Arrays.fill(correctedBits, index, index + codewordSize - 1, dataWord > 1);
+            corrected_bits[index..index + codeword_size - 1].fill(*data_word > 1);
             index += codeword_size - 1;
         } else {
             for bit in (0..codeword_size).rev() {

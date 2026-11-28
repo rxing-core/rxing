@@ -89,11 +89,18 @@ pub fn encode_with_hints(
     if has_compaction_hint {
         mode = Mode::BYTE;
 
-        // dbg!("consider this a huge risk, not sure if it should be defaulting to default");
-        let priority_encoding = encoding; //if encoding.name() == DEFAULT_BYTE_MODE_ENCODING.name()  {None} else {Some(encoding)};
+        let requested_version = if let Some(version_str) = &hints.QrVersion {
+            let version_num = version_str
+                .parse::<u32>()
+                .map_err(|e| Exceptions::parse_with(format!("could not parse {version_str}: {e}")))?;
+            Some(Version::getVersionForNumber(version_num)?)
+        } else {
+            None
+        };
+        let priority_encoding = encoding;
         let rn = MinimalEncoder::encode_with_details(
             content,
-            None,
+            requested_version,
             priority_encoding,
             has_gs1_format_hint,
             ec_level,
@@ -335,9 +342,8 @@ fn chooseMaskPattern(
     let mut best_mask_pattern = -1;
     // We try all mask patterns to choose the best one.
     for maskPattern in 0..QRCode::NUM_MASK_PATTERNS {
-        let mut matrix = matrix.clone();
-        matrix_util::buildMatrix(bits, ec_level, version, maskPattern, &mut matrix)?;
-        let penalty = calculateMaskPenalty(&matrix);
+        matrix_util::buildMatrix(bits, ec_level, version, maskPattern, matrix)?;
+        let penalty = calculateMaskPenalty(matrix);
         if penalty < min_penalty {
             min_penalty = penalty;
             best_mask_pattern = maskPattern;
@@ -615,15 +621,22 @@ pub fn appendBytes(
 }
 
 pub fn appendNumericBytes(content: &str, bits: &mut BitArray) -> Result<()> {
-    let length = content.len();
+    let digits: Vec<u8> = content
+        .chars()
+        .map(|c| {
+            c.to_digit(10)
+                .map(|d| d as u8)
+                .ok_or(Exceptions::WRITER)
+        })
+        .collect::<Result<_>>()?;
+    let length = digits.len();
     let mut i = 0;
-    let content_byte_cache: Vec<u8> = content.chars().map(|c| c as u8).collect();
     while i < length {
-        let num1 = content_byte_cache[i] - b'0';
+        let num1 = digits[i];
         if i + 2 < length {
             // Encode three numeric letters in ten bits.
-            let num2 = content_byte_cache[i + 1] - b'0';
-            let num3 = content_byte_cache[i + 2] - b'0';
+            let num2 = digits[i + 1];
+            let num3 = digits[i + 2];
             bits.appendBits(
                 num1 as BitFieldBaseType * 100
                     + num2 as BitFieldBaseType * 10
@@ -633,7 +646,7 @@ pub fn appendNumericBytes(content: &str, bits: &mut BitArray) -> Result<()> {
             i += 3;
         } else if i + 1 < length {
             // Encode two numeric letters in seven bits.
-            let num2 = content_byte_cache[i + 1] - b'0';
+            let num2 = digits[i + 1];
             bits.appendBits(num1 as BitFieldBaseType * 10 + num2 as BitFieldBaseType, 7)?;
             i += 2;
         } else {
@@ -646,8 +659,8 @@ pub fn appendNumericBytes(content: &str, bits: &mut BitArray) -> Result<()> {
 }
 
 pub fn appendAlphanumericBytes(content: &str, bits: &mut BitArray) -> Result<()> {
-    let length = content.len();
     let content_byte_cache: Vec<u32> = content.chars().map(|c| c as u32).collect();
+    let length = content_byte_cache.len();
     let mut i = 0;
     while i < length {
         let code1 = getAlphanumericCode(content_byte_cache[i]);
@@ -689,6 +702,9 @@ pub fn appendKanjiBytes(content: &str, bits: &mut BitArray) -> Result<()> {
         .map_err(|e| Exceptions::writer_with(format!("error {e}")))?;
     if bytes.len() % 2 != 0 {
         return Err(Exceptions::writer_with("Kanji byte size not even"));
+    }
+    if bytes.is_empty() {
+        return Ok(());
     }
     let max_i = bytes.len() - 1; // bytes.length must be even
     let mut i = 0;

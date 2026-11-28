@@ -171,8 +171,12 @@ impl C40Encoder {
         encodeChar: &dyn Fn(char, &mut String) -> u32,
     ) -> u32 {
         let count = buffer.chars().count();
-        // buffer.delete(count - lastCharSize, count);
-        buffer.replace_range((count - lastCharSize as usize)..count, "");
+        let remove_len = (lastCharSize as usize).min(count);
+        let byte_start = buffer
+            .char_indices()
+            .nth(count - remove_len)
+            .map_or(buffer.len(), |(idx, _)| idx);
+        buffer.truncate(byte_start);
         context.pos -= 1;
         let c = context.getCurrentChar();
         let lastCharSize = encodeChar(c, removed);
@@ -275,14 +279,14 @@ impl C40Encoder {
             sb.push((c as u8 - 91 + 22) as char);
             return 2;
         }
-        if (c as u8) <= 127 {
+        if (c as u32) <= 127 {
             sb.push('\u{2}'); //Shift 3 Set
             sb.push((c as u8 - 96) as char);
             return 2;
         }
         sb.push_str("\u{1}\u{001e}"); //Shift 2, Upper Shift
         let mut len = 2;
-        len += Self::encodeChar_c40((c as u8 - 128) as char, sb);
+        len += Self::encodeChar_c40(((c as u32).saturating_sub(128) & 0x7f) as u8 as char, sb);
 
         len
     }

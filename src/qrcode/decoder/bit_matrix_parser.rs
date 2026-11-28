@@ -134,7 +134,7 @@ impl BitMatrixParser {
         // Hmm, failed. Try bottom left: 6 wide by 3 tall
         versionBits = 0;
         for i in (0..=5).rev() {
-            for j in (ijMin..(dimension - 5)).rev() {
+            for j in (ijMin..(dimension - 8)).rev() {
                 versionBits = self.copyBit(i, j, versionBits);
             }
         }

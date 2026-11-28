@@ -126,10 +126,10 @@ impl Decoder {
             let mut codewordBytes = dataBlock.getCodewords().to_vec();
             let numDataCodewords = dataBlock.getNumDataCodewords() as usize;
             let errors_corrected = self.correctErrors(&mut codewordBytes, numDataCodewords as u32);
-            if errors_corrected.is_err() && !fix259 {
+            if errors_corrected.is_err() && !fix259 && version.getVersionNumber() == 24 {
                 return self.perform_decode(bits, true, is_flipped);
-            } else if errors_corrected.is_err() {
-                return Err(errors_corrected.err().unwrap());
+            } else if let Err(err) = errors_corrected {
+                return Err(err);
             }
             for i in 0..numDataCodewords {
                 // for (int i = 0; i < numDataCodewords; i++) {

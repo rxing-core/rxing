@@ -95,13 +95,13 @@ pub fn isExtendedASCII(ch: char, fnc1: Option<char>) -> bool {
     } else {
         true
     };
-    is_fnc1 && ch as u8 >= 128 //&& ch as u8 <= 255
-    // return ch != fnc1 && ch as u8 >= 128 && ch as u8 <= 255;
+    let code = ch as u32;
+    is_fnc1 && (128..=255).contains(&code)
 }
 
 #[inline]
 fn isInC40Shift1Set(ch: char) -> bool {
-    ch as u8 <= 31
+    (ch as u32) <= 31
 }
 
 fn isInC40Shift2Set(ch: char, fnc1: Option<char>) -> bool {
@@ -649,7 +649,7 @@ const SQUARE_CODEWORD_CAPACITIES: [u32; 24] = [
     3, 5, 8, 12, 18, 22, 30, 36, 44, 62, 86, 114, 144, 174, 204, 280, 368, 456, 576, 696, 816,
     1050, 1304, 1558,
 ];
-const RECTANGULAR_CODEWORD_CAPACITIES: [u32; 6] = [5, 10, 16, 33, 32, 49];
+const RECTANGULAR_CODEWORD_CAPACITIES: [u32; 6] = [5, 10, 16, 22, 32, 49];
 
 struct Edge {
     input: Arc<Input>,
@@ -959,7 +959,7 @@ impl Edge {
      * minimal number of codewords.
      **/
     pub fn getCodewordsRemaining(&self, minimum: u32) -> u32 {
-        Self::getMinSymbolSize(self, minimum) - minimum
+        Self::getMinSymbolSize(self, minimum).saturating_sub(minimum)
     }
 
     #[inline]
@@ -1345,20 +1345,11 @@ impl RXingResult {
             bytesAL.push(Self::randomize253State(bytesAL.len() as u32 + 1) as u8);
         }
 
-        let mut bytes = vec![0u8; bytesAL.len()];
-        // for (i, byte) in bytes.iter_mut().enumerate() {
-        //     // for (int i = 0; i < bytes.length; i++) {
-        //     *byte = *bytesAL.get(i).unwrap();
-        // }
-        bytes[..].copy_from_slice(&bytesAL[..]);
-
-        Ok(Self { bytes })
+        Ok(Self { bytes: bytesAL })
     }
 
     pub fn prepend(bytes: &[u8], into: &mut Vec<u8>) -> usize {
-        for byte in bytes.iter().rev() {
-            into.insert(0, *byte);
-        }
+        into.splice(0..0, bytes.iter().copied());
         bytes.len()
     }
 

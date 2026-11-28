@@ -635,7 +635,7 @@ fn decodeAnsiX12Segment(bits: &mut BitSource, result: &mut ECIStringBuilder) -> 
 }
 
 fn parseTwoBytes(firstByte: u32, secondByte: u32, result: &mut [u32]) {
-    let mut fullBitValue = (firstByte << 8) + secondByte - 1;
+    let mut fullBitValue = ((firstByte << 8) + secondByte).saturating_sub(1);
     let mut temp = fullBitValue / 1600;
     result[0] = temp;
     fullBitValue -= temp * 1600;
@@ -736,23 +736,32 @@ fn decodeBase256Segment(
  */
 fn decodeECISegment(bits: &mut BitSource, result: &mut ECIStringBuilder) -> Result<bool> {
     let firstByte = bits.readBits(8)?;
+    if firstByte == 0 {
+        return Err(Exceptions::FORMAT);
+    }
     if firstByte <= 127 {
         result.append_eci(Eci::from(firstByte - 1));
         return Ok(true);
     }
 
     let secondByte = bits.readBits(8)?;
+    if secondByte == 0 {
+        return Err(Exceptions::FORMAT);
+    }
     if firstByte <= 191 {
-        result.append_eci(Eci::from((firstByte - 128) * 254 + 127 + secondByte - 1));
-        return Ok((firstByte - 128) * 254 + 127 + secondByte - 1 <= 899);
+        let eci_val = (firstByte - 128) * 254 + 127 + (secondByte - 1);
+        result.append_eci(Eci::from(eci_val));
+        return Ok(eci_val <= 899);
     }
 
     let thirdByte = bits.readBits(8)?;
+    if thirdByte == 0 {
+        return Err(Exceptions::FORMAT);
+    }
 
-    result.append_eci(Eci::from(
-        (firstByte - 192) * 64516 + 16383 + (secondByte - 1) * 254 + thirdByte - 1,
-    ));
-    Ok((firstByte - 192) * 64516 + 16383 + (secondByte - 1) * 254 + thirdByte - 1 <= 899)
+    let eci_val = (firstByte - 192) * 64516 + 16383 + (secondByte - 1) * 254 + (thirdByte - 1);
+    result.append_eci(Eci::from(eci_val));
+    Ok(eci_val <= 899)
 }
 
 /**

@@ -551,7 +551,8 @@ pub const fn isDigit(ch: char) -> bool {
 
 #[inline]
 pub fn isExtendedASCII(ch: char) -> bool {
-    (ch as u8) >= 128 //&& (ch as u8) <= 255
+    let code = ch as u32;
+    (128..=255).contains(&code)
 }
 
 pub fn isNativeC40(ch: char) -> bool {
