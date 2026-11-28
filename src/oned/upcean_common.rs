@@ -55,7 +55,7 @@ pub fn getStandardUPCEANChecksum(s: &[char]) -> Result<u32> {
 
         i -= 2;
     }
-    Ok(((1000 - sum) % 10) as u32)
+    Ok(((10 - (sum % 10)) % 10) as u32)
 }
 
 /**
@@ -66,6 +66,9 @@ pub fn getStandardUPCEANChecksum(s: &[char]) -> Result<u32> {
  */
 pub fn convertUPCEtoUPCA(upce: &str) -> Option<String> {
     let upce = upce.chars().collect::<Vec<_>>();
+    if upce.len() < 7 {
+        return None;
+    }
     let upceChars = &upce[1..7];
 
     let mut result = Vec::with_capacity(12);

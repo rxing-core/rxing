@@ -43,7 +43,7 @@ const FLD_INTERIOR: ModulusGF<MODULUS> = ModulusGF::new(3);
  * @return number of errors
  * @throws ChecksumException if errors cannot be corrected, maybe because of too many errors
  */
-pub fn decode(received: &mut [u32], numECCodewords: u32, erasures: &mut [u32]) -> Result<usize> {
+pub fn decode(received: &mut [u32], numECCodewords: u32, _erasures: &mut [u32]) -> Result<usize> {
     const FIELD: &ModulusGF<MODULUS> = &FLD_INTERIOR;
     let poly = ModulusPoly::new(FIELD, received.to_vec())?;
     let mut S = vec![0u32; numECCodewords as usize];
@@ -60,24 +60,11 @@ pub fn decode(received: &mut [u32], numECCodewords: u32, erasures: &mut [u32]) -
     if !error {
         return Ok(0);
     }
-
-    let mut knownErrors: ModulusPoly<MODULUS> = ModulusPoly::getOne(FIELD);
-    let mut b;
-    let mut term;
-    let mut kE: ModulusPoly<MODULUS>;
-    if !erasures.is_empty() {
-        for erasure in erasures {
-            // for (int erasure : erasures) {
-            b = FIELD.exp(received.len() as u32 - 1 - *erasure);
-            // Add (1 - bx) term:
-            term = ModulusPoly::new(FIELD, vec![FIELD.subtract(0, b), 1])?;
-            kE = knownErrors.clone();
-            knownErrors = kE.multiply(term)?;
-        }
+    if received.len() >= MODULUS as usize {
+        return Err(Exceptions::CHECKSUM);
     }
 
     let syndrome = ModulusPoly::new(FIELD, S)?;
-    //syndrome = syndrome.multiply(knownErrors);
 
     let sigmaOmega = runEuclideanAlgorithm(
         ModulusPoly::buildMonomial(FIELD, numECCodewords as usize, 1),
@@ -87,8 +74,6 @@ pub fn decode(received: &mut [u32], numECCodewords: u32, erasures: &mut [u32]) -
     )?;
     let sigma = sigmaOmega[0].clone();
     let omega = sigmaOmega[1].clone();
-
-    //sigma = sigma.multiply(knownErrors);
 
     let mut errorLocations = findErrorLocations(sigma.clone(), FIELD)?;
     let errorMagnitudes = findErrorMagnitudes(omega, sigma, &mut errorLocations, FIELD);

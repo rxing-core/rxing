@@ -97,7 +97,15 @@ impl OneDReader for Code39Reader {
 
         let cached_row_result = self.decodeRowRXingResult.chars().collect::<Vec<_>>();
 
+        if cached_row_result.is_empty() {
+            // false positive
+            return Err(Exceptions::NOT_FOUND);
+        }
+
         if self.usingCheckDigit {
+            if cached_row_result.len() < 2 {
+                return Err(Exceptions::NOT_FOUND);
+            }
             let max = cached_row_result.len() - 1;
             let mut total = 0;
             for i in 0..max {
@@ -121,7 +129,7 @@ impl OneDReader for Code39Reader {
             self.decodeRowRXingResult.truncate(max);
         }
 
-        if self.decodeRowRXingResult.chars().count() == 0 {
+        if self.decodeRowRXingResult.is_empty() {
             // false positive
             return Err(Exceptions::NOT_FOUND);
         }

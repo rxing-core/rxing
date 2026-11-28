@@ -96,7 +96,7 @@ impl Reader for RSS14Reader {
                     if let Some(RXingResultMetadataValue::Orientation(or)) =
                         metadata.get(&RXingResultMetadataType::ORIENTATION)
                     {
-                        orientation = 270 + or;
+                        orientation = (270 + or) % 360;
                     }
                 }
                 result.putMetadata(
@@ -386,7 +386,7 @@ impl RSS14Reader {
                     }
                     patternStart += (counters[0] + counters[1]) as usize;
                     counters.rotate_left(2);
-                    counters[2..3].fill(0);
+                    counters[2..4].fill(0);
                     // counters[0] = counters[2];
                     // counters[1] = counters[3];
                     // counters[2] = 0;

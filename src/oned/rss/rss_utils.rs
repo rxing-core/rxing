@@ -61,11 +61,14 @@ const fn combins(n: u32, r: u32) -> u32 {
         return combins_pre(n, r);
     }
 
+    if n < r {
+        return 0;
+    }
+
     let maxDenom;
     let minDenom;
 
-    // if n - r > r {
-    if n.checked_sub(r).is_none() {
+    if n - r > r {
         minDenom = r;
         maxDenom = n - r;
     } else {

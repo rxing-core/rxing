@@ -61,8 +61,17 @@ pub trait OneDimensionalCodeWriter: Writer {
     ) -> Result<BitMatrix> {
         let inputWidth = code.len();
         // Add quiet zone on both sides.
-        let fullWidth = inputWidth + sidesMargin as usize;
-        let outputWidth = width.max(fullWidth as i32);
+        let fullWidth = inputWidth
+            .checked_add(sidesMargin as usize)
+            .ok_or_else(|| Exceptions::illegal_argument_with("Barcode width overflow"))?;
+        if fullWidth == 0 {
+            return Err(Exceptions::illegal_argument_with(
+                "Barcode width must be greater than 0",
+            ));
+        }
+        let full_width_i32 = i32::try_from(fullWidth)
+            .map_err(|_| Exceptions::illegal_argument_with("Barcode width exceeds i32::MAX"))?;
+        let outputWidth = width.max(full_width_i32);
         let outputHeight = 1.max(height);
 
         let multiple = outputWidth as usize / fullWidth;
@@ -89,7 +98,7 @@ pub trait OneDimensionalCodeWriter: Writer {
      * @throws IllegalArgumentException if input contains characters other than digits 0-9.
      */
     fn checkNumeric(contents: &str) -> Result<()> {
-        let is_numeric = contents.chars().all(|c| c.is_numeric());
+        let is_numeric = contents.chars().all(|c| c.is_ascii_digit());
         if !is_numeric {
             Err(Exceptions::illegal_argument_with(
                 "Input should only contain digits 0-9",

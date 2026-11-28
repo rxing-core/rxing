@@ -210,6 +210,9 @@ pub fn parseFieldsInGeneralPurpose(rawInformation: &str) -> Result<String> {
     if rawInformation.is_empty() {
         return Ok(String::default());
     }
+    if !rawInformation.is_ascii() {
+        return Err(Exceptions::FORMAT);
+    }
 
     // Processing 2-digit AIs
 

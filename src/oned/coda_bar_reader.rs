@@ -144,7 +144,7 @@ impl OneDReader for CodaBarReader {
             .counters
             .iter()
             .skip(startOffset)
-            .take(nextStart)
+            .take(nextStart.saturating_sub(1).saturating_sub(startOffset))
             .sum::<u32>();
         // for i in startOffset..(nextStart - 1) {
         //     runningCount += self.counters[i];

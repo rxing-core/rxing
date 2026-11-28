@@ -42,7 +42,8 @@ impl Default for EANManufacturerOrgSupport {
 
 impl EANManufacturerOrgSupport {
     pub fn lookupCountryIdentifier(&self, productCode: &str) -> Option<&str> {
-        let prefix = productCode[0..3].parse::<u32>().ok()?;
+        let prefix_str = productCode.get(0..3)?;
+        let prefix = prefix_str.parse::<u32>().ok()?;
         let max = self.ranges.len();
         for (i, range) in self.ranges.iter().enumerate().take(max) {
             let start = range[0];

@@ -35,6 +35,7 @@ use super::{OneDReader, UPCEANReader};
  *
  * @author Sean Owen
  */
+#[derive(Default)]
 pub struct MultiFormatUPCEANReader {
     possible_formats: HashSet<BarcodeFormat>,
 }
@@ -46,9 +47,11 @@ impl OneDReader for MultiFormatUPCEANReader {
         row: &crate::common::BitArray,
         hints: &DecodeHints,
     ) -> Result<RXingResult> {
-        let &mut Self {
-            ref possible_formats,
-        } = self;
+        let possible_formats = hints
+            .PossibleFormats
+            .as_ref()
+            .filter(|f| !f.is_empty())
+            .unwrap_or(&self.possible_formats);
         // Compute this location once and reuse it on multiple implementations
         let start_guard_pattern = STAND_IN.find_start_guard_pattern(row)?;
 

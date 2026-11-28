@@ -38,7 +38,12 @@ pub struct AI01393xDecoder<'a> {
 impl AI01decoder for AI01393xDecoder<'_> {}
 impl AbstractExpandedDecoder for AI01393xDecoder<'_> {
     fn parseInformation(&mut self) -> Result<String> {
-        if self.information.get_size() < Self::HEADER_SIZE + Self::GTIN_SIZE as usize {
+        if self.information.get_size()
+            < Self::HEADER_SIZE
+                + Self::GTIN_SIZE as usize
+                + Self::LAST_DIGIT_SIZE
+                + Self::FIRST_THREE_DIGITS_SIZE
+        {
             return Err(crate::Exceptions::NOT_FOUND);
         }
 

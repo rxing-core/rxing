@@ -105,6 +105,12 @@ impl Writer for PDF417Writer {
         }
         // }
 
+        if width < 0 || height < 0 {
+            return Err(Exceptions::illegal_argument_with(format!(
+                "Negative size is not allowed. Input: {width}x{height}"
+            )));
+        }
+
         Self::bitMatrixFromEncoder(
             &mut encoder,
             contents,
@@ -172,12 +178,11 @@ impl PDF417Writer {
      * @return BitMatrix of the input
      */
     fn bitMatrixFromBitArray(input: &[Vec<u8>], margin: u32) -> Option<BitMatrix> {
+        let margin2 = margin.checked_mul(2)?;
+        let width = u32::try_from(input.first()?.len()).ok()?.checked_add(margin2)?;
+        let height = u32::try_from(input.len()).ok()?.checked_add(margin2)?;
         // Creates the bit matrix with extra space for whitespace
-        let mut output = BitMatrix::new(
-            input[0].len() as u32 + 2 * margin,
-            input.len() as u32 + 2 * margin,
-        )
-        .ok()?;
+        let mut output = BitMatrix::new(width, height).ok()?;
         output.clear();
         let mut y = 0;
         let mut yOutput = (output.getHeight() - margin - 1) as isize;

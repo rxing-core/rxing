@@ -394,13 +394,18 @@ impl ODReader<'_> {
             self.return_errors,
         );
         if ((maxSymbols == 0) || (resH.len()) < maxSymbols as usize) && self.try_rotate {
+            let remaining = if maxSymbols == 0 {
+                0
+            } else {
+                maxSymbols.saturating_sub(resH.len() as u32)
+            };
             let mut resV = Self::DoDecode(
                 &self.reader,
                 image,
                 self.try_harder,
                 true,
                 self.is_pure,
-                maxSymbols - resH.len() as u32,
+                remaining,
                 self.min_line_count,
                 self.return_errors,
             );

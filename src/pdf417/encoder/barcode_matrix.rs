@@ -25,7 +25,6 @@ pub struct BarcodeMatrix {
     matrix: Vec<BarcodeRow>,
     currentRow: isize,
     height: usize,
-    width: usize,
 }
 impl BarcodeMatrix {
     /**
@@ -48,7 +47,6 @@ impl BarcodeMatrix {
             matrix,
             currentRow: -1,
             height,
-            width: width * 17,
         }
     }
 
@@ -73,10 +71,10 @@ impl BarcodeMatrix {
     }
 
     pub fn getScaledMatrix(&self, xScale: usize, yScale: usize) -> Vec<Vec<u8>> {
-        let mut matrixOut = vec![vec![0; self.width * xScale]; self.height * yScale];
         let yMax = self.height * yScale;
-        for i in 0..yMax {
-            matrixOut[yMax - i - 1] = self.matrix[i / yScale].getScaledRow(xScale);
+        let mut matrixOut = Vec::with_capacity(yMax);
+        for i in (0..yMax).rev() {
+            matrixOut.push(self.matrix[i / yScale].getScaledRow(xScale));
         }
 
         matrixOut

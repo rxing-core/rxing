@@ -60,8 +60,8 @@ pub trait OneDReader: Reader {
         // Attempt to decode the barcode as "pure". This method may be very inneficient and uses
         // a very poor version of a binarizer.
         // ToDo: Add a better binarizer for pure barcodes
-        if try_pure {
-            let mid_line = 1.max(image.get_height() / 2);
+        if try_pure && image.get_height() > 0 {
+            let mid_line = image.get_height() / 2;
 
             let rw = image
                 .get_source()
@@ -186,7 +186,7 @@ fn pad_bitarray(bits: &[u8], quiet_zone: usize) -> BitArray {
 
     let mut new_row = BitArray::with_capacity(bits.len() + (quiet_zone * 2));
 
-    let value = bits[0] >= PIXEL_COLOR_SPLIT_POINT;
+    let value = bits.first().is_some_and(|&b| b < PIXEL_COLOR_SPLIT_POINT);
 
     for _ in 0..quiet_zone {
         new_row.appendBit(value);
@@ -310,6 +310,9 @@ pub fn record_pattern_in_reverse<const N: usize>(
     start: usize,
     counters: &mut [u32; N],
 ) -> Result<()> {
+    if start >= row.get_size() {
+        return Err(Exceptions::NOT_FOUND);
+    }
     let mut start = start;
     // This could be more efficient I guess
     let mut num_transitions_left = N as isize;

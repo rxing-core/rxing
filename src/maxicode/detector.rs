@@ -73,15 +73,18 @@ impl Circle<'_> {
             })
             .sum::<u32>() as f32;
 
-        let estimated_module_size_even = total_width_even / 10.0;
-        let estimated_module_size_odd = total_width_odd / 10.0;
+        let estimated_module_size_even = total_width_even / 12.0;
+        let estimated_module_size_odd = total_width_odd / 8.0;
 
-        // let expected_module_size = total_circle_pixels / (self.horizontal_buckets.len() - 1) as f32;
         let total_variance_even = self
             .horizontal_buckets
             .iter()
+            .chain(self.vertical_buckets.iter())
             .enumerate()
-            .filter(|p| p.0 != 5 && (p.0 == 0 || p.0 % 2 == 0))
+            .filter(|(idx, _)| {
+                let b = idx % 11;
+                b != 5 && b % 2 == 0
+            })
             .fold(0.0, |acc, (_, module_size)| {
                 acc + (estimated_module_size_even - *module_size as f32).abs()
             });
@@ -89,8 +92,12 @@ impl Circle<'_> {
         let total_variance_odd = self
             .horizontal_buckets
             .iter()
+            .chain(self.vertical_buckets.iter())
             .enumerate()
-            .filter(|p| p.0 != 5 && (p.0 != 0 || p.0 % 2 != 0))
+            .filter(|(idx, _)| {
+                let b = idx % 11;
+                b != 5 && b % 2 != 0
+            })
             .fold(0.0, |acc, (_, module_size)| {
                 acc + (estimated_module_size_odd - *module_size as f32).abs()
             });
@@ -232,6 +239,9 @@ impl Circle<'_> {
         let Point { x: x3, y: y3 } = p3;
 
         let a = x1 * (y2 - y3) - y1 * (x2 - x3) + (x2 * y3 - x3 * y2);
+        if a.abs() < f32::EPSILON {
+            return ((x1 + x2 + x3) / 3.0, (y1 + y2 + y3) / 3.0).into();
+        }
         let bx = (x1 * x1 + y1 * y1) * (y3 - y2)
             + (x2 * x2 + y2 * y2) * (y1 - y3)
             + (x3 * x3 + y3 * y3) * (y2 - y1);
@@ -402,8 +412,9 @@ fn find_concentric_circles(image: &BitMatrix) -> Option<Vec<Circle<'_>>> {
     let mut bullseyes = Vec::new();
 
     // find things that might be bullseye patterns, we start 6 in because a bullseye is at least six pixels in diameter
+    const MAX_BULLSEYES: usize = 4096;
     let mut row = 6;
-    while image.getHeight() >= 6 && row < image.getHeight() - 6 {
+    while image.getHeight() >= 13 && row < image.getHeight() - 6 {
         let mut current_column = 6;
         while current_column < image.getWidth() - 6 {
             // check if we can find something that looks like a bullseye
@@ -413,9 +424,6 @@ fn find_concentric_circles(image: &BitMatrix) -> Option<Vec<Circle<'_>>> {
                 // check that the bullseye is not just a figment of our one-dimensional imagination
                 let (target_good, vertical_buckets) = verify_bullseye_vertical(image, row, center);
                 if target_good {
-                    // found a bullseye!
-
-                    // add it
                     bullseyes.push(Circle {
                         center: (center, row).into(),
                         radius,
@@ -423,27 +431,23 @@ fn find_concentric_circles(image: &BitMatrix) -> Option<Vec<Circle<'_>>> {
                         vertical_buckets,
                         image,
                     });
-
-                    // update the search to the next possible location
-                    current_column = center + radius;
-                    continue;
-                } else {
-                    // false alarm, go on with the row
-                    let new_column = center - radius + (radius / 4);
-                    if new_column == current_column {
-                        // this is necessary because sometimes the loop can get
-                        // stuck when the result always comes out the same.
-                        row += ROW_SCAN_SKIP;
-                        break;
+                    if bullseyes.len() >= MAX_BULLSEYES {
+                        return Some(bullseyes);
                     }
-                    current_column = new_column;
-                    continue;
+
+                    // update the search to the next possible location (always advance)
+                    let next_col = center.saturating_add(radius);
+                    current_column = next_col.max(current_column + 1);
+                } else {
+                    // false alarm, advance past this candidate
+                    let new_column = center.saturating_sub(radius).saturating_add(radius / 4);
+                    current_column = new_column.max(current_column + 1);
                 }
             } else {
-                row += ROW_SCAN_SKIP;
                 break;
             }
         }
+        row += ROW_SCAN_SKIP;
     }
 
     if bullseyes.is_empty() {
@@ -754,14 +758,17 @@ fn calculate_simple_boundary(
     let right_shift =
         ((symbol_width as f32 / 2.0) + (symbol_width as f32 * RIGHT_SHIFT_PERCENT_ADJUST)) as i32;
 
-    let left_boundary =
-        (circle.center.x as i32 - left_shift).clamp(0, image_width as i32 - 33) as u32;
+    let left_max = (image_width as i32 - 33).max(0);
+    let right_min = 33.min(image_width as i32);
+    let top_min = 33.min(image_height as i32);
+    let bottom_max = (image_height as i32 - 30).max(0);
+
+    let left_boundary = (circle.center.x as i32 - left_shift).clamp(0, left_max) as u32;
     let right_boundary =
-        (circle.center.x as i32 + right_shift).clamp(33, image_width as i32) as u32;
+        (circle.center.x as i32 + right_shift).clamp(right_min, image_width as i32) as u32;
     let top_boundary =
-        (circle.center.y as i32 + up_down_shift).clamp(33, image_height as i32) as u32;
-    let bottom_boundary =
-        (circle.center.y as i32 - up_down_shift).clamp(0, image_height as i32 - 30) as u32;
+        (circle.center.y as i32 + up_down_shift).clamp(top_min, image_height as i32) as u32;
+    let bottom_boundary = (circle.center.y as i32 - up_down_shift).clamp(0, bottom_max) as u32;
 
     (left_boundary, right_boundary, top_boundary, bottom_boundary)
 }
@@ -814,17 +821,26 @@ fn attempt_rotation_box(
     let mut found = false;
     let mut final_rotation = 0.0;
 
-    for int_rotation in 0..175 {
+    for int_rotation in 0..180 {
         let rotation = (int_rotation * 2) as f32;
+        let area_at = |p: Point| {
+            if p.isNAN() || p.isNegative() {
+                None
+            } else {
+                image.try_get_area(p.x as u32, p.y as u32, 3)
+            }
+        };
         // look for top left
         //  * *
         //   *
         let p1_rot = get_point(circle.center, topl_p1, rotation);
         let p2_rot = get_point(circle.center, topl_p2, rotation);
         let p3_rot = get_point(circle.center, topl_p3, rotation);
-        let found_tl = image.try_get_area(p1_rot.x as u32, p1_rot.y as u32, 3)?
-            && image.try_get_area(p2_rot.x as u32, p2_rot.y as u32, 3)?
-            && image.try_get_area(p3_rot.x as u32, p3_rot.y as u32, 3)?;
+        let (Some(a1), Some(a2), Some(a3)) = (area_at(p1_rot), area_at(p2_rot), area_at(p3_rot))
+        else {
+            continue;
+        };
+        let found_tl = a1 && a2 && a3;
         if !found_tl {
             continue;
         }
@@ -835,9 +851,11 @@ fn attempt_rotation_box(
         let p1_rot = get_point(circle.center, topr_p1, rotation);
         let p2_rot = get_point(circle.center, topr_p2, rotation);
         let p3_rot = get_point(circle.center, topr_p3, rotation);
-        let found_tr = !image.try_get_area(p1_rot.x as u32, p1_rot.y as u32, 3)?
-            && !image.try_get_area(p2_rot.x as u32, p2_rot.y as u32, 3)?
-            && !image.try_get_area(p3_rot.x as u32, p3_rot.y as u32, 3)?;
+        let (Some(a1), Some(a2), Some(a3)) = (area_at(p1_rot), area_at(p2_rot), area_at(p3_rot))
+        else {
+            continue;
+        };
+        let found_tr = !a1 && !a2 && !a3;
         if !found_tr {
             continue;
         }
@@ -848,9 +866,11 @@ fn attempt_rotation_box(
         let p1_rot = get_point(circle.center, l_p1, rotation);
         let p2_rot = get_point(circle.center, l_p2, rotation);
         let p3_rot = get_point(circle.center, l_p3, rotation);
-        let found_l = image.try_get_area(p1_rot.x as u32, p1_rot.y as u32, 3)?
-            && !image.try_get_area(p2_rot.x as u32, p2_rot.y as u32, 3)?
-            && image.try_get_area(p3_rot.x as u32, p3_rot.y as u32, 3)?;
+        let (Some(a1), Some(a2), Some(a3)) = (area_at(p1_rot), area_at(p2_rot), area_at(p3_rot))
+        else {
+            continue;
+        };
+        let found_l = a1 && !a2 && a3;
         if !found_l {
             continue;
         }
@@ -861,9 +881,11 @@ fn attempt_rotation_box(
         let p1_rot = get_point(circle.center, r_p1, rotation);
         let p2_rot = get_point(circle.center, r_p2, rotation);
         let p3_rot = get_point(circle.center, r_p3, rotation);
-        let found_r = image.try_get_area(p1_rot.x as u32, p1_rot.y as u32, 3)?
-            && !image.try_get_area(p2_rot.x as u32, p2_rot.y as u32, 3)?
-            && image.try_get_area(p3_rot.x as u32, p3_rot.y as u32, 3)?;
+        let (Some(a1), Some(a2), Some(a3)) = (area_at(p1_rot), area_at(p2_rot), area_at(p3_rot))
+        else {
+            continue;
+        };
+        let found_r = a1 && !a2 && a3;
         if !found_r {
             continue;
         }
@@ -874,9 +896,11 @@ fn attempt_rotation_box(
         let p1_rot = get_point(circle.center, bottoml_p1, rotation);
         let p2_rot = get_point(circle.center, bottoml_p2, rotation);
         let p3_rot = get_point(circle.center, bottoml_p3, rotation);
-        let found_bl = image.try_get_area(p1_rot.x as u32, p1_rot.y as u32, 3)?
-            && !image.try_get_area(p2_rot.x as u32, p2_rot.y as u32, 3)?
-            && image.try_get_area(p3_rot.x as u32, p3_rot.y as u32, 3)?;
+        let (Some(a1), Some(a2), Some(a3)) = (area_at(p1_rot), area_at(p2_rot), area_at(p3_rot))
+        else {
+            continue;
+        };
+        let found_bl = a1 && !a2 && a3;
         if !found_bl {
             continue;
         }
@@ -887,9 +911,11 @@ fn attempt_rotation_box(
         let p1_rot = get_point(circle.center, bottomr_p1, rotation);
         let p2_rot = get_point(circle.center, bottomr_p2, rotation);
         let p3_rot = get_point(circle.center, bottomr_p3, rotation);
-        let found_br = image.try_get_area(p1_rot.x as u32, p1_rot.y as u32, 3)?
-            && !image.try_get_area(p2_rot.x as u32, p2_rot.y as u32, 3)?
-            && image.try_get_area(p3_rot.x as u32, p3_rot.y as u32, 3)?;
+        let (Some(a1), Some(a2), Some(a3)) = (area_at(p1_rot), area_at(p2_rot), area_at(p3_rot))
+        else {
+            continue;
+        };
+        let found_br = a1 && !a2 && a3;
         if !found_br {
             continue;
         }
@@ -978,10 +1004,12 @@ fn adjust_point_alternate(point: PointU, circle: &Circle, center_scale: f64) -> 
     let y = point.y;
     let x = point.x;
 
-    let iy = (top + (y * height + height / 2) / MaxiCodeReader::MATRIX_HEIGHT).min(height - 1);
+    let iy = top
+        + ((y * height + height / 2) / MaxiCodeReader::MATRIX_HEIGHT)
+            .min(height.saturating_sub(1));
     let ix = left
         + ((x * width + width / 2 + (y & 0x01) * width / 2) / MaxiCodeReader::MATRIX_WIDTH)
-            .min(width - 1);
+            .min(width.saturating_sub(1));
 
     crate::point(ix, iy)
 }
@@ -1034,14 +1062,15 @@ pub fn read_bits(image: &BitMatrix) -> Result<BitMatrix> {
     // Now just read off the bits
     let mut bits = BitMatrix::new(MaxiCodeReader::MATRIX_WIDTH, MaxiCodeReader::MATRIX_HEIGHT)?;
     for y in 0..MaxiCodeReader::MATRIX_HEIGHT {
-        // for (int y = 0; y < MATRIX_HEIGHT; y++) {
-        let iy = (top + (y * height + height / 2) / MaxiCodeReader::MATRIX_HEIGHT).min(height - 1);
+        let iy = top
+            + ((y * height + height / 2) / MaxiCodeReader::MATRIX_HEIGHT)
+                .min(height.saturating_sub(1));
         for x in 0..MaxiCodeReader::MATRIX_WIDTH {
             // srowen: I don't quite understand why the formula below is necessary, but it
             // can walk off the image if left + width = the right boundary. So cap it.
             let ix = left
                 + ((x * width + width / 2 + (y & 0x01) * width / 2) / MaxiCodeReader::MATRIX_WIDTH)
-                    .min(width - 1);
+                    .min(width.saturating_sub(1));
             if image.get(ix, iy) {
                 bits.set(x, y);
             }

@@ -56,6 +56,7 @@ impl BarcodeValue {
             }
         }
 
+        result.sort_unstable();
         result
     }
 

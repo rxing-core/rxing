@@ -328,7 +328,7 @@ pub fn encodeHighLevel(
                                 encodeMultiECIBinary(
                                     input.as_ref(),
                                     p,
-                                    p + b,
+                                    b,
                                     encodingMode,
                                     &mut sb,
                                 )?;
@@ -444,7 +444,7 @@ fn encodeText<T: ECIInput + ?Sized>(
                         tmp.push(27 as char); //ll
                         continue;
                     } else {
-                        if startpos + idx + 1 < count
+                        if idx + 1 < count
                             && !input.isECI(startpos + idx + 1)?
                             && isPunctuation(input.charAt((startpos + idx + 1) as usize)?)
                         {
@@ -681,11 +681,11 @@ fn isAlphaLower(ch: char) -> bool {
 }
 
 fn isMixed(ch: char) -> bool {
-    MIXED[ch as usize] != -1
+    (ch as usize) < MIXED.len() && MIXED[ch as usize] != -1
 }
 
 fn isPunctuation(ch: char) -> bool {
-    PUNCTUATION[ch as usize] != -1
+    (ch as usize) < PUNCTUATION.len() && PUNCTUATION[ch as usize] != -1
 }
 
 fn isText(ch: char) -> bool {
@@ -810,7 +810,7 @@ fn encodingECI(eci: Eci, sb: &mut String) -> Result<()> {
         sb.push(char::from_u32(((eci as i32) % 900) as u32).ok_or(Exceptions::PARSE)?);
     } else if (eci as i32) < 811800 {
         sb.push(char::from_u32(ECI_USER_DEFINED).ok_or(Exceptions::PARSE)?);
-        sb.push(char::from_u32((810900 - (eci as i32)) as u32).ok_or(Exceptions::PARSE)?);
+        sb.push(char::from_u32(((eci as i32) - 810900) as u32).ok_or(Exceptions::PARSE)?);
     } else {
         return Err(Exceptions::writer_with(format!(
             "ECI number not in valid range from 0..811799, but was {eci}"

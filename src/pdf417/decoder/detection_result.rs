@@ -490,64 +490,45 @@ impl DetectionRXingResult {
             .getCodewordsMut()
             .len();
 
-        // let codeword = &mut codewords[codewordsRow];
-
-        let previousColumnCodewords = self.detectionRXingResultColumns[barcodeColumn - 1]
-            .as_ref()
-            .unwrap()
-            .getCodewords()
-            .to_vec();
-
-        let mut nextColumnCodewords = previousColumnCodewords.clone();
-
-        if self.detectionRXingResultColumns[barcodeColumn + 1].is_some() {
-            nextColumnCodewords = self.detectionRXingResultColumns[barcodeColumn + 1]
+        let otherCodewords = {
+            let curColumnCodewords = self.detectionRXingResultColumns[codewordsColumn]
                 .as_ref()
                 .unwrap()
-                .getCodewords()
-                .to_vec(); //col.getCodewords();
-        }
-        // if (self.detectionRXingResultColumns[barcodeColumn + 1] != null) {
-        //   nextColumnCodewords = self.detectionRXingResultColumns[barcodeColumn + 1].getCodewords();
-        // }
+                .getCodewords();
+            let previousColumnCodewords = self.detectionRXingResultColumns[barcodeColumn - 1]
+                .as_ref()
+                .unwrap()
+                .getCodewords();
+            let nextColumnCodewords = self.detectionRXingResultColumns[barcodeColumn + 1]
+                .as_ref()
+                .map_or(previousColumnCodewords, |col| col.getCodewords());
 
-        let mut otherCodewords = [None; 14]; // new Codeword[14];
+            let mut other = [None; 14];
+            other[2] = previousColumnCodewords[codewordsRow];
+            other[3] = nextColumnCodewords[codewordsRow];
 
-        otherCodewords[2] = previousColumnCodewords[codewordsRow];
-        otherCodewords[3] = nextColumnCodewords[codewordsRow];
-
-        if codewordsRow > 0 {
-            otherCodewords[0] = self.detectionRXingResultColumns[codewordsColumn]
-                .as_mut()
-                .unwrap()
-                .getCodewordsMut()[codewordsRow - 1];
-            otherCodewords[4] = previousColumnCodewords[codewordsRow - 1];
-            otherCodewords[5] = nextColumnCodewords[codewordsRow - 1];
-        }
-        if codewordsRow > 1 {
-            otherCodewords[8] = self.detectionRXingResultColumns[codewordsColumn]
-                .as_mut()
-                .unwrap()
-                .getCodewordsMut()[codewordsRow - 2];
-            otherCodewords[10] = previousColumnCodewords[codewordsRow - 2];
-            otherCodewords[11] = nextColumnCodewords[codewordsRow - 2];
-        }
-        if codewordsRow < codewords_len - 1 {
-            otherCodewords[1] = self.detectionRXingResultColumns[codewordsColumn]
-                .as_mut()
-                .unwrap()
-                .getCodewordsMut()[codewordsRow + 1];
-            otherCodewords[6] = previousColumnCodewords[codewordsRow + 1];
-            otherCodewords[7] = nextColumnCodewords[codewordsRow + 1];
-        }
-        if codewordsRow < codewords_len - 2 {
-            otherCodewords[9] = self.detectionRXingResultColumns[codewordsColumn]
-                .as_mut()
-                .unwrap()
-                .getCodewordsMut()[codewordsRow + 2];
-            otherCodewords[12] = previousColumnCodewords[codewordsRow + 2];
-            otherCodewords[13] = nextColumnCodewords[codewordsRow + 2];
-        }
+            if codewordsRow > 0 {
+                other[0] = curColumnCodewords[codewordsRow - 1];
+                other[4] = previousColumnCodewords[codewordsRow - 1];
+                other[5] = nextColumnCodewords[codewordsRow - 1];
+            }
+            if codewordsRow > 1 {
+                other[8] = curColumnCodewords[codewordsRow - 2];
+                other[10] = previousColumnCodewords[codewordsRow - 2];
+                other[11] = nextColumnCodewords[codewordsRow - 2];
+            }
+            if codewordsRow + 1 < codewords_len {
+                other[1] = curColumnCodewords[codewordsRow + 1];
+                other[6] = previousColumnCodewords[codewordsRow + 1];
+                other[7] = nextColumnCodewords[codewordsRow + 1];
+            }
+            if codewordsRow + 2 < codewords_len {
+                other[9] = curColumnCodewords[codewordsRow + 2];
+                other[12] = previousColumnCodewords[codewordsRow + 2];
+                other[13] = nextColumnCodewords[codewordsRow + 2];
+            }
+            other
+        };
         for otherCodeword in otherCodewords {
             if Self::adjustRowNumber(
                 self.detectionRXingResultColumns[codewordsColumn]

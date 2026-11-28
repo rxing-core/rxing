@@ -99,15 +99,14 @@ impl MaxiCodeReader {
         // Now just read off the bits
         let mut bits = BitMatrix::new(Self::MATRIX_WIDTH, Self::MATRIX_HEIGHT)?;
         for y in 0..Self::MATRIX_HEIGHT {
-            // for (int y = 0; y < MATRIX_HEIGHT; y++) {
-            let iy = (top + (y * height + height / 2) / Self::MATRIX_HEIGHT).min(height - 1);
+            let iy = top
+                + ((y * height + height / 2) / Self::MATRIX_HEIGHT).min(height.saturating_sub(1));
             for x in 0..Self::MATRIX_WIDTH {
-                // for (int x = 0; x < MATRIX_WIDTH; x++) {
                 // srowen: I don't quite understand why the formula below is necessary, but it
                 // can walk off the image if left + width = the right boundary. So cap it.
                 let ix = left
                     + ((x * width + width / 2 + (y & 0x01) * width / 2) / Self::MATRIX_WIDTH)
-                        .min(width - 1);
+                        .min(width.saturating_sub(1));
                 if image.get(ix, iy) {
                     bits.set(x, y);
                 }

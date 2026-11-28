@@ -35,9 +35,9 @@ use crate::{BarcodeFormat, Binarizer, RXingResult};
  */
 #[derive(Default)]
 pub struct MultiFormatOneDReader {
-    internal_hints: DecodeHints,
     possible_formats: HashSet<BarcodeFormat>,
     use_code_39_check_digit: bool,
+    upcean_reader: MultiFormatUPCEANReader,
     rss_14_reader: RSS14Reader,
     rss_expanded_reader: RSSExpandedReader,
 }
@@ -51,23 +51,31 @@ impl OneDReader for MultiFormatOneDReader {
         let Self {
             possible_formats,
             use_code_39_check_digit,
-            internal_hints,
+            upcean_reader,
             rss_14_reader,
             rss_expanded_reader,
         } = self;
+
+        let possible_formats = hints
+            .PossibleFormats
+            .as_ref()
+            .filter(|f| !f.is_empty())
+            .unwrap_or(possible_formats);
+        let use_code_39_check_digit = hints
+            .AssumeCode39CheckDigit
+            .unwrap_or(*use_code_39_check_digit);
 
         if !possible_formats.is_empty() {
             if (possible_formats.contains(&BarcodeFormat::EAN_13)
                 || possible_formats.contains(&BarcodeFormat::UPC_A)
                 || possible_formats.contains(&BarcodeFormat::EAN_8)
                 || possible_formats.contains(&BarcodeFormat::UPC_E))
-                && let Ok(res) =
-                    MultiFormatUPCEANReader::new(internal_hints).decode_row(row_number, row, hints)
+                && let Ok(res) = upcean_reader.decode_row(row_number, row, hints)
             {
                 return Ok(res);
             }
             if possible_formats.contains(&BarcodeFormat::CODE_39)
-                && let Ok(res) = Code39Reader::with_use_check_digit(*use_code_39_check_digit)
+                && let Ok(res) = Code39Reader::with_use_check_digit(use_code_39_check_digit)
                     .decode_row(row_number, row, hints)
             {
                 return Ok(res);
@@ -108,12 +116,10 @@ impl OneDReader for MultiFormatOneDReader {
                 return Ok(res);
             }
         } else {
-            if let Ok(res) =
-                MultiFormatUPCEANReader::new(internal_hints).decode_row(row_number, row, hints)
-            {
+            if let Ok(res) = upcean_reader.decode_row(row_number, row, hints) {
                 return Ok(res);
             }
-            if let Ok(res) = Code39Reader::with_use_check_digit(*use_code_39_check_digit)
+            if let Ok(res) = Code39Reader::with_use_check_digit(use_code_39_check_digit)
                 .decode_row(row_number, row, hints)
             {
                 return Ok(res);
@@ -156,8 +162,8 @@ impl MultiFormatOneDReader {
         Self {
             possible_formats,
             use_code_39_check_digit,
+            upcean_reader: MultiFormatUPCEANReader::new(hints),
             rss_14_reader: RSS14Reader::default(),
-            internal_hints: hints.clone(),
             rss_expanded_reader: RSSExpandedReader::default(),
         }
     }

@@ -34,6 +34,9 @@ use super::ExpandedPair;
  */
 
 pub fn buildBitArray(pairs: &[ExpandedPair]) -> Option<BitArray> {
+    if pairs.is_empty() {
+        return None;
+    }
     let mut charNumber = (pairs.len() * 2) - 1;
     if let Some(pair) = pairs.last()
         && pair.getRightChar().is_none()

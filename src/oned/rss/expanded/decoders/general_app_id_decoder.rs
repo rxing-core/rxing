@@ -53,6 +53,10 @@ impl<'a> GeneralAppIdDecoder<'_> {
         }
     }
 
+    pub(crate) const fn get_information(&self) -> &BitArray {
+        self.information
+    }
+
     pub fn decodeAllCodes(&mut self, buff: String, initialPosition: usize) -> Result<String> {
         let mut buff = buff;
         let mut currentPosition = initialPosition;

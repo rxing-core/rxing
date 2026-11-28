@@ -267,28 +267,26 @@ fn getBarcodeMetadata<T: DetectionRXingResultRowIndicatorColumn>(
 ) -> Option<BarcodeMetadata> {
     let left_ri_md = leftRowIndicatorColumn
         .as_mut()
-        .map_or_else(|| None, |col| col.getBarcodeMetadata());
+        .and_then(|col| col.getBarcodeMetadata());
     let right_ri_md = rightRowIndicatorColumn
         .as_mut()
-        .map_or_else(|| None, |col| col.getBarcodeMetadata());
+        .and_then(|col| col.getBarcodeMetadata());
 
-    if leftRowIndicatorColumn.is_none() && rightRowIndicatorColumn.is_none() {
-        return None;
-    } else if leftRowIndicatorColumn.is_none() {
-        return right_ri_md;
-    } else if rightRowIndicatorColumn.is_none() && right_ri_md.is_none() {
-        return left_ri_md;
-    } else if let Some((leftBarcodeMetadata, rightBarcodeMetadata)) =
-        left_ri_md.as_ref().zip(right_ri_md.as_ref())
-        && leftBarcodeMetadata.getColumnCount() != rightBarcodeMetadata.getColumnCount()
-        && leftBarcodeMetadata.getErrorCorrectionLevel()
-            != rightBarcodeMetadata.getErrorCorrectionLevel()
-        && leftBarcodeMetadata.getRowCount() != rightBarcodeMetadata.getRowCount()
-    {
-        return None;
+    match (left_ri_md, right_ri_md) {
+        (None, None) => None,
+        (None, Some(right)) => Some(right),
+        (Some(left), None) => Some(left),
+        (Some(left), Some(right)) => {
+            if left.getColumnCount() != right.getColumnCount()
+                && left.getErrorCorrectionLevel() != right.getErrorCorrectionLevel()
+                && left.getRowCount() != right.getRowCount()
+            {
+                None
+            } else {
+                Some(left)
+            }
+        }
     }
-
-    left_ri_md
 
     // let leftBarcodeMetadata = if leftRowIndicatorColumn.is_none()
     //     || leftRowIndicatorColumn
@@ -760,16 +758,23 @@ fn getModuleBitCount(
     startColumn: u32,
     imageRow: u32,
 ) -> Option<[u32; 8]> {
+    if imageRow >= image.getHeight() {
+        return None;
+    }
+    let width = image.getWidth() as i32;
+    let maxColumn = (maxColumn as i32).min(width);
     let mut imageColumn = startColumn as i32;
     let mut moduleBitCount = [0_u32; 8];
     let mut moduleNumber = 0;
     let increment: i32 = if leftToRight { 1 } else { -1 };
     let mut previousPixelValue = leftToRight;
     while (if leftToRight {
-        imageColumn < maxColumn as i32
+        imageColumn < maxColumn
     } else {
         imageColumn >= minColumn as i32
-    }) && moduleNumber < moduleBitCount.len()
+    }) && imageColumn >= 0
+        && imageColumn < width
+        && moduleNumber < moduleBitCount.len()
     {
         if image.get(imageColumn as u32, imageRow) == previousPixelValue {
             moduleBitCount[moduleNumber] += 1;
@@ -782,7 +787,7 @@ fn getModuleBitCount(
     if moduleNumber == moduleBitCount.len()
         || ((imageColumn
             == (if leftToRight {
-                maxColumn as i32
+                maxColumn
             } else {
                 minColumn as i32
             }))
@@ -806,6 +811,9 @@ fn adjustCodewordStartColumn(
     codewordStartColumn: u32,
     imageRow: u32,
 ) -> u32 {
+    if image.check_in_bounds(codewordStartColumn, imageRow) {
+        return codewordStartColumn;
+    }
     let mut correctedStartColumn = codewordStartColumn;
     let mut increment: i32 = if leftToRight { -1 } else { 1 };
     let mut leftToRight = leftToRight;
@@ -815,17 +823,19 @@ fn adjustCodewordStartColumn(
             correctedStartColumn >= minColumn
         } else {
             correctedStartColumn < maxColumn
-        }) && leftToRight == image.get(correctedStartColumn, imageRow)
+        }) && !image.check_in_bounds(correctedStartColumn, imageRow)
+            && leftToRight == image.get(correctedStartColumn, imageRow)
         {
             if (codewordStartColumn as i64 - correctedStartColumn as i64).unsigned_abs() as u32
                 > CODEWORD_SKEW_SIZE
             {
                 return codewordStartColumn;
             }
-            correctedStartColumn = (correctedStartColumn as i32 + increment) as u32;
-            if image.check_in_bounds(correctedStartColumn, imageRow) {
+            let next = correctedStartColumn as i64 + increment as i64;
+            if next < 0 || image.check_in_bounds(next as u32, imageRow) {
                 return 0;
             }
+            correctedStartColumn = next as u32;
         }
         increment = -increment;
         leftToRight = !leftToRight;

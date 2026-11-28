@@ -234,7 +234,7 @@ impl OneDReader for TelepenReader {
             .counters
             .iter()
             .skip(startOffset)
-            .take(self.counterLength - startOffset - end)
+            .take(end.saturating_add(1).saturating_sub(startOffset))
             .sum::<u32>();
 
         let right: f32 = runningCount as f32;

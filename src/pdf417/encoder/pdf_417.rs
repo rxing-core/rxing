@@ -209,19 +209,24 @@ impl PDF417 {
 
         let cols = dimension[0];
         let rows = dimension[1];
+        if !(1..=30).contains(&cols) || !(3..=90).contains(&rows) {
+            return Err(Exceptions::writer_with(format!(
+                "Invalid PDF417 dimensions: cols={cols}, rows={rows}"
+            )));
+        }
 
         let pad =
             Self::getNumberOfPadCodewords(sourceCodeWords, errorCorrectionCodeWords, cols, rows);
 
         //2. step: construct data codewords
-        if sourceCodeWords + errorCorrectionCodeWords + 1 > 929 {
+        let n = sourceCodeWords + pad + 1;
+        if sourceCodeWords + errorCorrectionCodeWords + 1 > 928 || n > 928 {
             // +1 for symbol length CW
             return Err(Exceptions::writer_with(format!(
                 "Encoded message contains too many code words, message too big ({} bytes)",
                 msg.chars().count()
             )));
         }
-        let n = sourceCodeWords + pad + 1;
         let mut sb = String::with_capacity(n as usize);
         sb.push(char::from_u32(n).ok_or(Exceptions::PARSE)?);
         sb.push_str(&highLevel);
@@ -317,10 +322,10 @@ impl PDF417 {
      * @param minRows minimum allowed rows
      */
     pub fn setDimensions(&mut self, maxCols: u32, minCols: u32, maxRows: u32, minRows: u32) {
-        self.maxCols = maxCols;
-        self.minCols = minCols;
-        self.maxRows = maxRows;
-        self.minRows = minRows;
+        self.maxCols = maxCols.clamp(1, 30);
+        self.minCols = minCols.clamp(1, self.maxCols);
+        self.maxRows = maxRows.clamp(3, 90);
+        self.minRows = minRows.clamp(3, self.maxRows);
     }
 
     /**

@@ -85,7 +85,8 @@ impl OneDimensionalCodeWriter for CodaBarWriter {
 
         // The start character and the end character are decoded to 10 length each.
         let mut resultLength = 20;
-        for ch in contents[1..contents.chars().count() - 1].chars() {
+        let char_count = contents.chars().count();
+        for ch in contents.chars().skip(1).take(char_count.saturating_sub(2)) {
             if ch.is_ascii_digit() || ch == '-' || ch == '$' {
                 resultLength += 9;
             } else if CHARS_WHICH_ARE_TEN_LENGTH_EACH_AFTER_DECODED.contains(&ch) {

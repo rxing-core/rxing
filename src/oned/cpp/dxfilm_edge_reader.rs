@@ -179,11 +179,10 @@ impl RowReader for DXFilmEdgeReader<'_> {
         //     static_cast<DXFEState*>(state.get())->centerRow = rowNumber;
         // }
 
-        if state.is_none() {
-            *state = Some(DecodingState::default())
-        };
-
-        let dxState = state.as_mut().unwrap();
+        let dxState = state.get_or_insert_with(|| DecodingState {
+            centerRow: rowNumber,
+            ..DecodingState::default()
+        });
 
         // Only consider rows below the center row of the image
 
