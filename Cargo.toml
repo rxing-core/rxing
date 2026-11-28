@@ -161,7 +161,32 @@ members = [
 ]
 
 [[bench]]
-name = "benchmarks"
+name = "decode_formats"
+harness = false
+required-features = ["decoders", "image", "image_formats"]
+
+[[bench]]
+name = "decode_pipelines"
+harness = false
+required-features = ["decoders", "image", "image_formats"]
+
+[[bench]]
+name = "decode_negative"
+harness = false
+required-features = ["decoders", "image", "image_formats"]
+
+[[bench]]
+name = "encode_formats"
+harness = false
+required-features = ["encoders"]
+
+[[bench]]
+name = "preprocessing"
+harness = false
+required-features = ["decoders", "image", "image_formats"]
+
+[[bench]]
+name = "core_primitives"
 harness = false
 
 [profile.release]

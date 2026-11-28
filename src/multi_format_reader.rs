@@ -57,7 +57,6 @@ pub struct MultiFormatReader {
     hints: DecodeHints,
     possible_formats: HashSet<BarcodeFormat>,
     try_harder: bool,
-    hints_set: bool,
     #[cfg(feature = "oned")]
     one_d_reader: MultiFormatOneDReader,
 }
@@ -113,10 +112,9 @@ impl MultiFormatReader {
         &mut self,
         image: &mut BinaryBitmap<B>,
     ) -> Result<RXingResult> {
-        // Make sure to set up the default state so we don't crash
-        if !self.hints_set {
-            self.set_hints(&DecodeHints::default());
-        }
+        // Default::default() already initializes all fields to valid default state,
+        // so preserve whatever hints were configured via set_hints (even when
+        // PossibleFormats is empty, meaning "try all formats").
         self.decode_internal(image)
     }
 
@@ -129,7 +127,6 @@ impl MultiFormatReader {
      */
     pub fn set_hints(&mut self, hints: &DecodeHints) {
         self.hints.clone_from(hints);
-        self.hints_set = true;
 
         self.try_harder = matches!(self.hints.TryHarder, Some(true));
         self.possible_formats = if let Some(formats) = &hints.PossibleFormats {
@@ -240,5 +237,69 @@ impl MultiFormatReader {
         }
 
         Err(Exceptions::UNSUPPORTED_OPERATION)
+    }
+}
+
+#[cfg(all(test, feature = "image", feature = "image_formats"))]
+mod tests {
+    use super::*;
+    use crate::{BufferedImageLuminanceSource, DecodeHintValue, common::HybridBinarizer};
+
+    #[cfg(feature = "oned")]
+    #[test]
+    fn decode_with_state_preserves_try_harder_without_possible_formats() {
+        let rotated = image::open("test_resources/benchmark/android-2/code128-1.png")
+            .expect("open code128-1.png")
+            .rotate90();
+        let src = BufferedImageLuminanceSource::new(rotated);
+        let hints = DecodeHints::default().with(DecodeHintValue::TryHarder(true));
+
+        let mut reader = MultiFormatReader::default();
+        reader.set_hints(&hints);
+
+        // Call twice to verify state is preserved across repeated calls.
+        for _ in 0..2 {
+            let mut bm = BinaryBitmap::new(HybridBinarizer::new(src.clone()));
+            let res = reader
+                .decode_with_state(&mut bm)
+                .expect("decode_with_state must honor TryHarder when PossibleFormats is empty");
+            assert_eq!(res.getBarcodeFormat(), &BarcodeFormat::CODE_128);
+        }
+    }
+
+    #[cfg(feature = "datamatrix")]
+    #[test]
+    fn decode_with_state_preserves_also_inverted_without_possible_formats() {
+        let img = image::open("test_resources/blackbox/inverted/datamatrix-0123456789.png")
+            .expect("open inverted datamatrix");
+        let src = BufferedImageLuminanceSource::new(img);
+        let hints = DecodeHints::default().with(DecodeHintValue::AlsoInverted(true));
+
+        let mut reader = MultiFormatReader::default();
+        reader.set_hints(&hints);
+
+        for _ in 0..2 {
+            let mut bm = BinaryBitmap::new(HybridBinarizer::new(src.clone()));
+            let res = reader
+                .decode_with_state(&mut bm)
+                .expect("decode_with_state must honor AlsoInverted when PossibleFormats is empty");
+            assert_eq!(res.getBarcodeFormat(), &BarcodeFormat::DATA_MATRIX);
+            assert_eq!(res.getText(), "0123456789");
+        }
+    }
+
+    #[cfg(feature = "qrcode")]
+    #[test]
+    fn decode_with_state_works_without_prior_set_hints() {
+        let img = image::open("test_resources/benchmark/android-2/qrcode-1.png")
+            .expect("open qrcode-1.png");
+        let src = BufferedImageLuminanceSource::new(img);
+        let mut bm = BinaryBitmap::new(HybridBinarizer::new(src));
+
+        let mut reader = MultiFormatReader::default();
+        let res = reader
+            .decode_with_state(&mut bm)
+            .expect("decode_with_state should work on a default reader");
+        assert_eq!(res.getBarcodeFormat(), &BarcodeFormat::QR_CODE);
     }
 }
