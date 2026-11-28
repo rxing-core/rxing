@@ -33,6 +33,8 @@ use crate::maxicode::MaxiCodeReader;
 
 #[cfg(feature = "oned")]
 use crate::oned::MultiFormatOneDReader;
+#[cfg(feature = "oned")]
+use crate::oned::cpp::ODReader;
 
 #[cfg(feature = "pdf417")]
 use crate::pdf417::PDF417Reader;
@@ -67,6 +69,7 @@ pub struct MultiUseMultiFormatReader {
     hints: DecodeHints,
     possible_formats: HashSet<BarcodeFormat>,
     try_harder: bool,
+    hints_set: bool,
     #[cfg(feature = "oned")]
     one_d_reader: MultiFormatOneDReader,
     #[cfg(feature = "qrcode")]
@@ -147,7 +150,7 @@ impl MultiUseMultiFormatReader {
         image: &mut BinaryBitmap<B>,
     ) -> Result<RXingResult> {
         // Make sure to set up the default state so we don't crash
-        if self.possible_formats.is_empty() {
+        if !self.hints_set {
             self.set_hints(&DecodeHints::default());
         }
         self.decode_internal(image)
@@ -162,6 +165,7 @@ impl MultiUseMultiFormatReader {
      */
     pub fn set_hints(&mut self, hints: &DecodeHints) {
         self.hints.clone_from(hints);
+        self.hints_set = true;
 
         self.try_harder = matches!(self.hints.TryHarder, Some(true));
         self.possible_formats = if let Some(formats) = &hints.PossibleFormats {
@@ -202,112 +206,76 @@ impl MultiUseMultiFormatReader {
     }
 
     fn decode_formats<B: Binarizer>(&mut self, image: &mut BinaryBitmap<B>) -> Result<RXingResult> {
-        if !self.possible_formats.is_empty() {
-            let one_d = ONE_D_FORMATS
+        let has_formats = !self.possible_formats.is_empty();
+        let has = |fmt: BarcodeFormat| !has_formats || self.possible_formats.contains(&fmt);
+        #[cfg(feature = "oned")]
+        let one_d = !has_formats
+            || ONE_D_FORMATS
                 .iter()
                 .any(|e| self.possible_formats.contains(e));
-            // let one_d = self.possible_formats.contains(&BarcodeFormat::UPC_A)
-            //     || self.possible_formats.contains(&BarcodeFormat::UPC_E)
-            //     || self.possible_formats.contains()
-            //     || self.possible_formats.contains()
-            //     || self.possible_formats.contains()
-            //     || self.possible_formats.contains()
-            //     || self.possible_formats.contains()
-            //     || self.possible_formats.contains()
-            //     || self.possible_formats.contains()
-            //     || self.possible_formats.contains()
-            //     || self.possible_formats.contains()
-            //     || self.possible_formats.contains();
-            #[cfg(feature = "oned")]
-            if one_d
-                && !self.try_harder
-                && let Ok(res) = self.one_d_reader.decode_with_hints(image, &self.hints)
+
+        #[cfg(feature = "oned")]
+        if one_d
+            && !self.try_harder
+            && let Ok(res) = self.one_d_reader.decode_with_hints(image, &self.hints)
+        {
+            return Ok(res);
+        }
+
+        #[cfg(feature = "qrcode")]
+        {
+            let want_qr = has(BarcodeFormat::QR_CODE);
+            let want_any_qr = want_qr
+                || has(BarcodeFormat::MICRO_QR_CODE)
+                || has(BarcodeFormat::RECTANGULAR_MICRO_QR_CODE);
+            if want_any_qr
+                && let Ok(res) = self.cpp_qrcode_reader.decode_with_hints(image, &self.hints)
             {
                 return Ok(res);
             }
-            for possible_format in self.possible_formats.iter() {
-                let res = match possible_format {
-                    #[cfg(feature = "qrcode")]
-                    BarcodeFormat::QR_CODE => {
-                        let a = self.cpp_qrcode_reader.decode_with_hints(image, &self.hints);
-                        if a.is_ok() {
-                            a
-                        } else {
-                            self.qr_code_reader.decode_with_hints(image, &self.hints)
-                        }
-                    }
-                    #[cfg(feature = "qrcode")]
-                    BarcodeFormat::MICRO_QR_CODE => {
-                        self.cpp_qrcode_reader.decode_with_hints(image, &self.hints)
-                    }
-                    #[cfg(feature = "datamatrix")]
-                    BarcodeFormat::DATA_MATRIX => self
-                        .data_matrix_reader
-                        .decode_with_hints(image, &self.hints),
-                    #[cfg(feature = "aztec")]
-                    BarcodeFormat::AZTEC => self.aztec_reader.decode_with_hints(image, &self.hints),
-                    #[cfg(feature = "pdf417")]
-                    BarcodeFormat::PDF_417 => {
-                        self.pdf417_reader.decode_with_hints(image, &self.hints)
-                    }
-                    #[cfg(feature = "maxicode")]
-                    BarcodeFormat::MAXICODE => {
-                        self.maxicode_reader.decode_with_hints(image, &self.hints)
-                    }
-                    _ => Err(Exceptions::UNSUPPORTED_OPERATION),
-                };
-                if res.is_ok() {
-                    return res;
-                }
-            }
-            #[cfg(feature = "oned")]
-            if one_d
-                && self.try_harder
-                && let Ok(res) = self.one_d_reader.decode_with_hints(image, &self.hints)
-            {
+            if want_qr && let Ok(res) = self.qr_code_reader.decode_with_hints(image, &self.hints) {
                 return Ok(res);
             }
-        } else {
-            if !self.try_harder {
-                #[cfg(feature = "oned")]
-                if let Ok(res) = self.one_d_reader.decode_with_hints(image, &self.hints) {
-                    return Ok(res);
-                }
-            }
-            #[cfg(feature = "qrcode")]
-            if let Ok(res) = self.cpp_qrcode_reader.decode_with_hints(image, &self.hints) {
-                return Ok(res);
-            }
-            #[cfg(feature = "qrcode")]
-            if let Ok(res) = self.qr_code_reader.decode_with_hints(image, &self.hints) {
-                return Ok(res);
-            }
-            #[cfg(feature = "datamatrix")]
-            if let Ok(res) = self
+        }
+        #[cfg(feature = "datamatrix")]
+        if has(BarcodeFormat::DATA_MATRIX)
+            && let Ok(res) = self
                 .data_matrix_reader
                 .decode_with_hints(image, &self.hints)
-            {
-                return Ok(res);
-            }
-            #[cfg(feature = "aztec")]
-            if let Ok(res) = self.aztec_reader.decode_with_hints(image, &self.hints) {
-                return Ok(res);
-            }
-            #[cfg(feature = "pdf417")]
-            if let Ok(res) = self.pdf417_reader.decode_with_hints(image, &self.hints) {
-                return Ok(res);
-            }
-            #[cfg(feature = "maxicode")]
-            if let Ok(res) = self.maxicode_reader.decode_with_hints(image, &self.hints) {
-                return Ok(res);
-            }
+        {
+            return Ok(res);
+        }
+        #[cfg(feature = "aztec")]
+        if has(BarcodeFormat::AZTEC)
+            && let Ok(res) = self.aztec_reader.decode_with_hints(image, &self.hints)
+        {
+            return Ok(res);
+        }
+        #[cfg(feature = "pdf417")]
+        if has(BarcodeFormat::PDF_417)
+            && let Ok(res) = self.pdf417_reader.decode_with_hints(image, &self.hints)
+        {
+            return Ok(res);
+        }
+        #[cfg(feature = "maxicode")]
+        if has(BarcodeFormat::MAXICODE)
+            && let Ok(res) = self.maxicode_reader.decode_with_hints(image, &self.hints)
+        {
+            return Ok(res);
+        }
+        #[cfg(feature = "oned")]
+        if has(BarcodeFormat::DXFilmEdge)
+            && let Ok(res) = ODReader::new(&self.hints).decode_with_hints(image, &self.hints)
+        {
+            return Ok(res);
+        }
 
-            if self.try_harder {
-                #[cfg(feature = "oned")]
-                if let Ok(res) = self.one_d_reader.decode_with_hints(image, &self.hints) {
-                    return Ok(res);
-                }
-            }
+        #[cfg(feature = "oned")]
+        if one_d
+            && self.try_harder
+            && let Ok(res) = self.one_d_reader.decode_with_hints(image, &self.hints)
+        {
+            return Ok(res);
         }
 
         Err(Exceptions::UNSUPPORTED_OPERATION)

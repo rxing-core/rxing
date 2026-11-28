@@ -181,11 +181,14 @@ pub trait GridSampler {
      * @throws NotFoundException if an endpoint is lies outside the image boundaries
      */
     fn checkAndNudgePoints(&self, image: &BitMatrix, points: &mut [Point]) -> Result<()> {
+        if points.is_empty() {
+            return Ok(());
+        }
         let width = image.getWidth();
         let height = image.getHeight();
         // Check and nudge points from start until we see some that are OK:
         let mut nudged;
-        let max_offset = points.len() - 1; // points.length must be even
+        let max_offset = points.len();
         for point in points.iter_mut().take(max_offset) {
             let (x, y) = (point.x as i32, point.y as i32);
             if x < -1 || x > width as i32 || y < -1 || y > height as i32 {
@@ -211,7 +214,7 @@ pub trait GridSampler {
             }
         }
         // Check and nudge points from end:
-        for point in points.iter_mut().rev().take(max_offset).rev() {
+        for point in points.iter_mut().rev() {
             let (x, y) = (point.x as i32, point.y as i32);
             if x < -1 || x > width as i32 || y < -1 || y > height as i32 {
                 return Err(Exceptions::NOT_FOUND);

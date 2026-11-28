@@ -202,9 +202,9 @@ impl<'a> MonochromeRectangleDetector<'_> {
                             return Ok(point(lastX as f32, lastRange[1] as f32));
                         }
                     }
+                } else {
+                    return Err(Exceptions::NOT_FOUND);
                 }
-            } else {
-                return Err(Exceptions::NOT_FOUND);
             }
             lastRange_z = range;
             y += deltaY;

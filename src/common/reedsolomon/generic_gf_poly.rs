@@ -63,8 +63,12 @@ impl GenericGFPoly {
 
     /// Build a polynomial from owned `i32` coefficients (most-significant first), stripping any
     /// leading zeros. Non-generic so it is compiled once regardless of the input codeword type.
-    fn from_coefficients(field: GenericGFRef, mut coefficients: Vec<i32>) -> Result<Self> {
-        debug_assert!(!coefficients.is_empty());
+    pub(super) fn from_coefficients(field: GenericGFRef, mut coefficients: Vec<i32>) -> Result<Self> {
+        if coefficients.is_empty() {
+            return Err(Exceptions::illegal_argument_with(
+                "coefficients cannot be empty",
+            ));
+        }
         if coefficients.len() > 1 && coefficients[0] == 0 {
             // Leading term must be non-zero for anything except the constant polynomial "0"
             match coefficients.iter().position(|&c| c != 0) {
@@ -148,32 +152,30 @@ impl GenericGFPoly {
             return Ok(self.clone());
         }
 
-        let mut smallerCoefficients = self.coefficients.clone();
-        let mut largerCoefficients = other.coefficients.clone();
-        if smallerCoefficients.len() > largerCoefficients.len() {
-            std::mem::swap(&mut smallerCoefficients, &mut largerCoefficients)
-        }
+        let (smallerCoefficients, largerCoefficients) =
+            if self.coefficients.len() > other.coefficients.len() {
+                (other.coefficients.as_slice(), self.coefficients.as_slice())
+            } else {
+                (self.coefficients.as_slice(), other.coefficients.as_slice())
+            };
 
         let mut sumDiff = vec![0; largerCoefficients.len()];
         let lengthDiff = largerCoefficients.len() - smallerCoefficients.len();
         // Copy high-order terms only found in higher-degree polynomial's coefficients
         sumDiff[0..lengthDiff].clone_from_slice(&largerCoefficients[0..lengthDiff]);
-        //System.arraycopy(largerCoefficients, 0, sumDiff, 0, lengthDiff);
 
         for i in lengthDiff..largerCoefficients.len() {
-            //for (int i = lengthDiff; i < largerCoefficients.length; i++) {
             sumDiff[i] = GenericGF::addOrSubtract(
                 smallerCoefficients[i - lengthDiff],
                 largerCoefficients[i],
             );
         }
 
-        GenericGFPoly::new(self.field, &sumDiff)
+        GenericGFPoly::from_coefficients(self.field, sumDiff)
     }
 
     pub fn multiply(&self, other: &GenericGFPoly) -> Result<GenericGFPoly> {
         if self.field != other.field {
-            //if (!field.equals(other.field)) {
             return Err(Exceptions::illegal_argument_with(
                 "GenericGFPolys do not have same GenericGF field",
             ));
@@ -181,23 +183,21 @@ impl GenericGFPoly {
         if self.isZero() || other.isZero() {
             return Ok(self.getZero());
         }
-        let aCoefficients = self.coefficients.clone();
+        let aCoefficients = &self.coefficients;
         let aLength = aCoefficients.len();
-        let bCoefficients = other.coefficients.clone();
+        let bCoefficients = &other.coefficients;
         let bLength = bCoefficients.len();
         let mut product = vec![0; aLength + bLength - 1];
         for i in 0..aLength {
-            //for (int i = 0; i < aLength; i++) {
             let aCoeff = aCoefficients[i];
             for j in 0..bLength {
-                //for (int j = 0; j < bLength; j++) {
                 product[i + j] = GenericGF::addOrSubtract(
                     product[i + j],
                     self.field.multiply(aCoeff, bCoefficients[j]),
                 );
             }
         }
-        GenericGFPoly::new(self.field, &product)
+        GenericGFPoly::from_coefficients(self.field, product)
     }
 
     pub fn multiply_with_scalar(&self, scalar: i32) -> GenericGFPoly {
@@ -211,19 +211,17 @@ impl GenericGFPoly {
 
         let mut product = vec![0; size];
         for (i, prod) in product.iter_mut().enumerate().take(size) {
-            // for i in 0..size {
-            //for (int i = 0; i < size; i++) {
             *prod = self.field.multiply(self.coefficients[i], scalar);
         }
-        GenericGFPoly::new(self.field, &product).unwrap()
+        GenericGFPoly::from_coefficients(self.field, product).unwrap()
     }
 
     pub fn getZero(&self) -> Self {
-        GenericGFPoly::new(self.field, &[0]).unwrap()
+        GenericGFPoly::from_coefficients(self.field, vec![0]).unwrap()
     }
 
     pub fn getOne(&self) -> Self {
-        GenericGFPoly::new(self.field, &[1]).unwrap()
+        GenericGFPoly::from_coefficients(self.field, vec![1]).unwrap()
     }
 
     pub fn multiply_by_monomial(&self, degree: usize, coefficient: i32) -> Result<GenericGFPoly> {
@@ -233,11 +231,9 @@ impl GenericGFPoly {
         let size = self.coefficients.len();
         let mut product = vec![0; size + degree];
         for (i, prod) in product.iter_mut().enumerate().take(size) {
-            // for i in 0..size {
-            //for (int i = 0; i < size; i++) {
             *prod = self.field.multiply(self.coefficients[i], coefficient);
         }
-        GenericGFPoly::new(self.field, &product)
+        GenericGFPoly::from_coefficients(self.field, product)
     }
 
     pub fn divide(&self, other: &GenericGFPoly) -> Result<(GenericGFPoly, GenericGFPoly)> {

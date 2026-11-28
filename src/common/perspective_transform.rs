@@ -172,7 +172,15 @@ impl PerspectiveTransform {
     }
 
     pub const fn isValid(&self) -> bool {
-        !self.a33.is_nan()
+        self.a11.is_finite()
+            && self.a12.is_finite()
+            && self.a13.is_finite()
+            && self.a21.is_finite()
+            && self.a22.is_finite()
+            && self.a23.is_finite()
+            && self.a31.is_finite()
+            && self.a32.is_finite()
+            && self.a33.is_finite()
     }
 }
 

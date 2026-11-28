@@ -78,16 +78,19 @@ impl ReedSolomonEncoder {
                 "No error correction bytes",
             ));
         }
-        let data_bytes = to_encode.len() - ec_bytes;
-        if data_bytes == 0 {
+        if ec_bytes >= to_encode.len() {
             return Err(Exceptions::illegal_argument_with("No data bytes provided"));
         }
+        let field_size = self.field.getSize();
+        if ec_bytes + (self.field.getGeneratorBase().max(0) as usize) > field_size {
+            return Err(Exceptions::illegal_argument_with(
+                "ec_bytes exceeds Galois field size",
+            ));
+        }
+        let data_bytes = to_encode.len() - ec_bytes;
         let fld = self.field;
         let generator = self.buildGenerator(ec_bytes);
-        let mut info_coefficients: Vec<i32> = vec![0; data_bytes];
-        info_coefficients[0..data_bytes].clone_from_slice(&to_encode[0..data_bytes]);
-        //System.arraycopy(toEncode, 0, infoCoefficients, 0, dataBytes);
-        let mut info = GenericGFPoly::new(fld, &info_coefficients)?;
+        let mut info = GenericGFPoly::new(fld, &to_encode[0..data_bytes])?;
         info = info.multiply_by_monomial(ec_bytes, 1)?;
         let remainder = &info.divide(generator.ok_or(Exceptions::REED_SOLOMON)?)?.1;
         let coefficients = remainder.getCoefficients();

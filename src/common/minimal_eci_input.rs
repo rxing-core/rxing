@@ -200,28 +200,27 @@ impl MinimalECIInput {
         let stringToEncode = stringToEncodeInput.graphemes(true).collect::<Vec<&str>>();
         let encoderSet = ECIEncoderSet::new(stringToEncodeInput, priorityCharset, fnc1);
         let bytes = if encoderSet.len() == 1 {
-            //optimization for the case when all can be encoded without ECI in ISO-8859-1)
-            stringToEncode
-                .iter()
-                .map(|c| {
-                    if fnc1.is_some() && c == fnc1.as_ref().unwrap() {
-                        1000
-                    } else {
-                        c.chars().next().unwrap() as u16
+            // optimization for the case when all can be encoded without ECI in ISO-8859-1
+            let mut out = Vec::with_capacity(stringToEncodeInput.chars().count());
+            for c in &stringToEncode {
+                if fnc1.is_some_and(|f| !f.is_empty() && *c == f) {
+                    out.push(1000);
+                } else {
+                    for ch in c.chars() {
+                        out.push(ch as u16);
                     }
-                })
-                .collect()
+                }
+            }
+            out
         } else {
             Self::encodeMinimally(&stringToEncode, &encoderSet, fnc1)
         };
 
         Self {
             bytes,
-            fnc1: if let Some(fnc1_exists) = fnc1 {
-                fnc1_exists.chars().next().unwrap() as u16
-            } else {
-                1000
-            },
+            fnc1: fnc1
+                .and_then(|f| f.chars().next())
+                .map_or(1000, |ch| ch as u16),
         }
     }
 
@@ -306,17 +305,17 @@ impl MinimalECIInput {
         encoderSet: &ECIEncoderSet,
         fnc1: Option<&str>,
     ) -> Vec<u16> {
-        // let inputLength = stringToEncode.chars().count();
-        let inputLength = stringToEncode.len(); //stringToEncode.graphemes(true).count();
+        let inputLength = stringToEncode.len();
+        if inputLength == 0 {
+            return Vec::new();
+        }
 
         // Array that represents vertices. There is a vertex for every character and encoding.
-        let mut edges = vec![vec![None; encoderSet.len()]; inputLength + 1]; //InputEdge[inputLength + 1][encoderSet.length()];
+        let mut edges = vec![vec![None; encoderSet.len()]; inputLength + 1];
         Self::addEdges(stringToEncode, encoderSet, &mut edges, 0, None, fnc1);
 
         for i in 1..=inputLength {
-            // for (int i = 1; i <= inputLength; i++) {
             for j in 0..encoderSet.len() {
-                //   for (int j = 0; j < encoderSet.length(); j++) {
                 if edges[i][j].is_some() && i < inputLength {
                     let edg = edges[i][j].clone();
                     Self::addEdges(stringToEncode, encoderSet, &mut edges, i, edg, fnc1);
@@ -325,29 +324,31 @@ impl MinimalECIInput {
             //optimize memory by removing edges that have been passed.
             edges[i - 1][..encoderSet.len()].fill(None);
         }
-        let mut minimalJ: i32 = -1;
-        let mut minimalSize: i32 = i32::MAX;
-        for j in 0..encoderSet.len() {
-            if let Some(edge) = &edges[inputLength][j]
-                && (edge.cachedTotalSize as i32) < minimalSize
+        let mut minimalJ: Option<usize> = None;
+        let mut minimalSize: usize = usize::MAX;
+        for (j, slot) in edges[inputLength]
+            .iter()
+            .enumerate()
+            .take(encoderSet.len())
+        {
+            if let Some(edge) = slot
+                && edge.cachedTotalSize < minimalSize
             {
-                minimalSize = edge.cachedTotalSize as i32;
-                minimalJ = j as i32;
+                minimalSize = edge.cachedTotalSize;
+                minimalJ = Some(j);
             }
         }
-        if minimalJ < 0 {
+        let Some(minimalJ) = minimalJ else {
             panic!(
                 "internal error: failed to encode \"{}\"",
                 stringToEncode.join("")
             );
-        }
+        };
         let mut intsAL: Vec<u16> = Vec::new();
-        let mut current = edges[inputLength][minimalJ as usize].clone();
+        let mut current = edges[inputLength][minimalJ].clone();
         while let Some(c) = current {
-            //let c = current.unwrap().clone();
             if c.isFNC1() {
                 intsAL.push(1000);
-                // intsAL.splice(0..0, [1000]);
             } else {
                 encoderSet
                     .encode_char(&c.c, c.encoderIndex)
@@ -377,13 +378,12 @@ impl MinimalECIInput {
 
 struct InputEdge {
     c: String,
+    is_fnc1: bool,
     encoderIndex: usize, //the encoding of this edge
     previous: Option<Arc<InputEdge>>,
     cachedTotalSize: usize,
 }
 impl InputEdge {
-    const FNC1_UNICODE: &'static str = "\u{1000}";
-
     pub fn new(
         c: &str,
         encoderSet: &ECIEncoderSet,
@@ -391,77 +391,34 @@ impl InputEdge {
         previous: Option<Arc<InputEdge>>,
         fnc1: Option<&str>,
     ) -> Self {
-        let mut size = if c == Self::FNC1_UNICODE {
+        let is_fnc1 = fnc1.is_some_and(|f| !f.is_empty() && c == f);
+        let mut size = if is_fnc1 {
             1
         } else {
-            encoderSet.encode_char(c, encoderIndex).unwrap().len()
+            encoderSet
+                .encode_char(c, encoderIndex)
+                .map_or(1, |b| b.len())
         };
 
-        //let fnc1Str = String::from_utf16(&[fnc1]).unwrap();
-
-        if let Some(prev) = previous {
-            let previousEncoderIndex = prev.encoderIndex;
-            if previousEncoderIndex != encoderIndex {
-                size += COST_PER_ECI;
-            }
+        let previousEncoderIndex = previous.as_ref().map_or(0, |p| p.encoderIndex);
+        if previousEncoderIndex != encoderIndex {
+            size += COST_PER_ECI;
+        }
+        if let Some(prev) = &previous {
             size += prev.cachedTotalSize;
-
-            Self {
-                c: if fnc1.is_some() && &c == fnc1.as_ref().unwrap() {
-                    String::from(Self::FNC1_UNICODE)
-                } else {
-                    String::from(c)
-                },
-                encoderIndex,
-                previous: Some(prev),
-                cachedTotalSize: size,
-            }
-        } else {
-            let previousEncoderIndex = 0;
-            if previousEncoderIndex != encoderIndex {
-                size += COST_PER_ECI;
-            }
-
-            Self {
-                c: if fnc1.is_some() && &c == fnc1.as_ref().unwrap() {
-                    String::from(Self::FNC1_UNICODE)
-                } else {
-                    String::from(c)
-                },
-                encoderIndex,
-                previous: None,
-                cachedTotalSize: size,
-            }
         }
 
-        //   int size = this.c == 1000 ? 1 : encoderSet.encode(c, encoderIndex).length;
-        // let previousEncoderIndex = if previous.is_none() {
-        //     0
-        // } else {
-        //     previous.unwrap().encoderIndex
-        // };
-        //   int previousEncoderIndex = previous == null ? 0 : previous.encoderIndex;
-        // if previousEncoderIndex != encoderIndex {
-        //     size += COST_PER_ECI;
-        // }
-        // if prev_is_some {
-        //     size += previous.unwrap().cachedTotalSize;
-        // }
-
-        // Self {
-        //     c: if c == fnc1 { 1000 as char } else { c },
-        //     encoderIndex,
-        //     previous: previous,
-        //     cachedTotalSize: size,
-        // }
-        //   this.c = c == fnc1 ? 1000 : c;
-        //   this.encoderIndex = encoderIndex;
-        //   this.previous = previous;
-        //   this.cachedTotalSize = size;
+        Self {
+            c: String::from(c),
+            is_fnc1,
+            encoderIndex,
+            previous,
+            cachedTotalSize: size,
+        }
     }
 
-    pub fn isFNC1(&self) -> bool {
-        self.c == Self::FNC1_UNICODE
+    pub const fn isFNC1(&self) -> bool {
+        self.is_fnc1
     }
 }
 

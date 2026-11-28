@@ -116,7 +116,7 @@ impl DecoderRXingResult {
         contentType: String,
         isMirrored: bool,
     ) -> Self {
-        let nb = rawBytes.len();
+        let nb = rawBytes.len() * 8;
         Self {
             rawBytes,
             numBits: nb,

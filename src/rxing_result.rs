@@ -52,7 +52,7 @@ pub struct RXingResult {
 pub(crate) fn timestamp_now_millis() -> u128 {
     #[cfg(all(feature = "wasm_support", target_arch = "wasm32"))]
     {
-        chrono::Utc::now().timestamp_millis() as u128
+        chrono::Utc::now().timestamp_millis().max(0) as u128
     }
     #[cfg(not(all(feature = "wasm_support", target_arch = "wasm32")))]
     {
@@ -142,6 +142,7 @@ impl RXingResult {
         // low nibble, and the parity byte (ISO/IEC 18004:2015 8.2 and 8.3).
         let sai = res.structuredAppend();
         if sai.index >= 0
+            && sai.count > 0
             && let Ok(parity) = sai.id.parse()
         {
             meta_data.insert(

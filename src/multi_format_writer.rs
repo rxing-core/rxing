@@ -62,42 +62,66 @@ impl Writer for MultiFormatWriter {
         height: i32,
         hints: &EncodeHints,
     ) -> Result<crate::common::BitMatrix> {
-        let writer: Box<dyn Writer> = match format {
+        match format {
             #[cfg(feature = "oned")]
-            BarcodeFormat::EAN_8 => Box::<EAN8Writer>::default(),
-            #[cfg(feature = "oned")]
-            BarcodeFormat::UPC_E => Box::<UPCEWriter>::default(),
-            #[cfg(feature = "oned")]
-            BarcodeFormat::EAN_13 => Box::<EAN13Writer>::default(),
-            #[cfg(feature = "oned")]
-            BarcodeFormat::UPC_A => Box::<UPCAWriter>::default(),
-            #[cfg(feature = "qrcode")]
-            BarcodeFormat::QR_CODE => Box::<QRCodeWriter>::default(),
-            #[cfg(feature = "oned")]
-            BarcodeFormat::CODE_39 => Box::<Code39Writer>::default(),
-            #[cfg(feature = "oned")]
-            BarcodeFormat::CODE_93 => Box::<Code93Writer>::default(),
-            #[cfg(feature = "oned")]
-            BarcodeFormat::CODE_128 => Box::<Code128Writer>::default(),
-            #[cfg(feature = "oned")]
-            BarcodeFormat::ITF => Box::<ITFWriter>::default(),
-            #[cfg(feature = "pdf417")]
-            BarcodeFormat::PDF_417 => Box::<PDF417Writer>::default(),
-            #[cfg(feature = "oned")]
-            BarcodeFormat::CODABAR => Box::<CodaBarWriter>::default(),
-            #[cfg(feature = "datamatrix")]
-            BarcodeFormat::DATA_MATRIX => Box::<DataMatrixWriter>::default(),
-            #[cfg(feature = "oned")]
-            BarcodeFormat::TELEPEN => Box::<TelepenWriter>::default(),
-            #[cfg(feature = "aztec")]
-            BarcodeFormat::AZTEC => Box::<AztecWriter>::default(),
-            _ => {
-                return Err(Exceptions::illegal_argument_with(format!(
-                    "No encoder available for format {format:?}"
-                )));
+            BarcodeFormat::EAN_8 => {
+                EAN8Writer.encode_with_hints(contents, format, width, height, hints)
             }
-        };
-
-        writer.encode_with_hints(contents, format, width, height, hints)
+            #[cfg(feature = "oned")]
+            BarcodeFormat::UPC_E => {
+                UPCEWriter.encode_with_hints(contents, format, width, height, hints)
+            }
+            #[cfg(feature = "oned")]
+            BarcodeFormat::EAN_13 => {
+                EAN13Writer.encode_with_hints(contents, format, width, height, hints)
+            }
+            #[cfg(feature = "oned")]
+            BarcodeFormat::UPC_A => {
+                UPCAWriter::default().encode_with_hints(contents, format, width, height, hints)
+            }
+            #[cfg(feature = "qrcode")]
+            BarcodeFormat::QR_CODE => {
+                QRCodeWriter.encode_with_hints(contents, format, width, height, hints)
+            }
+            #[cfg(feature = "oned")]
+            BarcodeFormat::CODE_39 => {
+                Code39Writer.encode_with_hints(contents, format, width, height, hints)
+            }
+            #[cfg(feature = "oned")]
+            BarcodeFormat::CODE_93 => {
+                Code93Writer.encode_with_hints(contents, format, width, height, hints)
+            }
+            #[cfg(feature = "oned")]
+            BarcodeFormat::CODE_128 => {
+                Code128Writer.encode_with_hints(contents, format, width, height, hints)
+            }
+            #[cfg(feature = "oned")]
+            BarcodeFormat::ITF => {
+                ITFWriter.encode_with_hints(contents, format, width, height, hints)
+            }
+            #[cfg(feature = "pdf417")]
+            BarcodeFormat::PDF_417 => {
+                PDF417Writer.encode_with_hints(contents, format, width, height, hints)
+            }
+            #[cfg(feature = "oned")]
+            BarcodeFormat::CODABAR => {
+                CodaBarWriter.encode_with_hints(contents, format, width, height, hints)
+            }
+            #[cfg(feature = "datamatrix")]
+            BarcodeFormat::DATA_MATRIX => {
+                DataMatrixWriter.encode_with_hints(contents, format, width, height, hints)
+            }
+            #[cfg(feature = "oned")]
+            BarcodeFormat::TELEPEN => {
+                TelepenWriter.encode_with_hints(contents, format, width, height, hints)
+            }
+            #[cfg(feature = "aztec")]
+            BarcodeFormat::AZTEC => {
+                AztecWriter.encode_with_hints(contents, format, width, height, hints)
+            }
+            _ => Err(Exceptions::illegal_argument_with(format!(
+                "No encoder available for format {format:?}"
+            ))),
+        }
     }
 }

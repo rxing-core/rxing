@@ -42,6 +42,15 @@ impl GridSampler for DefaultGridSampler {
         }
 
         for SamplerControl { p0, p1, transform } in controls {
+            if p0.x < 0.0
+                || p0.y < 0.0
+                || p1.x < p0.x
+                || p1.y < p0.y
+                || p1.x > dimensionX as f32
+                || p1.y > dimensionY as f32
+            {
+                return Err(Exceptions::NOT_FOUND);
+            }
             // Precheck the corners of every roi to bail out early if the grid is "obviously" not completely inside the image
             let isInside = |x: f32, y: f32| {
                 image.is_in(transform.transform_point(Point::centered(point(x, y))))

@@ -133,6 +133,7 @@ impl CharacterSet {
             "windows-1252" => Some(CharacterSet::Cp1252),
             "windows-1256" => Some(CharacterSet::Cp1256),
             "utf-16be" => Some(CharacterSet::UTF16BE),
+            "utf-16le" => Some(CharacterSet::UTF16LE),
             "utf-8" | "utf8" => Some(CharacterSet::UTF8),
             "us-ascii" => Some(CharacterSet::ASCII),
             "big5" => Some(CharacterSet::Big5),
@@ -149,7 +150,8 @@ impl CharacterSet {
 }
 
 // MODERN IMPLEMENTATION (encoding_rs)
-#[cfg(all(feature = "encoding_rs", not(feature = "no_character_set_support")))]
+// Additive: enabled whenever `encoding_rs` is active, regardless of `no_character_set_support`.
+#[cfg(feature = "encoding_rs")]
 impl CharacterSet {
     fn get_encoding(&self) -> Option<&'static encoding_rs::Encoding> {
         match self {
@@ -249,8 +251,15 @@ impl CharacterSet {
 
     pub fn encode_replace(&self, input: &str) -> Result<Vec<u8>> {
         match self {
-            CharacterSet::Cp437
-            | CharacterSet::UTF16BE
+            CharacterSet::Cp437 => {
+                use codepage_437::CP437_CONTROL;
+                let bytes = input
+                    .chars()
+                    .map(|c| CP437_CONTROL.encode(c).unwrap_or(b'?'))
+                    .collect();
+                Ok(bytes)
+            }
+            CharacterSet::UTF16BE
             | CharacterSet::UTF16LE
             | CharacterSet::UTF32BE
             | CharacterSet::UTF32LE => self.encode(input),
@@ -288,40 +297,30 @@ impl CharacterSet {
                 Ok(String::borrow_from_cp437(input, &CP437_CONTROL))
             }
             CharacterSet::UTF32BE => {
-                let u32s: Result<Vec<u32>, _> = input
-                    .chunks_exact(4)
-                    .map(|c| {
-                        let val = u32::from_be_bytes([c[0], c[1], c[2], c[3]]);
-                        if char::from_u32(val).is_some() {
-                            Ok(val)
-                        } else {
-                            Err(())
-                        }
-                    })
-                    .collect();
-                let u32s = u32s.map_err(|_| Exceptions::format_with("Invalid UTF-32BE"))?;
-                Ok(u32s
-                    .into_iter()
-                    .map(|u| char::from_u32(u).unwrap())
-                    .collect())
+                if !input.len().is_multiple_of(4) {
+                    return Err(Exceptions::format_with("Invalid UTF-32BE length"));
+                }
+                let mut s = String::with_capacity(input.len() / 4);
+                for c in input.chunks_exact(4) {
+                    let val = u32::from_be_bytes([c[0], c[1], c[2], c[3]]);
+                    let ch = char::from_u32(val)
+                        .ok_or_else(|| Exceptions::format_with("Invalid UTF-32BE"))?;
+                    s.push(ch);
+                }
+                Ok(s)
             }
             CharacterSet::UTF32LE => {
-                let u32s: Result<Vec<u32>, _> = input
-                    .chunks_exact(4)
-                    .map(|c| {
-                        let val = u32::from_le_bytes([c[0], c[1], c[2], c[3]]);
-                        if char::from_u32(val).is_some() {
-                            Ok(val)
-                        } else {
-                            Err(())
-                        }
-                    })
-                    .collect();
-                let u32s = u32s.map_err(|_| Exceptions::format_with("Invalid UTF-32LE"))?;
-                Ok(u32s
-                    .into_iter()
-                    .map(|u| char::from_u32(u).unwrap())
-                    .collect())
+                if !input.len().is_multiple_of(4) {
+                    return Err(Exceptions::format_with("Invalid UTF-32LE length"));
+                }
+                let mut s = String::with_capacity(input.len() / 4);
+                for c in input.chunks_exact(4) {
+                    let val = u32::from_le_bytes([c[0], c[1], c[2], c[3]]);
+                    let ch = char::from_u32(val)
+                        .ok_or_else(|| Exceptions::format_with("Invalid UTF-32LE"))?;
+                    s.push(ch);
+                }
+                Ok(s)
             }
             CharacterSet::Binary | CharacterSet::ISO8859_1 => {
                 Ok(input.iter().map(|&b| char::from(b)).collect())
@@ -392,16 +391,12 @@ impl CharacterSet {
 }
 
 // LEGACY IMPLEMENTATION (encoding)
-#[cfg(all(
-    not(feature = "encoding_rs"),
-    feature = "legacy_encoding",
-    not(feature = "no_character_set_support")
-))]
+#[cfg(all(not(feature = "encoding_rs"), feature = "legacy_encoding"))]
 impl CharacterSet {
-    fn get_base_encoder(&self) -> encoding::EncodingRef {
+    fn get_base_encoder(&self) -> Result<encoding::EncodingRef> {
         let name = match self {
             CharacterSet::Cp437 => "cp437",
-            CharacterSet::ISO8859_1 => return encoding::all::ISO_8859_1,
+            CharacterSet::ISO8859_1 => return Ok(encoding::all::ISO_8859_1),
             CharacterSet::ISO8859_2 => "ISO-8859-2",
             CharacterSet::ISO8859_3 => "ISO-8859-3",
             CharacterSet::ISO8859_4 => "ISO-8859-4",
@@ -429,67 +424,168 @@ impl CharacterSet {
             CharacterSet::GB18030 => "GB18030",
             CharacterSet::GB2312 => "GB2312",
             CharacterSet::EUC_KR => "EUC-KR",
-            CharacterSet::UTF32BE => "utf-32be",
-            CharacterSet::UTF32LE => "utf-32le",
-            CharacterSet::Binary => "binary",
-            CharacterSet::Unknown => "unknown",
+            CharacterSet::UTF32BE
+            | CharacterSet::UTF32LE
+            | CharacterSet::Binary
+            | CharacterSet::Unknown => {
+                return Err(Exceptions::format_with("Unsupported encoding"));
+            }
         };
-        encoding::label::encoding_from_whatwg_label(name).unwrap()
+        encoding::label::encoding_from_whatwg_label(name)
+            .ok_or_else(|| Exceptions::format_with(format!("Unsupported encoding: {name}")))
     }
 
     pub fn encode(&self, input: &str) -> Result<Vec<u8>> {
-        if self == &CharacterSet::Cp437 {
-            use codepage_437::CP437_CONTROL;
-            use codepage_437::ToCp437;
+        match self {
+            CharacterSet::Cp437 => {
+                use codepage_437::CP437_CONTROL;
+                use codepage_437::ToCp437;
 
-            input
-                .to_cp437(&CP437_CONTROL)
-                .map(|data| data.to_vec())
-                .map_err(|e| Exceptions::format_with(format!("{e:?}")))
-        } else {
-            self.get_base_encoder()
+                input
+                    .to_cp437(&CP437_CONTROL)
+                    .map(|data| data.to_vec())
+                    .map_err(|e| Exceptions::format_with(format!("{e:?}")))
+            }
+            CharacterSet::Binary => {
+                let mut bytes = Vec::with_capacity(input.len());
+                for c in input.chars() {
+                    if c as u32 > 0xFF {
+                        return Err(Exceptions::format_with(
+                            "Binary encoding only supports characters up to U+00FF",
+                        ));
+                    }
+                    bytes.push(c as u8);
+                }
+                Ok(bytes)
+            }
+            CharacterSet::UTF32BE => Ok(input
+                .chars()
+                .flat_map(|c| (c as u32).to_be_bytes())
+                .collect()),
+            CharacterSet::UTF32LE => Ok(input
+                .chars()
+                .flat_map(|c| (c as u32).to_le_bytes())
+                .collect()),
+            _ => self
+                .get_base_encoder()?
                 .encode(input, encoding::EncoderTrap::Strict)
-                .map_err(|e| Exceptions::format_with(e.to_string()))
+                .map_err(|e| Exceptions::format_with(e.to_string())),
         }
     }
 
     pub fn encode_replace(&self, input: &str) -> Result<Vec<u8>> {
-        self.get_base_encoder()
-            .encode(input, encoding::EncoderTrap::Replace)
-            .map_err(|e| Exceptions::format_with(e.to_string()))
+        match self {
+            CharacterSet::Cp437 => {
+                use codepage_437::CP437_CONTROL;
+                Ok(input
+                    .chars()
+                    .map(|c| CP437_CONTROL.encode(c).unwrap_or(b'?'))
+                    .collect())
+            }
+            CharacterSet::Binary => Ok(input
+                .chars()
+                .map(|c| if c as u32 > 0xFF { b'?' } else { c as u8 })
+                .collect()),
+            CharacterSet::UTF32BE | CharacterSet::UTF32LE => self.encode(input),
+            _ => self
+                .get_base_encoder()?
+                .encode(input, encoding::EncoderTrap::Replace)
+                .map_err(|e| Exceptions::format_with(e.to_string())),
+        }
     }
 
     pub fn decode(&self, input: &[u8]) -> Result<String> {
-        if self == &CharacterSet::Cp437 {
-            use codepage_437::BorrowFromCp437;
-            use codepage_437::CP437_CONTROL;
+        match self {
+            CharacterSet::Cp437 => {
+                use codepage_437::BorrowFromCp437;
+                use codepage_437::CP437_CONTROL;
 
-            Ok(String::borrow_from_cp437(input, &CP437_CONTROL))
-        } else {
-            self.get_base_encoder()
+                Ok(String::borrow_from_cp437(input, &CP437_CONTROL))
+            }
+            CharacterSet::Binary => Ok(input.iter().map(|&b| char::from(b)).collect()),
+            CharacterSet::UTF32BE => {
+                if !input.len().is_multiple_of(4) {
+                    return Err(Exceptions::format_with("Invalid UTF-32BE length"));
+                }
+                input
+                    .chunks_exact(4)
+                    .map(|c| {
+                        char::from_u32(u32::from_be_bytes([c[0], c[1], c[2], c[3]]))
+                            .ok_or_else(|| Exceptions::format_with("Invalid UTF-32BE"))
+                    })
+                    .collect()
+            }
+            CharacterSet::UTF32LE => {
+                if !input.len().is_multiple_of(4) {
+                    return Err(Exceptions::format_with("Invalid UTF-32LE length"));
+                }
+                input
+                    .chunks_exact(4)
+                    .map(|c| {
+                        char::from_u32(u32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+                            .ok_or_else(|| Exceptions::format_with("Invalid UTF-32LE"))
+                    })
+                    .collect()
+            }
+            _ => self
+                .get_base_encoder()?
                 .decode(input, encoding::DecoderTrap::Strict)
-                .map_err(|e| Exceptions::format_with(e.to_string()))
+                .map_err(|e| Exceptions::format_with(e.to_string())),
         }
     }
 
     pub fn decode_replace(&self, input: &[u8]) -> Result<String> {
-        self.get_base_encoder()
-            .decode(input, encoding::DecoderTrap::Replace)
-            .map_err(|e| Exceptions::format_with(e.to_string()))
+        match self {
+            CharacterSet::Cp437 | CharacterSet::Binary => self.decode(input),
+            CharacterSet::UTF32BE => Ok(input
+                .chunks_exact(4)
+                .map(|c| {
+                    char::from_u32(u32::from_be_bytes([c[0], c[1], c[2], c[3]]))
+                        .unwrap_or('\u{FFFD}')
+                })
+                .collect()),
+            CharacterSet::UTF32LE => Ok(input
+                .chunks_exact(4)
+                .map(|c| {
+                    char::from_u32(u32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+                        .unwrap_or('\u{FFFD}')
+                })
+                .collect()),
+            _ => self
+                .get_base_encoder()?
+                .decode(input, encoding::DecoderTrap::Replace)
+                .map_err(|e| Exceptions::format_with(e.to_string())),
+        }
     }
 }
 
-#[cfg(feature = "no_character_set_support")]
+#[cfg(all(
+    not(feature = "encoding_rs"),
+    not(feature = "legacy_encoding"),
+    feature = "no_character_set_support"
+))]
 impl CharacterSet {
     pub fn encode(&self, _input: &str) -> Result<Vec<u8>> {
-        unimplemented!()
+        Err(Exceptions::unsupported_operation_with(
+            "CharacterSet support is disabled",
+        ))
     }
 
     pub fn encode_replace(&self, _input: &str) -> Result<Vec<u8>> {
-        unimplemented!()
+        Err(Exceptions::unsupported_operation_with(
+            "CharacterSet support is disabled",
+        ))
     }
 
     pub fn decode(&self, _input: &[u8]) -> Result<String> {
-        unimplemented!()
+        Err(Exceptions::unsupported_operation_with(
+            "CharacterSet support is disabled",
+        ))
+    }
+
+    pub fn decode_replace(&self, _input: &[u8]) -> Result<String> {
+        Err(Exceptions::unsupported_operation_with(
+            "CharacterSet support is disabled",
+        ))
     }
 }

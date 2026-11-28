@@ -9,6 +9,7 @@ pub const DEFAULT_DOWNSCALE_FACTOR: usize = 3;
 
 pub const DEFAULT_UPSCALE_THRESHOLD: usize = 150;
 pub const DEFAULT_UPSCALE_FACTOR: u32 = 3;
+const MAX_UPSCALE_PIXELS: usize = 64_000_000;
 
 /// Passed image data is ignored, only the image data
 pub struct FilteredImageReader<R: Reader>(R);
@@ -16,6 +17,44 @@ pub struct FilteredImageReader<R: Reader>(R);
 impl<R: Reader> FilteredImageReader<R> {
     pub fn new(reader: R) -> Self {
         Self(reader)
+    }
+
+    fn try_decode_layer(
+        &mut self,
+        layer: Luma8Source<'_>,
+        orig_w: usize,
+        orig_h: usize,
+        hints: &DecodeHints,
+    ) -> Option<crate::RXingResult> {
+        let layer_w = layer.get_width();
+        let layer_h = layer.get_height();
+        let mut b = BinaryBitmap::new(HybridBinarizer::new(layer));
+        for close in [false, true] {
+            if close && b.close().is_err() {
+                continue;
+            }
+            if let Ok(mut res) = self.0.decode_with_hints(&mut b, hints) {
+                if (layer_w != orig_w || layer_h != orig_h) && layer_w > 0 && layer_h > 0 {
+                    let scale_x = orig_w as f32 / layer_w as f32;
+                    let scale_y = orig_h as f32 / layer_h as f32;
+                    for pt in res.getRXingResultPointsMut().iter_mut() {
+                        pt.x *= scale_x;
+                        pt.y *= scale_y;
+                    }
+                }
+                res.putMetadata(
+                    crate::RXingResultMetadataType::FILTERED_CLOSED,
+                    crate::RXingResultMetadataValue::FilteredClosed(close),
+                );
+                let resolution = (layer_w, layer_h);
+                res.putMetadata(
+                    crate::RXingResultMetadataType::FILTERED_RESOLUTION,
+                    crate::RXingResultMetadataValue::FilteredResolution(resolution),
+                );
+                return Some(res);
+            }
+        }
+        None
     }
 }
 
@@ -34,86 +73,88 @@ impl<R: Reader> Reader for FilteredImageReader<R> {
     ) -> crate::common::Result<crate::RXingResult> {
         let orig_w = image.get_source().get_width();
         let orig_h = image.get_source().get_height();
+        if orig_w == 0 || orig_h == 0 {
+            return Err(Exceptions::ILLEGAL_ARGUMENT);
+        }
         // Borrow the source's matrix instead of copying it; the pyramid's base
         // layer is then a zero-copy view for sources whose matrix is borrowable.
         let matrix = image.get_source().get_matrix();
         let original_luma = Luma8Source::new_with_slice(&matrix, orig_w as u32, orig_h as u32)?;
-        let orig_min_dim = std::cmp::min(orig_w, orig_h);
 
-        // Build upscale pyramid from the original before moving it into LumImagePyramid.
-        // Mirrors the downscale logic: keep adding ×factor layers until min_dim reaches
-        // DEFAULT_DOWNSCALE_THRESHHOLD. Only triggered for small original images.
-        let upscale_layers: Vec<Luma8LuminanceSource> = if orig_min_dim < DEFAULT_UPSCALE_THRESHOLD
+        #[cfg(feature = "reverse_pyramid_layers")]
         {
-            let mut layers = Vec::new();
-            // First level from original; NLL borrow of original_luma ends after this call.
-            if let Some(first) = upscale_layer(&original_luma, DEFAULT_UPSCALE_FACTOR) {
-                let mut cur_min = std::cmp::min(first.get_width(), first.get_height());
-                layers.push(first);
-                while cur_min < DEFAULT_DOWNSCALE_THRESHHOLD {
-                    match upscale_layer(layers.last().unwrap(), DEFAULT_UPSCALE_FACTOR) {
-                        Some(next) => {
-                            cur_min = std::cmp::min(next.get_width(), next.get_height());
-                            layers.push(next);
-                        }
-                        None => break,
-                    }
-                }
-            }
-            layers
-        } else {
-            Vec::new()
-        };
-
-        let mut pyramids = LumImagePyramid::new(
-            original_luma,
-            DEFAULT_DOWNSCALE_THRESHHOLD,
-            DEFAULT_DOWNSCALE_FACTOR,
-        )
-        .ok_or(Exceptions::ILLEGAL_ARGUMENT)?;
-
-        for layer in upscale_layers {
-            pyramids.layers.push(layer);
-        }
-        for layer in pyramids.layers {
-            let mut b = BinaryBitmap::new(HybridBinarizer::new(layer));
-            for close in [false, true] {
-                if close {
-                    let Ok(_) = b.close() else {
-                        continue;
-                    };
-                }
-                if let Ok(mut res) = self.0.decode_with_hints(&mut b, hints) {
-                    res.putMetadata(
-                        crate::RXingResultMetadataType::FILTERED_CLOSED,
-                        crate::RXingResultMetadataValue::FilteredClosed(close),
-                    );
-                    let resolution = (b.get_width(), b.get_height());
-                    res.putMetadata(
-                        crate::RXingResultMetadataType::FILTERED_RESOLUTION,
-                        crate::RXingResultMetadataValue::FilteredResolution(resolution),
-                    );
+            let pyramids = LumImagePyramid::new(
+                original_luma.clone(),
+                DEFAULT_DOWNSCALE_THRESHHOLD,
+                DEFAULT_DOWNSCALE_FACTOR,
+            )
+            .ok_or(Exceptions::ILLEGAL_ARGUMENT)?;
+            for layer in pyramids.layers {
+                if let Some(res) = self.try_decode_layer(layer, orig_w, orig_h, hints) {
                     return Ok(res);
-                } else {
-                    continue;
                 }
             }
         }
+
+        #[cfg(not(feature = "reverse_pyramid_layers"))]
+        {
+            // Lazily decode layer 0 first; only generate downscaled layers if needed.
+            if let Some(res) =
+                self.try_decode_layer(original_luma.clone(), orig_w, orig_h, hints)
+            {
+                return Ok(res);
+            }
+
+            let mut current = original_luma.clone();
+            while DEFAULT_DOWNSCALE_THRESHHOLD > 0
+                && std::cmp::max(current.get_width(), current.get_height())
+                    > DEFAULT_DOWNSCALE_THRESHHOLD
+                && std::cmp::min(current.get_width(), current.get_height())
+                    >= DEFAULT_DOWNSCALE_FACTOR
+            {
+                let Ok(next) = downscale_layer_with_factor(&current, DEFAULT_DOWNSCALE_FACTOR)
+                else {
+                    break;
+                };
+                if let Some(res) = self.try_decode_layer(next.clone(), orig_w, orig_h, hints) {
+                    return Ok(res);
+                }
+                current = next;
+            }
+        }
+
+        // Lazily build upscale layers one at a time only if earlier layers failed.
+        if std::cmp::min(orig_w, orig_h) < DEFAULT_UPSCALE_THRESHOLD {
+            let mut current = original_luma;
+            while std::cmp::min(current.get_width(), current.get_height())
+                < DEFAULT_DOWNSCALE_THRESHHOLD
+            {
+                let Some(next) = upscale_layer(&current, DEFAULT_UPSCALE_FACTOR) else {
+                    break;
+                };
+                if let Some(res) = self.try_decode_layer(next.clone(), orig_w, orig_h, hints) {
+                    return Ok(res);
+                }
+                current = next;
+            }
+        }
+
         Err(Exceptions::NOT_FOUND)
     }
 }
 
+#[cfg(feature = "reverse_pyramid_layers")]
 #[derive(Debug, Clone, Default)]
 struct LumImagePyramid<'a> {
     pub layers: Vec<Luma8Source<'a>>,
 }
 
+#[cfg(feature = "reverse_pyramid_layers")]
 impl<'a> LumImagePyramid<'a> {
     pub fn new(image: Luma8Source<'a>, threshold: usize, factor: usize) -> Option<Self> {
         let mut new_self = Self::default();
 
         new_self.layers.push(image);
-        // TODO: if only matrix codes were considered, then using std::min would be sufficient (see #425)
         while threshold > 0
             && std::cmp::max(
                 new_self.layers.last()?.get_width(),
@@ -124,64 +165,56 @@ impl<'a> LumImagePyramid<'a> {
                 new_self.layers.last()?.get_height(),
             ) >= factor
         {
-            new_self.add_layer_with_factor(factor).ok()?;
+            let next = downscale_layer_with_factor(new_self.layers.last()?, factor).ok()?;
+            new_self.layers.push(next);
         }
 
-        #[cfg(feature = "reverse_pyramid_layers")]
-        // Reversing the layers means we'd start with the smallest. that can make sense if we are only looking for a
-        // single symbol. If we start with the higher resolution, we get better (high res) position information.
-        // TODO: see if masking out higher res layers based on found symbols in lower res helps overall performance.
         new_self.layers.reverse();
 
         Some(new_self)
     }
+}
 
-    fn add_layer<const N: usize>(&mut self) -> Result<()> {
-        let siv = self.layers.last().ok_or(Exceptions::ILLEGAL_ARGUMENT)?;
+fn downscale_layer<const N: usize>(siv: &Luma8Source<'_>) -> Result<Luma8LuminanceSource> {
+    let mut div =
+        Luma8LuminanceSource::with_empty_image(siv.get_width() / N, siv.get_height() / N);
 
-        let mut div =
-            Luma8LuminanceSource::with_empty_image(siv.get_width() / N, siv.get_height() / N);
+    let div_height = div.get_height();
+    let div_width = div.get_width();
 
-        let div_height = div.get_height();
-        let div_width = div.get_width();
+    let mut d_vec_it = div.get_matrix_mut().iter_mut();
 
-        let mut d_vec_it = div.get_matrix_mut().iter_mut();
-
-        'main: for dy in 0..div_height {
-            // for (int dy = 0; dy < div.height(); ++dy)
-            for dx in 0..div_width {
-                // for (int dx = 0; dx < div.width(); ++dx) {
-                let mut sum = (N * N) / 2;
-                for ty in 0..N {
-                    // for (int ty = 0; ty < N; ++ty){
-                    for tx in 0..N {
-                        // for (int tx = 0; tx < N; ++tx){
-                        sum += siv.get_luma8_point(dx * N + tx, dy * N + ty) as usize;
-                    }
-                }
-                if let Some(d) = d_vec_it.next() {
-                    *d = (sum / (N * N)) as u8;
-                } else {
-                    break 'main;
+    'main: for dy in 0..div_height {
+        for dx in 0..div_width {
+            let mut sum = (N * N) / 2;
+            for ty in 0..N {
+                for tx in 0..N {
+                    sum += siv.get_luma8_point(dx * N + tx, dy * N + ty) as usize;
                 }
             }
+            if let Some(d) = d_vec_it.next() {
+                *d = (sum / (N * N)) as u8;
+            } else {
+                break 'main;
+            }
         }
-
-        self.layers.push(div);
-
-        Ok(())
     }
 
-    fn add_layer_with_factor(&mut self, factor: usize) -> Result<()> {
-        // help the compiler's auto-vectorizer by hard-coding the scale factor
-        match factor {
-            2 => self.add_layer::<2>(),
-            3 => self.add_layer::<3>(),
-            4 => self.add_layer::<4>(),
-            _ => Err(Exceptions::illegal_argument_with(
-                "Invalid ReaderOptions::downscaleFactor",
-            )),
-        }
+    Ok(div)
+}
+
+fn downscale_layer_with_factor(
+    siv: &Luma8Source<'_>,
+    factor: usize,
+) -> Result<Luma8LuminanceSource> {
+    // help the compiler's auto-vectorizer by hard-coding the scale factor
+    match factor {
+        2 => downscale_layer::<2>(siv),
+        3 => downscale_layer::<3>(siv),
+        4 => downscale_layer::<4>(siv),
+        _ => Err(Exceptions::illegal_argument_with(
+            "Invalid ReaderOptions::downscaleFactor",
+        )),
     }
 }
 
@@ -193,6 +226,7 @@ impl<B: Binarizer> BinaryBitmap<B> {
         SumFilter(matrix, &mut tmp, |sum| sum > 0);
         // erode
         SumFilter(&tmp, matrix, |sum| sum == 9);
+        self.closed = true;
         Ok(())
     }
 }
@@ -204,12 +238,10 @@ where
     for row in 0..output.height() {
         for col in 0..output.width() {
             let mut sum = 0;
-            for j in 0..3 {
-                sum += input
-                    .try_get(col + j, row.wrapping_sub(1))
-                    .unwrap_or_default() as u8
-                    + input.try_get(col + j, row).unwrap_or_default() as u8
-                    + input.try_get(col + j, row + 1).unwrap_or_default() as u8;
+            for dc in [col.wrapping_sub(1), col, col.wrapping_add(1)] {
+                sum += input.try_get(dc, row.wrapping_sub(1)).unwrap_or_default() as u8
+                    + input.try_get(dc, row).unwrap_or_default() as u8
+                    + input.try_get(dc, row.wrapping_add(1)).unwrap_or_default() as u8;
             }
             output.set_bool(col, row, func(sum));
         }
@@ -219,14 +251,21 @@ where
 fn upscale_layer(source: &Luma8Source<'_>, factor: u32) -> Option<Luma8LuminanceSource> {
     let width = source.get_width();
     let height = source.get_height();
-    if width == 0 || height == 0 {
+    if width == 0 || height == 0 || factor == 0 {
         return None;
     }
 
-    let target_width = width * factor as usize;
-    let target_height = height * factor as usize;
+    let target_width = width.checked_mul(factor as usize)?;
+    let target_height = height.checked_mul(factor as usize)?;
+    let total_pixels = target_width.checked_mul(target_height)?;
+    if total_pixels > MAX_UPSCALE_PIXELS
+        || target_width > u32::MAX as usize
+        || target_height > u32::MAX as usize
+    {
+        return None;
+    }
 
-    let mut resized_raw = vec![0u8; target_width * target_height];
+    let mut resized_raw = vec![0u8; total_pixels];
 
     for y in 0..target_height {
         let src_y = (y as f64 + 0.5) / (factor as f64) - 0.5;

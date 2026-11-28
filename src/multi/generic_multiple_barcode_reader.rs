@@ -88,7 +88,7 @@ impl<T: Reader> MultipleBarcodeReader for GenericMultipleBarcodeReader<T> {
                                 e.getPoints()[2],
                                 e.getPoints()[3],
                             );
-                            e.getPoints().iter().any(|p| q2.is_inside(*p))
+                            r.getPoints().iter().any(|p| q2.is_inside(*p))
                         } else {
                             e.getText() == r.getText()
                                 && e.getBarcodeFormat() == r.getBarcodeFormat()

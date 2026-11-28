@@ -63,9 +63,9 @@ impl GenericGF {
      *  In most cases it should be 1, but for QR code it is 0.
      */
     pub const fn new(primitive: i32, size: usize, b: i32) -> Self {
-        debug_assert!(
-            size <= MAX_GF_SIZE,
-            "GenericGF field size exceeds MAX_GF_SIZE"
+        assert!(
+            size >= 2 && size <= MAX_GF_SIZE,
+            "GenericGF field size must be in 2..=MAX_GF_SIZE"
         );
         let mut expTable = [0; MAX_GF_SIZE];
         let mut logTable = [0; MAX_GF_SIZE];
@@ -105,11 +105,11 @@ impl GenericGF {
      */
     pub fn buildMonomial(source: GenericGFRef, degree: usize, coefficient: i32) -> GenericGFPoly {
         if coefficient == 0 {
-            return GenericGFPoly::new(source, &[0]).unwrap();
+            return GenericGFPoly::from_coefficients(source, vec![0]).unwrap();
         }
         let mut coefficients = vec![0; degree + 1];
         coefficients[0] = coefficient;
-        GenericGFPoly::new(source, &coefficients).unwrap()
+        GenericGFPoly::from_coefficients(source, coefficients).unwrap()
     }
 
     /**

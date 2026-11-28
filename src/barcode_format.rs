@@ -167,7 +167,7 @@ impl From<&str> for BarcodeFormat {
             "upc e" | "upc_e" | "upce" => BarcodeFormat::UPC_E,
             "upc ean extension" | "upc extension" | "ean extension" | "upc/ean extension"
             | "upc_ean_extension" => BarcodeFormat::UPC_EAN_EXTENSION,
-            "DXFilmEdge" | "dxfilmedge" | "dx film edge" => BarcodeFormat::DXFilmEdge,
+            "dxfilmedge" | "dx film edge" | "dx_film_edge" => BarcodeFormat::DXFilmEdge,
             _ => BarcodeFormat::UNSUPORTED_FORMAT,
         }
     }

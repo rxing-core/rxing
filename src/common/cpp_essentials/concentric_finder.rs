@@ -348,7 +348,7 @@ pub fn FitQadrilateralToPoints(center: Point, points: &mut [Point]) -> Option<Qu
     let max_by_pred = |a: &&Point, b: &&Point| {
         let da = Point::distance(**a, center);
         let db = Point::distance(**b, center);
-        da.partial_cmp(&db).unwrap()
+        da.total_cmp(&db)
     };
 
     let max = points.iter().max_by(max_by_pred)?;
@@ -363,14 +363,13 @@ pub fn FitQadrilateralToPoints(center: Point, points: &mut [Point]) -> Option<Qu
     corners[2] = *points[(points.len() * 3 / 8)..=(points.len() * 5 / 8)]
         .iter()
         .max_by(max_by_pred)?;
-    // corners[2] = std::max_element(&points[Size(points) * 3 / 8], &points[Size(points) * 5 / 8], dist2Center);
     // find the two in between corners by looking for the points farthest from the long diagonal
     let l = RegressionLine::with_two_points(corners[0], corners[2]);
 
     let diagonal_max_by_pred = |p1: &Point, p2: &Point| {
         let d1 = l.distance_single(*p1);
         let d2 = l.distance_single(*p2);
-        d1.partial_cmp(&d2).unwrap()
+        d1.total_cmp(&d2)
     };
     corners[1] = points[(points.len() / 8)..=(points.len() * 3 / 8)]
         .iter()

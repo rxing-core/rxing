@@ -40,11 +40,11 @@ pub struct ECIStringBuilder {
     pub has_eci: bool,
     eci_result: Option<String>,
     bytes: Vec<u8>,
-    pub(crate) eci_positions: Vec<(Eci, usize, usize)>, // (Eci, start, end)
+    pub(crate) eci_positions: Vec<(Eci, usize, Option<usize>)>, // (Eci, start, end)
     pub symbology: SymbologyIdentifier,
     eci_list: HashSet<Eci>,
     character_set_hint: Option<String>,
-    positions_before_eci: Vec<(Eci, usize, usize)>, // (Eci, start, end) before the first ECI
+    positions_before_eci: Vec<(Eci, usize, Option<usize>)>, // (Eci, start, end) before the first ECI
 }
 
 impl ECIStringBuilder {
@@ -127,10 +127,10 @@ impl ECIStringBuilder {
 
         if self.has_eci {
             if let Some(last) = self.eci_positions.last_mut() {
-                last.2 = self.bytes.len()
+                last.2 = Some(self.bytes.len());
             }
 
-            self.eci_positions.push((eci, self.bytes.len(), 0));
+            self.eci_positions.push((eci, self.bytes.len(), None));
 
             self.eci_list.insert(eci);
 
@@ -151,24 +151,20 @@ impl ECIStringBuilder {
 
     /// Change the current encoding characterset, finding an eci to do so
     pub fn switch_encoding(&mut self, charset: CharacterSet, is_eci: bool) {
-        //self.append_eci(Eci::from(charset))
         if is_eci && !self.has_eci {
             // Keep the segments before the first ECI: their byte data takes the CharacterSet hint
             if let Some(last) = self.eci_positions.last_mut() {
-                last.2 = self.bytes.len()
+                last.2 = Some(self.bytes.len());
             }
             self.positions_before_eci = std::mem::take(&mut self.eci_positions);
         }
-        if is_eci || !self.has_eci
-        //{self.eci_positions.push_back({eci, Size(bytes)});}
-        {
-            // self.append_eci(Eci::from(charset))
+        if is_eci || !self.has_eci {
             if let Some(last) = self.eci_positions.last_mut() {
-                last.2 = self.bytes.len()
+                last.2 = Some(self.bytes.len());
             }
 
             self.eci_positions
-                .push((Eci::from(charset), self.bytes.len(), 0));
+                .push((Eci::from(charset), self.bytes.len(), None));
         }
 
         self.has_eci |= is_eci;
@@ -184,7 +180,7 @@ impl ECIStringBuilder {
             *self
                 .eci_positions
                 .first()
-                .unwrap_or(&(Eci::ISO8859_1, self.bytes.len(), 0));
+                .unwrap_or(&(Eci::ISO8859_1, self.bytes.len(), None));
 
         encoded_string.push_str(&self.encode_before_first_eci(end));
 
@@ -194,12 +190,10 @@ impl ECIStringBuilder {
 
         // If there are more sets, encode each of them in turn
         for (eci, eci_start, eci_end) in &self.eci_positions {
-            // let (_,end) = *self.eci_positions.first().unwrap_or(&(*eci, self.bytes.len()));
-            let end = if *eci_end == 0 {
-                self.bytes.len()
-            } else {
-                *eci_end
-            };
+            let end = eci_end.unwrap_or(self.bytes.len());
+            if *eci_start >= end {
+                continue;
+            }
             encoded_string.push_str(
                 &self
                     .encode_segment(&self.bytes[*eci_start..end], *eci)
@@ -222,6 +216,7 @@ impl ECIStringBuilder {
         let mut start = 0;
         if let Some(hint) = hint {
             for &(eci, segment_start, segment_end) in &self.positions_before_eci {
+                let segment_end = segment_end.unwrap_or(end);
                 if eci != Eci::Unknown || segment_start >= segment_end || segment_end > end {
                     continue;
                 }

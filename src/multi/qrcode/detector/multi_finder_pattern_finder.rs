@@ -230,9 +230,8 @@ impl<'a> MultiFinderPatternFinder<'_> {
         } else {
             FinderPatternFinder::MIN_SKIP
         };
-        let image = self.0.getImage().clone();
-        let maxI = image.getHeight();
-        let maxJ = image.getWidth();
+        let maxI = self.0.getImage().getHeight();
+        let maxJ = self.0.getImage().getWidth();
         // We are looking for black/white/black/white/black modules in
         // 1:1:3:1:1 ratio; this tracks the number of such modules seen so far
 
@@ -250,13 +249,11 @@ impl<'a> MultiFinderPatternFinder<'_> {
         let mut stateCount = [0_u32; 5]; //new int[5];
         let mut i = iSkip - 1;
         while i < maxI {
-            // for (int i = iSkip - 1; i < maxI; i += iSkip) {
             // Get a row of black/white values
             FinderPatternFinder::doClearCounts(&mut stateCount);
             let mut currentState = 0;
             for j in 0..maxJ {
-                // for (int j = 0; j < maxJ; j++) {
-                if image.get(j, i) {
+                if self.0.getImage().get(j, i) {
                     // Black pixel
                     if (currentState & 1) == 1 {
                         // Counting white pixels
