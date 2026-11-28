@@ -63,7 +63,10 @@ impl GenericGFPoly {
 
     /// Build a polynomial from owned `i32` coefficients (most-significant first), stripping any
     /// leading zeros. Non-generic so it is compiled once regardless of the input codeword type.
-    pub(super) fn from_coefficients(field: GenericGFRef, mut coefficients: Vec<i32>) -> Result<Self> {
+    pub(super) fn from_coefficients(
+        field: GenericGFRef,
+        mut coefficients: Vec<i32>,
+    ) -> Result<Self> {
         if coefficients.is_empty() {
             return Err(Exceptions::illegal_argument_with(
                 "coefficients cannot be empty",

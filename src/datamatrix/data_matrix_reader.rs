@@ -26,9 +26,9 @@ use super::{
     detector::{Detector, zxing_cpp_detector},
 };
 
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
 
-static DECODER: Lazy<Decoder> = Lazy::new(Decoder::new);
+static DECODER: LazyLock<Decoder> = LazyLock::new(Decoder::new);
 
 /**
  * This implementation can detect and decode Data Matrix codes in an image.

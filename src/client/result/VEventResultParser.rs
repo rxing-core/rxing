@@ -144,10 +144,7 @@ fn matchSingleVCardPrefixedField(prefix: &str, rawText: &str) -> String {
 
 fn matchVCardPrefixedField(prefix: &str, rawText: &str) -> Vec<String> {
     if let Some(values) = VCardResultParser::matchVCardPrefixedField(prefix, rawText, true, false) {
-        values
-            .into_iter()
-            .filter_map(|mut v| v.pop())
-            .collect()
+        values.into_iter().filter_map(|mut v| v.pop()).collect()
     } else {
         Vec::new()
     }

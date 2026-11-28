@@ -1,6 +1,6 @@
 use proc_macro::TokenStream;
 use quote::quote;
-use syn::{parse_macro_input, DeriveInput};
+use syn::{DeriveInput, parse_macro_input};
 
 #[proc_macro_derive(OneDReader)]
 pub fn one_d_reader_derive(input: TokenStream) -> TokenStream {
@@ -13,9 +13,9 @@ fn impl_one_d_reader_macro(ast: &syn::DeriveInput) -> TokenStream {
     let generics = &ast.generics;
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
 
-    let gen = quote! {
+    let expanded = quote! {
         impl #impl_generics crate::Reader for #name #ty_generics #where_clause {
-            fn decode<B: crate::Binarizer>(&mut self, image: &mut crate::BinaryBitmap<B>) -> Result<crate::RXingResult, Exceptions> {
+            fn decode<B: crate::Binarizer>(&mut self, image: &mut crate::BinaryBitmap<B>) -> ::std::result::Result<crate::RXingResult, crate::Exceptions> {
               self.decode_with_hints(image, &crate::DecodeHints::default())
             }
 
@@ -24,45 +24,44 @@ fn impl_one_d_reader_macro(ast: &syn::DeriveInput) -> TokenStream {
                 &mut self,
                 image: &mut crate::BinaryBitmap<B>,
                 hints: &crate::DecodeHints,
-            ) -> Result<crate::RXingResult, Exceptions> {
-                use crate::result_point::ResultPoint;
+            ) -> ::std::result::Result<crate::RXingResult, crate::Exceptions> {
+             match self._do_decode(image, hints) {
+               Ok(res) => Ok(res),
+               Err(err) => {
+                 let try_harder = hints.TryHarder.unwrap_or(false);
+                 if try_harder && image.is_rotate_supported() {
+                   let mut rotated_image = image.rotate_counter_clockwise();
+                   let mut result = self._do_decode(&mut rotated_image, hints)?;
+                   // Record that we found it rotated 90 degrees CCW / 270 degrees CW
+                   let metadata = result.getRXingResultMetadata();
+                   let mut orientation = 270;
+                   if metadata.contains_key(&crate::RXingResultMetadataType::ORIENTATION) {
+                     // But if we found it reversed in doDecode(), add in that result here:
+                     orientation = (orientation +
+                          if let Some(crate::RXingResultMetadataValue::Orientation(or)) = metadata.get(&crate::RXingResultMetadataType::ORIENTATION) {
+                           *or
+                          } else {
+                           0
+                          }) % 360;
+                   }
+                   result.putMetadata(crate::RXingResultMetadataType::ORIENTATION, crate::RXingResultMetadataValue::Orientation(orientation));
+                   // Update result points
+                   let height = rotated_image.get_height();
+                   for point in result.getRXingResultPointsMut().iter_mut() {
+                     *point = crate::Point::new(height as f32 - point.y - 1.0, point.x);
+                   }
 
-            if let Ok(res) = self._do_decode(image, hints) {
-                Ok(res)
-             } else {
-               let try_harder = hints.TryHarder.unwrap_or(false);
-               if try_harder && image.is_rotate_supported() {
-                 let mut rotated_image = image.rotate_counter_clockwise();
-                 let mut result = self._do_decode(&mut rotated_image, hints)?;
-                 // Record that we found it rotated 90 degrees CCW / 270 degrees CW
-                 let metadata = result.getRXingResultMetadata();
-                 let mut orientation = 270;
-                 if metadata.contains_key(&crate::RXingResultMetadataType::ORIENTATION) {
-                   // But if we found it reversed in doDecode(), add in that result here:
-                   orientation = (orientation +
-                        if let Some(crate::RXingResultMetadataValue::Orientation(or)) = metadata.get(&crate::RXingResultMetadataType::ORIENTATION) {
-                         *or
-                        } else {
-                         0
-                        }) % 360;
+                   Ok(result)
+                 } else {
+                   Err(err)
                  }
-                 result.putMetadata(crate::RXingResultMetadataType::ORIENTATION, crate::RXingResultMetadataValue::Orientation(orientation));
-                 // Update result points
-                 let height = rotated_image.get_height();
-                 for point in result.getRXingResultPointsMut().iter_mut() {
-                   *point = crate::Point::new(height as f32 - point.get_y() - 1.0, point.get_x());
-                 }
-
-                 Ok(result)
-               } else {
-                 Err(Exceptions::NOT_FOUND)
                }
              }
             }
         }
     };
 
-    TokenStream::from(gen)
+    TokenStream::from(expanded)
 }
 
 #[proc_macro_derive(EANReader)]
@@ -75,20 +74,20 @@ fn impl_ean_reader_macro(ast: &syn::DeriveInput) -> TokenStream {
     let name = &ast.ident;
     let generics = &ast.generics;
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
-    let gen = quote! {
+    let expanded = quote! {
       impl #impl_generics crate::oned::OneDReader for #name #ty_generics #where_clause {
         fn decode_row(
           &mut self,
           rowNumber: u32,
           row: &crate::common::BitArray,
           hints: &crate::DecodeHints,
-      ) -> Result<crate::RXingResult, crate::Exceptions> {
+      ) -> ::std::result::Result<crate::RXingResult, crate::Exceptions> {
         self.decodeRowWithGuardRange(rowNumber, row, &self.find_start_guard_pattern(row)?, hints)
       }
     }
     };
 
-    TokenStream::from(gen)
+    TokenStream::from(expanded)
 }
 
 #[proc_macro_derive(OneDWriter)]
@@ -101,7 +100,7 @@ fn impl_one_d_writer_macro(ast: &syn::DeriveInput) -> TokenStream {
     let name = &ast.ident;
     let generics = &ast.generics;
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
-    let gen = quote! {
+    let expanded = quote! {
       impl #impl_generics crate::Writer for #name #ty_generics #where_clause {
         fn encode(
             &self,
@@ -109,7 +108,7 @@ fn impl_one_d_writer_macro(ast: &syn::DeriveInput) -> TokenStream {
             format: &crate::BarcodeFormat,
             width: i32,
             height: i32,
-        ) -> Result<crate::common::BitMatrix, crate::Exceptions> {
+        ) -> ::std::result::Result<crate::common::BitMatrix, crate::Exceptions> {
             self.encode_with_hints(contents, format, width, height, &crate::EncodeHints::default())
         }
 
@@ -120,7 +119,7 @@ fn impl_one_d_writer_macro(ast: &syn::DeriveInput) -> TokenStream {
             width: i32,
             height: i32,
             hints: &crate::EncodeHints,
-        ) -> Result<crate::common::BitMatrix, crate::Exceptions> {
+        ) -> ::std::result::Result<crate::common::BitMatrix, crate::Exceptions> {
             if contents.is_empty() {
                 return Err(crate::Exceptions::illegal_argument_with(
                     "Found empty contents"
@@ -156,5 +155,5 @@ fn impl_one_d_writer_macro(ast: &syn::DeriveInput) -> TokenStream {
     }
     };
 
-    TokenStream::from(gen)
+    TokenStream::from(expanded)
 }

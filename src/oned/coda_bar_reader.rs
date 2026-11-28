@@ -360,8 +360,8 @@ impl CodaBarReader {
             }
         }
 
-        for i in 0..CHARACTER_ENCODINGS.len() {
-            if CHARACTER_ENCODINGS[i] == pattern {
+        for (i, &encoding) in CHARACTER_ENCODINGS.iter().enumerate() {
+            if encoding == pattern {
                 return i as i32;
             }
         }

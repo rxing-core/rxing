@@ -24,14 +24,15 @@ use crate::{
 
 use super::{ErrorCorrectionLevel, FormatInformation};
 
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
 
 pub type VersionRef = &'static Version;
 
-pub static VERSIONS: Lazy<Box<[Version]>> = Lazy::new(Version::buildVersions);
-pub static MICRO_VERSIONS: Lazy<Box<[Version]>> = Lazy::new(Version::build_micro_versions);
-pub static MODEL1_VERSIONS: Lazy<Box<[Version]>> = Lazy::new(Version::build_model1_versions);
-pub static RMQR_VERSIONS: Lazy<Box<[Version]>> = Lazy::new(Version::build_rmqr_versions);
+pub static VERSIONS: LazyLock<Box<[Version]>> = LazyLock::new(Version::buildVersions);
+pub static MICRO_VERSIONS: LazyLock<Box<[Version]>> = LazyLock::new(Version::build_micro_versions);
+pub static MODEL1_VERSIONS: LazyLock<Box<[Version]>> =
+    LazyLock::new(Version::build_model1_versions);
+pub static RMQR_VERSIONS: LazyLock<Box<[Version]>> = LazyLock::new(Version::build_rmqr_versions);
 
 /**
  * See ISO 18004:2006 Annex D.

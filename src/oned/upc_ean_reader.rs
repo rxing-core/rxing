@@ -27,12 +27,12 @@ use crate::{
 
 use super::{EANManufacturerOrgSupport, OneDReader, UPCEANExtensionSupport, one_d_reader};
 
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
 
-pub static EAN_MANUFACTURER_SUPPORT: Lazy<EANManufacturerOrgSupport> =
-    Lazy::new(EANManufacturerOrgSupport::default);
-pub static UPC_EAN_EXTENSION_SUPPORT: Lazy<UPCEANExtensionSupport> =
-    Lazy::new(UPCEANExtensionSupport::default);
+pub static EAN_MANUFACTURER_SUPPORT: LazyLock<EANManufacturerOrgSupport> =
+    LazyLock::new(EANManufacturerOrgSupport::default);
+pub static UPC_EAN_EXTENSION_SUPPORT: LazyLock<UPCEANExtensionSupport> =
+    LazyLock::new(UPCEANExtensionSupport::default);
 
 // These two values are critical for determining how permissive the decoding will be.
 // We've arrived at these values through a lot of trial and error. Setting them any higher

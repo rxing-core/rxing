@@ -1,35 +1,48 @@
+use std::fmt;
+
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+struct Suffix<'a>(&'a str);
+
+impl fmt::Display for Suffix<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if !self.0.is_empty() {
+            write!(f, " - {}", self.0)?;
+        }
+        Ok(())
+    }
+}
+
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Error, Debug, PartialEq, Eq, Clone)]
 pub enum Exceptions {
-    #[error("IllegalArgumentException{}", if .0.is_empty() { String::new() } else { format!(" - {}", .0) })]
+    #[error("IllegalArgumentException{}", Suffix(.0))]
     IllegalArgumentException(String),
-    #[error("UnsupportedOperationException{}", if .0.is_empty() { String::new()  } else { format!(" - {}", .0) })]
+    #[error("UnsupportedOperationException{}", Suffix(.0))]
     UnsupportedOperationException(String),
-    #[error("IllegalStateException{}", if .0.is_empty() { String::new()  } else { format!(" - {}", .0) })]
+    #[error("IllegalStateException{}", Suffix(.0))]
     IllegalStateException(String),
-    #[error("ArithmeticException{}", if .0.is_empty() { String::new()  } else { format!(" - {}", .0) })]
+    #[error("ArithmeticException{}", Suffix(.0))]
     ArithmeticException(String),
-    #[error("NotFoundException{}", if .0.is_empty() { String::new()  } else { format!(" - {}", .0) })]
+    #[error("NotFoundException{}", Suffix(.0))]
     NotFoundException(String),
-    #[error("FormatException{}", if .0.is_empty() { String::new()  } else { format!(" - {}", .0) })]
+    #[error("FormatException{}", Suffix(.0))]
     FormatException(String),
-    #[error("ChecksumException{}", if .0.is_empty() { String::new()  } else { format!(" - {}", .0) })]
+    #[error("ChecksumException{}", Suffix(.0))]
     ChecksumException(String),
-    #[error("ReaderException{}", if .0.is_empty() { String::new()  } else { format!(" - {}", .0) })]
+    #[error("ReaderException{}", Suffix(.0))]
     ReaderException(String),
-    #[error("WriterException{}", if .0.is_empty() { String::new()  } else { format!(" - {}", .0) })]
+    #[error("WriterException{}", Suffix(.0))]
     WriterException(String),
-    #[error("ReedSolomonException{}", if .0.is_empty() { String::new()  } else { format!(" - {}", .0) })]
+    #[error("ReedSolomonException{}", Suffix(.0))]
     ReedSolomonException(String),
-    #[error("IndexOutOfBoundsException{}", if .0.is_empty() { String::new()  } else { format!(" - {}", .0) })]
+    #[error("IndexOutOfBoundsException{}", Suffix(.0))]
     IndexOutOfBoundsException(String),
-    #[error("RuntimeException{}", if .0.is_empty() { String::new()  } else { format!(" - {}", .0) })]
+    #[error("RuntimeException{}", Suffix(.0))]
     RuntimeException(String),
-    #[error("ParseException{}", if .0.is_empty() { String::new()  } else { format!(" - {}", .0) })]
+    #[error("ParseException{}", Suffix(.0))]
     ParseException(String),
     #[error("ReaderDecodeException")]
     ReaderDecodeException(),

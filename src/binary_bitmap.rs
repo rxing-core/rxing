@@ -16,9 +16,7 @@
 
 //package com.google.zxing;
 
-use std::{borrow::Cow, fmt};
-
-use once_cell::sync::OnceCell;
+use std::{borrow::Cow, fmt, sync::OnceLock};
 
 use crate::{
     Binarizer, LuminanceSource,
@@ -33,7 +31,7 @@ use crate::{
  */
 pub struct BinaryBitmap<B: Binarizer> {
     binarizer: B,
-    pub(crate) matrix: OnceCell<BitMatrix>,
+    pub(crate) matrix: OnceLock<BitMatrix>,
     inverted: bool,
     pub(crate) closed: bool,
 }
@@ -41,7 +39,7 @@ pub struct BinaryBitmap<B: Binarizer> {
 impl<B: Binarizer> BinaryBitmap<B> {
     pub fn new(binarizer: B) -> Self {
         Self {
-            matrix: OnceCell::new(),
+            matrix: OnceLock::new(),
             binarizer,
             inverted: false,
             closed: false,

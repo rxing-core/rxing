@@ -20,7 +20,7 @@ use crate::{
     Exceptions,
     common::{DecoderRXingResult, Result},
 };
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
 
 /*
  * <p>MaxiCodes can encode text or structured information as bits in one of several modes,
@@ -62,7 +62,7 @@ const POSTCODE_3_BYTES: [[u8; 6]; 6] = [
     [9, 10, 11, 12, 1, 2],
 ];
 
-static SETS: Lazy<[String; 5]> = Lazy::new(|| {
+static SETS: LazyLock<[String; 5]> = LazyLock::new(|| {
     [
         format!(
             "\rABCDEFGHIJKLMNOPQRSTUVWXYZ{ECI}{FS}{GS}{RS}{NS} {PAD}\"#$%&'()*+,-./0123456789:{SHIFTB}{SHIFTC}{SHIFTD}{SHIFTE}{LATCHB}"
@@ -121,7 +121,7 @@ static SETS: Lazy<[String; 5]> = Lazy::new(|| {
     ]
 });
 
-static GRAPHEME_SETS: Lazy<[Vec<&str>; 5]> = Lazy::new(|| {
+static GRAPHEME_SETS: LazyLock<[Vec<&str>; 5]> = LazyLock::new(|| {
     [
         SETS[0].graphemes(true).collect(),
         SETS[1].graphemes(true).collect(),

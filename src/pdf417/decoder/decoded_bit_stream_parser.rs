@@ -82,13 +82,13 @@ const MIXED_CHARS: [char; 25] = [
     '$', '/', '+', '%', '*', '=', '^',
 ];
 
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
 
 /**
  * Table containing values for the exponent of 900.
  * This is used in the numeric compaction decode algorithm.
  */
-static EXP900: Lazy<Vec<BigUint>> = Lazy::new(|| {
+static EXP900: LazyLock<Vec<BigUint>> = LazyLock::new(|| {
     const EXP_LEN: usize = 16;
     let mut exp900 = Vec::with_capacity(EXP_LEN); //[0;16];
     exp900.push(ToBigUint::to_biguint(&1).unwrap_or_default());

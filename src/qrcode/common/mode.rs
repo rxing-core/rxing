@@ -189,10 +189,7 @@ impl Mode {
                     .get(number.wrapping_sub(1))
                     .copied()
                     .unwrap_or(0),
-                Mode::ALPHANUMERIC => [3, 4, 5]
-                    .get(number.wrapping_sub(2))
-                    .copied()
-                    .unwrap_or(0),
+                Mode::ALPHANUMERIC => [3, 4, 5].get(number.wrapping_sub(2)).copied().unwrap_or(0),
                 Mode::BYTE => [4, 5].get(number.wrapping_sub(3)).copied().unwrap_or(0),
                 Mode::KANJI | Mode::HANZI => {
                     [3, 4].get(number.wrapping_sub(3)).copied().unwrap_or(0)

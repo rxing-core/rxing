@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
 
 use crate::{
     DecodeHints, Exceptions,
@@ -37,8 +37,8 @@ const ALL: u32 = 0;
 const EVEN: u32 = 1;
 const ODD: u32 = 2;
 
-static RS_DECODER: Lazy<ReedSolomonDecoder> =
-    Lazy::new(|| ReedSolomonDecoder::new(PredefinedGenericGF::MaxicodeField64.into()));
+static RS_DECODER: LazyLock<ReedSolomonDecoder> =
+    LazyLock::new(|| ReedSolomonDecoder::new(PredefinedGenericGF::MaxicodeField64.into()));
 
 pub fn decode(bits: &BitMatrix) -> Result<DecoderRXingResult> {
     decode_with_hints(bits, &DecodeHints::default())

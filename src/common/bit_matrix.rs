@@ -578,7 +578,8 @@ impl BitMatrix {
     pub fn getTopLeftOnBit(&self) -> Option<Point> {
         let bitsOffset = self.bits.iter().position(|&b| b != 0)?;
         let y = bitsOffset / self.row_size;
-        let x = (bitsOffset % self.row_size) * BASE_BITS + self.bits[bitsOffset].trailing_zeros() as usize;
+        let x = (bitsOffset % self.row_size) * BASE_BITS
+            + self.bits[bitsOffset].trailing_zeros() as usize;
         Some(point(x as f32, y as f32))
     }
 
@@ -661,8 +662,7 @@ impl BitMatrix {
      * @deprecated call {@link #toString(String,String)} only, which uses \n line separator always
      */
     fn buildToString(&self, setString: &str, unsetString: &str, lineSeparator: &str) -> String {
-        let cap = (self.height as usize)
-            .saturating_mul((self.width as usize).saturating_add(1));
+        let cap = (self.height as usize).saturating_mul((self.width as usize).saturating_add(1));
         let mut result = String::with_capacity(cap);
         for y in 0..self.height {
             for x in 0..self.width {

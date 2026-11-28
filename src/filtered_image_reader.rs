@@ -99,9 +99,7 @@ impl<R: Reader> Reader for FilteredImageReader<R> {
         #[cfg(not(feature = "reverse_pyramid_layers"))]
         {
             // Lazily decode layer 0 first; only generate downscaled layers if needed.
-            if let Some(res) =
-                self.try_decode_layer(original_luma.clone(), orig_w, orig_h, hints)
-            {
+            if let Some(res) = self.try_decode_layer(original_luma.clone(), orig_w, orig_h, hints) {
                 return Ok(res);
             }
 
@@ -176,8 +174,7 @@ impl<'a> LumImagePyramid<'a> {
 }
 
 fn downscale_layer<const N: usize>(siv: &Luma8Source<'_>) -> Result<Luma8LuminanceSource> {
-    let mut div =
-        Luma8LuminanceSource::with_empty_image(siv.get_width() / N, siv.get_height() / N);
+    let mut div = Luma8LuminanceSource::with_empty_image(siv.get_width() / N, siv.get_height() / N);
 
     let div_height = div.get_height();
     let div_width = div.get_width();

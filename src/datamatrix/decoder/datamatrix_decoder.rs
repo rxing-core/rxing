@@ -128,9 +128,8 @@ impl Decoder {
             let errors_corrected = self.correctErrors(&mut codewordBytes, numDataCodewords as u32);
             if errors_corrected.is_err() && !fix259 && version.getVersionNumber() == 24 {
                 return self.perform_decode(bits, true, is_flipped);
-            } else if let Err(err) = errors_corrected {
-                return Err(err);
             }
+            errors_corrected?;
             for i in 0..numDataCodewords {
                 // for (int i = 0; i < numDataCodewords; i++) {
                 // De-interlace data blocks.

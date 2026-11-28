@@ -86,9 +86,9 @@ impl UPCEReader {
         resultString: &mut String,
         lgPatternFound: usize,
     ) -> Result<()> {
-        for numSys in 0..=1 {
-            for d in 0..10 {
-                if lgPatternFound == NUMSYS_AND_CHECK_DIGIT_PATTERNS[numSys][d] {
+        for (numSys, patterns) in NUMSYS_AND_CHECK_DIGIT_PATTERNS.iter().enumerate() {
+            for (d, &pat) in patterns.iter().enumerate() {
+                if lgPatternFound == pat {
                     resultString.insert(
                         0,
                         char::from_u32('0' as u32 + numSys as u32).ok_or(Exceptions::PARSE)?,

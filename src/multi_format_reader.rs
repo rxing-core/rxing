@@ -16,13 +16,15 @@
 
 use std::collections::HashSet;
 
+use crate::DecodeHints;
+#[cfg(feature = "oned")]
+use crate::ONE_D_FORMATS;
 use crate::common::Result;
 #[cfg(feature = "oned")]
 use crate::oned::cpp::ODReader;
 #[cfg(feature = "qrcode")]
 use crate::qrcode::cpp_port::QrReader;
 use crate::{BarcodeFormat, Binarizer, BinaryBitmap, Exceptions, RXingResult, Reader};
-use crate::{DecodeHints, ONE_D_FORMATS};
 
 #[cfg(feature = "aztec")]
 use crate::aztec::AztecReader;
@@ -167,6 +169,7 @@ impl MultiFormatReader {
         Err(Exceptions::NOT_FOUND)
     }
 
+    #[allow(unused_variables)]
     fn decode_formats<B: Binarizer>(&mut self, image: &mut BinaryBitmap<B>) -> Result<RXingResult> {
         let has_formats = !self.possible_formats.is_empty();
         let has = |fmt: BarcodeFormat| !has_formats || self.possible_formats.contains(&fmt);

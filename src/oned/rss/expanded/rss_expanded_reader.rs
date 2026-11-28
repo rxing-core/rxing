@@ -998,7 +998,9 @@ impl RSSExpandedReader {
             if decrementEven {
                 return Err(Exceptions::NOT_FOUND);
             }
-            Self::increment(&mut self.evenCounts, &self.evenRoundingErrors);
+            // Matches upstream ZXing's RSSExpandedReader (changing to evenRoundingErrors
+            // causes a false-positive stacked RSS Expanded misread on rss14-2/1.png).
+            Self::increment(&mut self.evenCounts, &self.oddRoundingErrors);
         }
         if decrementEven {
             Self::decrement(&mut self.evenCounts, &self.evenRoundingErrors);

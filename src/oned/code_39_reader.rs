@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-use once_cell::sync::Lazy;
 use rxing_one_d_proc_derive::OneDReader;
+use std::sync::LazyLock;
 
 use crate::common::{BitArray, Result};
 use crate::{BarcodeFormat, Exceptions, RXingResult, point};
@@ -162,8 +162,8 @@ impl OneDReader for Code39Reader {
     }
 }
 
-pub static C39R_CACHED_ALPHABET_STRING: Lazy<Vec<char>> =
-    Lazy::new(|| ALPHABET_STRING.chars().collect());
+pub static C39R_CACHED_ALPHABET_STRING: LazyLock<Vec<char>> =
+    LazyLock::new(|| ALPHABET_STRING.chars().collect());
 
 impl Code39Reader {
     /**
@@ -304,8 +304,8 @@ impl Code39Reader {
     }
 
     fn patternToChar(pattern: u32) -> Result<char> {
-        for i in 0..CHARACTER_ENCODINGS.len() {
-            if CHARACTER_ENCODINGS[i] == pattern {
+        for (i, &encoding) in CHARACTER_ENCODINGS.iter().enumerate() {
+            if encoding == pattern {
                 return C39R_CACHED_ALPHABET_STRING
                     .get(i)
                     .copied()

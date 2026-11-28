@@ -421,10 +421,7 @@ mod tests {
         assert_send_sync::<ParsedClientResult>();
 
         // UTF-8 in matchPrefixedField & unescapeBackslash
-        assert_eq!(
-            super::unescapeBackslash("héllo\\;world"),
-            "héllo;world"
-        );
+        assert_eq!(super::unescapeBackslash("héllo\\;world"), "héllo;world");
         assert_eq!(
             super::matchPrefixedField("S:", "S:café\\;bar;P:pw;", ';', false),
             Some(vec!["café;bar".to_string()])

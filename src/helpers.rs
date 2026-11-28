@@ -1,26 +1,27 @@
-use std::{collections::HashSet, io::Write, path::PathBuf};
+use std::{io::Write, path::PathBuf};
+
+#[cfg(feature = "decoders")]
+use std::collections::HashSet;
 
 #[cfg(feature = "image")]
 use image::DynamicImage;
 
 use crate::{
-    BarcodeFormat, Exceptions,
+    Exceptions,
     common::{BitMatrix, Result},
 };
 
 #[cfg(feature = "decoders")]
 use crate::{
-    BinaryBitmap, DecodeHints, Luma8LuminanceSource, RXingResult, Reader, common::HybridBinarizer,
+    BarcodeFormat, BinaryBitmap, DecodeHints, FilteredImageReader, Luma8LuminanceSource,
+    MultiFormatReader, RXingResult, Reader, common::HybridBinarizer,
 };
 
-#[cfg(feature = "decoders")]
-use crate::{MultiFormatReader, MultiUseMultiFormatReader};
-
-#[cfg(feature = "decoders")]
-use crate::FilteredImageReader;
-
 #[cfg(all(feature = "multi_barcode_readers", feature = "decoders"))]
-use crate::multi::{GenericMultipleBarcodeReader, MultipleBarcodeReader};
+use crate::{
+    MultiUseMultiFormatReader,
+    multi::{GenericMultipleBarcodeReader, MultipleBarcodeReader},
+};
 
 #[cfg(all(feature = "image", feature = "decoders"))]
 use crate::BufferedImageLuminanceSource;
@@ -36,23 +37,11 @@ pub fn detect_in_svg_with_hints(
     barcode_type: Option<BarcodeFormat>,
     hints: &mut DecodeHints,
 ) -> Result<RXingResult> {
-    use std::{fs::File, io::Read};
-
     use crate::SVGLuminanceSource;
 
-    let path = PathBuf::from(file_name);
-    if !path.exists() {
-        return Err(Exceptions::illegal_argument_with("file does not exist"));
-    }
-
-    let Ok(mut file) = File::open(path) else {
-        return Err(Exceptions::illegal_argument_with("file cannot be opened"));
-    };
-
-    let mut svg_data = Vec::new();
-    if file.read_to_end(&mut svg_data).is_err() {
-        return Err(Exceptions::illegal_argument_with("file cannot be read"));
-    }
+    let svg_data = std::fs::read(file_name).map_err(|err| {
+        Exceptions::illegal_argument_with(format!("file '{file_name}' cannot be read: {err}"))
+    })?;
 
     let mut multi_format_reader = MultiFormatReader::default();
 
@@ -86,23 +75,11 @@ pub fn detect_multiple_in_svg_with_hints(
     file_name: &str,
     hints: &mut DecodeHints,
 ) -> Result<Vec<RXingResult>> {
-    use std::{fs::File, io::Read};
-
     use crate::SVGLuminanceSource;
 
-    let path = PathBuf::from(file_name);
-    if !path.exists() {
-        return Err(Exceptions::illegal_argument_with("file does not exist"));
-    }
-
-    let Ok(mut file) = File::open(path) else {
-        return Err(Exceptions::illegal_argument_with("file cannot be opened"));
-    };
-
-    let mut svg_data = Vec::new();
-    if file.read_to_end(&mut svg_data).is_err() {
-        return Err(Exceptions::illegal_argument_with("file cannot be read"));
-    }
+    let svg_data = std::fs::read(file_name).map_err(|err| {
+        Exceptions::illegal_argument_with(format!("file '{file_name}' cannot be read: {err}"))
+    })?;
 
     let multi_format_reader = MultiUseMultiFormatReader::default();
     let mut scanner = GenericMultipleBarcodeReader::new(multi_format_reader);
@@ -126,11 +103,9 @@ pub fn detect_in_file_with_hints(
     barcode_type: Option<BarcodeFormat>,
     hints: &mut DecodeHints,
 ) -> Result<RXingResult> {
-    let Ok(img) = image::open(file_name) else {
-        return Err(Exceptions::illegal_argument_with(format!(
-            "file '{file_name}' not found or cannot be opened"
-        )));
-    };
+    let img = image::open(file_name).map_err(|err| {
+        Exceptions::illegal_argument_with(format!("file '{file_name}' cannot be opened: {err}"))
+    })?;
     detect_in_image_with_hints(img, barcode_type, hints)
 }
 
@@ -145,11 +120,9 @@ pub fn detect_in_buffer_with_hints(
     barcode_type: Option<BarcodeFormat>,
     hints: &mut DecodeHints,
 ) -> Result<RXingResult> {
-    let Ok(img) = image::load_from_memory(buffer) else {
-        return Err(Exceptions::illegal_argument_with(
-            "buffer cannot be loaded as image",
-        ));
-    };
+    let img = image::load_from_memory(buffer).map_err(|err| {
+        Exceptions::illegal_argument_with(format!("buffer cannot be loaded as image: {err}"))
+    })?;
     detect_in_image_with_hints(img, barcode_type, hints)
 }
 
@@ -195,11 +168,9 @@ pub fn detect_in_file_filtered_with_hints(
     barcode_type: Option<BarcodeFormat>,
     hints: &mut DecodeHints,
 ) -> Result<RXingResult> {
-    let Ok(img) = image::open(file_name) else {
-        return Err(Exceptions::illegal_argument_with(format!(
-            "file '{file_name}' not found or cannot be opened"
-        )));
-    };
+    let img = image::open(file_name).map_err(|err| {
+        Exceptions::illegal_argument_with(format!("file '{file_name}' cannot be opened: {err}"))
+    })?;
     detect_in_image_filtered_with_hints(img, barcode_type, hints)
 }
 
@@ -509,12 +480,12 @@ pub fn save_file(file_name: &str, bit_matrix: &BitMatrix) -> Result<()> {
     };
 
     #[cfg(feature = "svg_write")]
-    if ext == "svg" {
+    if ext.eq_ignore_ascii_case("svg") {
         return save_svg(file_name, bit_matrix);
     }
 
     #[cfg(feature = "image")]
-    if !ext.is_empty() && ext != "txt" {
+    if !ext.is_empty() && !ext.eq_ignore_ascii_case("txt") {
         return save_image(file_name, bit_matrix);
     }
 
@@ -528,8 +499,8 @@ pub fn save_file(file_name: &str, bit_matrix: &BitMatrix) -> Result<()> {
 
     match result_tester() {
         Ok(_) => Ok(()),
-        Err(_) => Err(Exceptions::illegal_argument_with(format!(
-            "could not write to '{file_name}'"
+        Err(err) => Err(Exceptions::illegal_argument_with(format!(
+            "could not write to '{file_name}': {err}"
         ))),
     }
 }

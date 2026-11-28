@@ -27,9 +27,10 @@
 // import java.util.regex.Matcher;
 // import java.util.regex.Pattern;
 
+use std::sync::LazyLock;
+
 use chrono::{DateTime, NaiveDateTime};
 use chrono_tz::Tz;
-use once_cell::sync::Lazy;
 use regex::Regex;
 
 use crate::common::Result;
@@ -47,9 +48,9 @@ const RFC2445_DURATION_FIELD_UNITS: [i64; 5] = [
     1000,                    // 1 second
 ];
 
-static DATE_TIME: Lazy<Regex> =
-    Lazy::new(|| Regex::new("^[0-9]{8}(?:T[0-9]{6}(?:Z|.+)?)?$").unwrap());
-static RFC2445_DURATION: Lazy<Regex> = Lazy::new(|| {
+static DATE_TIME: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^[0-9]{8}(?:T[0-9]{6}(?:Z|.+)?)?$").unwrap());
+static RFC2445_DURATION: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^P(?:(\\d+)W)?(?:(\\d+)D)?(?:T(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+)S)?)?$").unwrap()
 });
 

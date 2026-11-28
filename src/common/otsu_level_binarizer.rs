@@ -100,11 +100,7 @@ impl<LS: LuminanceSource> Binarizer for OtsuLevelBinarizer<LS> {
         Ok(Cow::Owned(row))
     }
 
-    fn get_black_line(
-        &'_ self,
-        l: usize,
-        lt: super::LineOrientation,
-    ) -> Result<Cow<'_, BitArray>> {
+    fn get_black_line(&'_ self, l: usize, lt: super::LineOrientation) -> Result<Cow<'_, BitArray>> {
         match lt {
             super::LineOrientation::Row => self.get_black_row(l),
             super::LineOrientation::Column => {

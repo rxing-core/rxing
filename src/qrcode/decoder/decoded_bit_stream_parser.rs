@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
 
 use crate::{
     DecodeHints, Exceptions,
@@ -40,8 +40,8 @@ use crate::qrcode::common::{ErrorCorrectionLevel, Mode, VersionRef};
 const ALPHANUMERIC_CHARS: &str = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:";
 const GB2312_SUBSET: u32 = 1;
 
-static CACHED_ALPHANUMERIC_CHARS: Lazy<Vec<char>> =
-    Lazy::new(|| ALPHANUMERIC_CHARS.chars().collect());
+static CACHED_ALPHANUMERIC_CHARS: LazyLock<Vec<char>> =
+    LazyLock::new(|| ALPHANUMERIC_CHARS.chars().collect());
 
 pub fn decode(
     bytes: &[u8],

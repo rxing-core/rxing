@@ -26,10 +26,10 @@ use crate::RXingResult;
 
 use super::{EmailAddressParsedRXingResult, ParsedClientResult, ResultParser};
 
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
 
-static ATEXT_ALPHANUMERIC: Lazy<Regex> =
-    Lazy::new(|| Regex::new("[a-zA-Z0-9@.!#$%&'*+\\-/=?^_`{|}~]+").unwrap());
+static ATEXT_ALPHANUMERIC: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("[a-zA-Z0-9@.!#$%&'*+\\-/=?^_`{|}~]+").unwrap());
 
 /**
  * Implements the "MATMSG" email message entry format.

@@ -32,7 +32,7 @@ const QUIET_SPACE: &str = "00000";
 const STOP: &str = "1100011101011";
 const LF: &str = "10000110010";
 
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
 
 use crate::{
     BarcodeFormat, DecodeHints, EncodeHintValue, EncodeHints, Exceptions, Writer,
@@ -42,7 +42,7 @@ use crate::{
 
 use super::Code128Writer;
 
-static WRITER: Lazy<Code128Writer> = Lazy::new(Code128Writer::default);
+static WRITER: LazyLock<Code128Writer> = LazyLock::new(Code128Writer::default);
 
 #[test]
 fn testEncodeWithFunc3() {

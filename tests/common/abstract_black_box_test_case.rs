@@ -253,12 +253,6 @@ impl<T: Reader> AbstractBlackBoxTestCase<T> {
                             PDF417RXingResultMetadata::default(),
                         ))
                     }
-                    #[cfg(feature = "pdf417")]
-                    RXingResultMetadataType::PDF417_EXTRA_METADATA => {
-                        RXingResultMetadataValue::Pdf417ExtraMetadata(Arc::new(
-                            PDF417RXingResultMetadata::default(),
-                        ))
-                    }
                     RXingResultMetadataType::STRUCTURED_APPEND_SEQUENCE => {
                         RXingResultMetadataValue::StructuredAppendSequence(
                             v.parse().unwrap_or_default(),

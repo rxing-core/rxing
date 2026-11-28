@@ -15,10 +15,9 @@
  */
 
 use std::convert::TryFrom;
+use std::sync::LazyLock;
 
 use regex::Regex;
-
-use once_cell::sync::Lazy;
 
 use crate::{RXingResult, common::CharacterSet};
 
@@ -26,13 +25,14 @@ use uriparse::URI;
 
 use super::{AddressBookParsedRXingResult, ParsedClientResult, ResultParser};
 
-static BEGIN_VCARD: Lazy<Regex> = Lazy::new(|| Regex::new("(?i:BEGIN:VCARD)").unwrap());
-static VCARD_LIKE_DATE: Lazy<Regex> = Lazy::new(|| Regex::new("\\d{4}-?\\d{2}-?\\d{2}").unwrap());
-static CR_LF_SPACE_TAB: Lazy<Regex> = Lazy::new(|| Regex::new("\r\n[ \t]").unwrap());
-static NEWLINE_ESCAPE: Lazy<Regex> = Lazy::new(|| Regex::new("\\\\[nN]").unwrap());
-static VCARD_ESCAPE: Lazy<Regex> = Lazy::new(|| Regex::new("\\\\([,;\\\\])").unwrap());
-static EQUALS: Lazy<Regex> = Lazy::new(|| Regex::new("=").unwrap());
-static SEMICOLON_OR_COMMA: Lazy<Regex> = Lazy::new(|| Regex::new("[;,]").unwrap());
+static BEGIN_VCARD: LazyLock<Regex> = LazyLock::new(|| Regex::new("(?i:BEGIN:VCARD)").unwrap());
+static VCARD_LIKE_DATE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("\\d{4}-?\\d{2}-?\\d{2}").unwrap());
+static CR_LF_SPACE_TAB: LazyLock<Regex> = LazyLock::new(|| Regex::new("\r\n[ \t]").unwrap());
+static NEWLINE_ESCAPE: LazyLock<Regex> = LazyLock::new(|| Regex::new("\\\\[nN]").unwrap());
+static VCARD_ESCAPE: LazyLock<Regex> = LazyLock::new(|| Regex::new("\\\\([,;\\\\])").unwrap());
+static EQUALS: LazyLock<Regex> = LazyLock::new(|| Regex::new("=").unwrap());
+static SEMICOLON_OR_COMMA: LazyLock<Regex> = LazyLock::new(|| Regex::new("[;,]").unwrap());
 
 const SEMICOLON: &str = ";";
 const COMMA: &str = ",";
@@ -214,8 +214,7 @@ pub fn matchVCardPrefixedField(
             if i + 1 < max && (raw_bytes[i + 1] == b' ' || raw_bytes[i + 1] == b'\t') {
                 i += 2; // Skip \n and continuation whitespace
             } else if quotedPrintable
-                && ((i >= 1 && raw_bytes[i - 1] == b'=')
-                    || (i >= 2 && raw_bytes[i - 2] == b'='))
+                && ((i >= 1 && raw_bytes[i - 1] == b'=') || (i >= 2 && raw_bytes[i - 2] == b'='))
             {
                 i += 1; // Skip \n
             } else {
@@ -248,12 +247,8 @@ pub fn matchVCardPrefixedField(
                 if parseFieldDivider {
                     element = replace_unescaped_semicolons(&element).trim().to_owned();
                 }
-                element = CR_LF_SPACE_TAB
-                    .replace_all(&element, "")
-                    .into_owned();
-                element = NEWLINE_ESCAPE
-                    .replace_all(&element, "\n")
-                    .into_owned();
+                element = CR_LF_SPACE_TAB.replace_all(&element, "").into_owned();
+                element = NEWLINE_ESCAPE.replace_all(&element, "\n").into_owned();
                 element = VCARD_ESCAPE.replace_all(&element, "$1").into_owned();
             }
             // Only handle VALUE=uri specially

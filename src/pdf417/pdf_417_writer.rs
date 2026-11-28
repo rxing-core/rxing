@@ -179,7 +179,9 @@ impl PDF417Writer {
      */
     fn bitMatrixFromBitArray(input: &[Vec<u8>], margin: u32) -> Option<BitMatrix> {
         let margin2 = margin.checked_mul(2)?;
-        let width = u32::try_from(input.first()?.len()).ok()?.checked_add(margin2)?;
+        let width = u32::try_from(input.first()?.len())
+            .ok()?
+            .checked_add(margin2)?;
         let height = u32::try_from(input.len()).ok()?.checked_add(margin2)?;
         // Creates the bit matrix with extra space for whitespace
         let mut output = BitMatrix::new(width, height).ok()?;

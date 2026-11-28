@@ -16,6 +16,7 @@
 
 //package com.google.zxing;
 
+#[cfg(feature = "pdf417")]
 use std::sync::Arc;
 
 #[cfg(feature = "pdf417")]

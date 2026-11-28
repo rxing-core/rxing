@@ -112,12 +112,8 @@ impl Code93Writer {
         pattern: &[usize],
         _startColor: bool,
     ) -> u32 {
-        let mut pos = pos;
-        for bit in pattern {
-            // for (int bit : pattern) {
-            target[pos] = *bit != 0;
-            pos += 1;
-            // target[pos++] = bit != 0;
+        for (offset, bit) in pattern.iter().enumerate() {
+            target[pos + offset] = *bit != 0;
         }
 
         9

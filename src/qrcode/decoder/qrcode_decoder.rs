@@ -22,7 +22,7 @@ use std::sync::Arc;
  *
  * @author Sean Owen
  */
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
 
 use crate::{
     DecodeHints, Exceptions,
@@ -35,8 +35,8 @@ use crate::{
 use super::{BitMatrixParser, DataBlock, QRCodeDecoderMetaData, decoded_bit_stream_parser};
 
 //rsDecoder = new ReedSolomonDecoder(GenericGF.QR_CODE_FIELD_256);
-static RS_DECODER: Lazy<ReedSolomonDecoder> =
-    Lazy::new(|| ReedSolomonDecoder::new(PredefinedGenericGF::QrCodeField256.into()));
+static RS_DECODER: LazyLock<ReedSolomonDecoder> =
+    LazyLock::new(|| ReedSolomonDecoder::new(PredefinedGenericGF::QrCodeField256.into()));
 
 pub fn decode_bool_array(image: &[Vec<bool>]) -> Result<DecoderRXingResult> {
     decode_bool_array_with_hints(image, &DecodeHints::default())

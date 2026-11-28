@@ -326,11 +326,7 @@ impl MinimalECIInput {
         }
         let mut minimalJ: Option<usize> = None;
         let mut minimalSize: usize = usize::MAX;
-        for (j, slot) in edges[inputLength]
-            .iter()
-            .enumerate()
-            .take(encoderSet.len())
-        {
+        for (j, slot) in edges[inputLength].iter().enumerate().take(encoderSet.len()) {
             if let Some(edge) = slot
                 && edge.cachedTotalSize < minimalSize
             {

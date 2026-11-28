@@ -15,12 +15,12 @@
  */
 
 use core::fmt;
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
 
 use crate::Exceptions;
 use crate::common::Result;
 
-static VERSIONS: Lazy<Box<[Version]>> = Lazy::new(Version::buildVersions);
+static VERSIONS: LazyLock<Box<[Version]>> = LazyLock::new(Version::buildVersions);
 
 pub type VersionRef = &'static Version;
 

@@ -8,7 +8,10 @@ mod exceptions;
 #[cfg(all(feature = "client_support", feature = "decoders"))]
 pub mod client;
 
-use std::{collections::HashMap, sync::Arc};
+#[cfg(any(feature = "decoders", feature = "encoders"))]
+use std::collections::HashMap;
+#[cfg(feature = "decoders")]
+use std::sync::Arc;
 
 pub use exceptions::Exceptions;
 

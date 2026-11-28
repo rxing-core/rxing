@@ -291,11 +291,7 @@ impl<'a> SymbolInfoLookup<'a> {
         fail: bool,
         // alternate_symbols_chart: Option<&'a Vec<SymbolInfo>>,
     ) -> Result<Option<&'a SymbolInfo>> {
-        let symbol_search_chart: &[SymbolInfo] = if self.0.is_none() {
-            &PROD_SYMBOLS
-        } else {
-            self.0.as_ref().unwrap()
-        };
+        let symbol_search_chart: &'a [SymbolInfo] = self.0.unwrap_or(&PROD_SYMBOLS);
         for symbol in symbol_search_chart {
             // for (SymbolInfo symbol : symbols) {
             if shape == SymbolShapeHint::FORCE_SQUARE && symbol.rectangular {

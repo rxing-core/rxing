@@ -1005,8 +1005,7 @@ fn adjust_point_alternate(point: PointU, circle: &Circle, center_scale: f64) -> 
     let x = point.x;
 
     let iy = top
-        + ((y * height + height / 2) / MaxiCodeReader::MATRIX_HEIGHT)
-            .min(height.saturating_sub(1));
+        + ((y * height + height / 2) / MaxiCodeReader::MATRIX_HEIGHT).min(height.saturating_sub(1));
     let ix = left
         + ((x * width + width / 2 + (y & 0x01) * width / 2) / MaxiCodeReader::MATRIX_WIDTH)
             .min(width.saturating_sub(1));

@@ -60,7 +60,7 @@ pub fn decode(received: &mut [u32], numECCodewords: u32, _erasures: &mut [u32]) 
     if !error {
         return Ok(0);
     }
-    if received.len() >= MODULUS as usize {
+    if received.len() >= MODULUS {
         return Err(Exceptions::CHECKSUM);
     }
 

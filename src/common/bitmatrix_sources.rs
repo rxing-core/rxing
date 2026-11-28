@@ -74,7 +74,7 @@ impl Binarizer for BitMatrixBinarizer {
         &self.0
     }
 
-    fn get_black_row(&self, y: usize) -> super::Result<std::borrow::Cow<BitArray>> {
+    fn get_black_row(&self, y: usize) -> super::Result<std::borrow::Cow<'_, BitArray>> {
         Ok(Cow::Owned(
             self.0
                 .get_row(y)
@@ -87,7 +87,7 @@ impl Binarizer for BitMatrixBinarizer {
     fn get_black_row_from_matrix(
         &self,
         y: usize,
-    ) -> super::Result<std::borrow::Cow<super::BitArray>> {
+    ) -> super::Result<std::borrow::Cow<'_, super::BitArray>> {
         self.get_black_row(y)
     }
 
@@ -99,7 +99,7 @@ impl Binarizer for BitMatrixBinarizer {
         &self,
         l: usize,
         lt: super::LineOrientation,
-    ) -> super::Result<std::borrow::Cow<super::BitArray>> {
+    ) -> super::Result<std::borrow::Cow<'_, super::BitArray>> {
         match lt {
             LineOrientation::Row => self.get_black_row(l),
             LineOrientation::Column => Ok(Cow::Owned(self.0.get_column(l).into_owned().into())),

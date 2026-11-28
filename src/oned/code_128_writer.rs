@@ -700,7 +700,11 @@ stuvwxyz{|}~\u{007F}\u{00FF}";
                 }
 
                 if can_c {
-                    let advance = if chars[position] == ESCAPE_FNC_1 { 1 } else { 2 };
+                    let advance = if chars[position] == ESCAPE_FNC_1 {
+                        1
+                    } else {
+                        2
+                    };
                     let tail = if position + advance < length {
                         memoizedCost[Charset::C.ordinal()][position + advance]
                     } else {

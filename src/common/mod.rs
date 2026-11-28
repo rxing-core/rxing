@@ -161,7 +161,7 @@ pub type BitFieldBaseType = usize;
 pub const BIT_FIELD_BASE_BITS: usize = BitFieldBaseType::BITS as usize;
 pub const BIT_FIELD_SHIFT_BITS: usize = BIT_FIELD_BASE_BITS - 1;
 
-#[cfg(feature = "experimental_features")]
+#[cfg(all(feature = "experimental_features", feature = "decoders"))]
 mod bitmatrix_sources;
 
 #[cfg(feature = "decoders")]

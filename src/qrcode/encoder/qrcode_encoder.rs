@@ -90,9 +90,9 @@ pub fn encode_with_hints(
         mode = Mode::BYTE;
 
         let requested_version = if let Some(version_str) = &hints.QrVersion {
-            let version_num = version_str
-                .parse::<u32>()
-                .map_err(|e| Exceptions::parse_with(format!("could not parse {version_str}: {e}")))?;
+            let version_num = version_str.parse::<u32>().map_err(|e| {
+                Exceptions::parse_with(format!("could not parse {version_str}: {e}"))
+            })?;
             Some(Version::getVersionForNumber(version_num)?)
         } else {
             None
@@ -623,11 +623,7 @@ pub fn appendBytes(
 pub fn appendNumericBytes(content: &str, bits: &mut BitArray) -> Result<()> {
     let digits: Vec<u8> = content
         .chars()
-        .map(|c| {
-            c.to_digit(10)
-                .map(|d| d as u8)
-                .ok_or(Exceptions::WRITER)
-        })
+        .map(|c| c.to_digit(10).map(|d| d as u8).ok_or(Exceptions::WRITER))
         .collect::<Result<_>>()?;
     let length = digits.len();
     let mut i = 0;

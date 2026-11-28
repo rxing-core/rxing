@@ -572,9 +572,13 @@ impl MinimalEncoder {
         let mut minimalJ = None;
         let mut minimalK = None;
         let mut minimalSize = u32::MAX;
-        for j in 0..self.encoders.len() {
-            for k in 0..4 {
-                if let Some(edge) = &edges[inputLength][j][k]
+        for (j, encoder_edges) in edges[inputLength]
+            .iter()
+            .enumerate()
+            .take(self.encoders.len())
+        {
+            for (k, maybe_edge) in encoder_edges.iter().enumerate().take(4) {
+                if let Some(edge) = maybe_edge
                     && edge.cachedTotalSize < minimalSize
                 {
                     minimalSize = edge.cachedTotalSize;

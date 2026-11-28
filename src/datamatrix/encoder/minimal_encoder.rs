@@ -616,10 +616,8 @@ fn encodeMinimally(input: Arc<Input>) -> Result<RXingResult> {
 
     let mut minimalJ: i32 = -1;
     let mut minimalSize = i32::MAX;
-    for j in 0..6 {
-        if let Some(edge) = &edges[inputLength][j] {
-            // if edges[inputLength][j].is_some() {
-            // let edge = edges[inputLength][j].as_ref().unwrap();
+    for (j, maybe_edge) in edges[inputLength].iter().enumerate().take(6) {
+        if let Some(edge) = maybe_edge {
             let size = if (1..=3).contains(&j) {
                 edge.cachedTotalSize + 1
             } else {

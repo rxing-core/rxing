@@ -23,10 +23,10 @@ use crate::{
 
 use super::ParsedClientResult;
 
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
 
-static IOQ_MATCHER: Lazy<Regex> = Lazy::new(|| Regex::new(IOQ).unwrap());
-static AZ09_MATCHER: Lazy<Regex> = Lazy::new(|| Regex::new(AZ09).unwrap());
+static IOQ_MATCHER: LazyLock<Regex> = LazyLock::new(|| Regex::new(IOQ).unwrap());
+static AZ09_MATCHER: LazyLock<Regex> = LazyLock::new(|| Regex::new(AZ09).unwrap());
 
 /**
  * Detects a result that is likely a vehicle identification number.

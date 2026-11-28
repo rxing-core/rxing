@@ -325,13 +325,7 @@ pub fn encodeHighLevel(
                         } else {
                             //Mode latch performed by encodeBinary()
                             if autoECI {
-                                encodeMultiECIBinary(
-                                    input.as_ref(),
-                                    p,
-                                    b,
-                                    encodingMode,
-                                    &mut sb,
-                                )?;
+                                encodeMultiECIBinary(input.as_ref(), p, b, encodingMode, &mut sb)?;
                             } else {
                                 encodeBinary(
                                     bytes.as_ref().ok_or(Exceptions::ILLEGAL_STATE)?,

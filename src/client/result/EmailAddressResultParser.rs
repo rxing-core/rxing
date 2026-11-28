@@ -24,11 +24,10 @@
 use regex::Regex;
 
 use crate::RXingResult;
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
 
-// static COMMA: Lazy<Regex> = Lazy::new(|| Regex::new(",").unwrap());
-static ATEXT_ALPHANUMERIC: Lazy<Regex> =
-    Lazy::new(|| Regex::new("[a-zA-Z0-9@.!#$%&'*+\\-/=?^_`{|}~]+").unwrap());
+static ATEXT_ALPHANUMERIC: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("[a-zA-Z0-9@.!#$%&'*+\\-/=?^_`{|}~]+").unwrap());
 
 use super::{
     EmailAddressParsedRXingResult, EmailDoCoMoResultParser, ParsedClientResult, ResultParser,

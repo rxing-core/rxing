@@ -137,9 +137,9 @@ impl RGBLuminanceSource {
         // up front, which is the same as the Y channel of the YUVLuminanceSource in the real app.
         //
         // Total number of pixels suffices, can ignore shape
-        let size = width.checked_mul(height).ok_or_else(|| {
-            Exceptions::illegal_argument_with("Dimensions overflow buffer size.")
-        })?;
+        let size = width
+            .checked_mul(height)
+            .ok_or_else(|| Exceptions::illegal_argument_with("Dimensions overflow buffer size."))?;
 
         if size != pixels.len() {
             return Err(Exceptions::illegal_argument_with(

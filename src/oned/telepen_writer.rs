@@ -20,11 +20,11 @@ use crate::{BarcodeFormat, EncodeHints, Exceptions};
 use regex::Regex;
 use rxing_one_d_proc_derive::OneDWriter;
 
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
 
 use super::OneDimensionalCodeWriter;
 
-static RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"^01|10$|01*0|00|1").unwrap());
+static RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^01|10$|01*0|00|1").unwrap());
 
 /**
  * This class renders Telepen as {@code boolean[]}.

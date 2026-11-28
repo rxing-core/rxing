@@ -234,20 +234,30 @@ fn applyMaskPenaltyRule1Internal(matrix: &ByteMatrix, isHorizontal: bool) -> u32
     for i in 0..iLimit as usize {
         let mut numSameBitCells = 0;
         let mut prevBit = 0;
-        for j in 0..jLimit as usize {
-            let bit = if isHorizontal {
-                array[i][j]
-            } else {
-                array[j][i]
-            };
-            if bit == prevBit {
-                numSameBitCells += 1;
-            } else {
-                if numSameBitCells >= 5 {
-                    penalty += N1 + (numSameBitCells - 5);
+        if isHorizontal {
+            for &bit in array[i].iter().take(jLimit as usize) {
+                if bit == prevBit {
+                    numSameBitCells += 1;
+                } else {
+                    if numSameBitCells >= 5 {
+                        penalty += N1 + (numSameBitCells - 5);
+                    }
+                    numSameBitCells = 1; // Include the cell itself.
+                    prevBit = bit;
                 }
-                numSameBitCells = 1; // Include the cell itself.
-                prevBit = bit;
+            }
+        } else {
+            for row in array.iter().take(jLimit as usize) {
+                let bit = row[i];
+                if bit == prevBit {
+                    numSameBitCells += 1;
+                } else {
+                    if numSameBitCells >= 5 {
+                        penalty += N1 + (numSameBitCells - 5);
+                    }
+                    numSameBitCells = 1; // Include the cell itself.
+                    prevBit = bit;
+                }
             }
         }
         if numSameBitCells >= 5 {

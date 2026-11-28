@@ -32,9 +32,9 @@ use std::collections::HashMap;
 use crate::Exceptions;
 use crate::common::Result;
 
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
 
-static TWO_DIGIT_DATA_LENGTH: Lazy<HashMap<String, DataLength>> = Lazy::new(|| {
+static TWO_DIGIT_DATA_LENGTH: LazyLock<HashMap<String, DataLength>> = LazyLock::new(|| {
     let mut hm = HashMap::new();
     hm.insert("00".into(), DataLength::fixed(18));
     hm.insert("01".into(), DataLength::fixed(14));
@@ -59,7 +59,7 @@ static TWO_DIGIT_DATA_LENGTH: Lazy<HashMap<String, DataLength>> = Lazy::new(|| {
     hm
 });
 
-static THREE_DIGIT_DATA_LENGTH: Lazy<HashMap<String, DataLength>> = Lazy::new(|| {
+static THREE_DIGIT_DATA_LENGTH: LazyLock<HashMap<String, DataLength>> = LazyLock::new(|| {
     let mut hm = HashMap::new();
     hm.insert("235".into(), DataLength::variable(28));
     hm.insert("240".into(), DataLength::variable(30));
@@ -101,37 +101,38 @@ static THREE_DIGIT_DATA_LENGTH: Lazy<HashMap<String, DataLength>> = Lazy::new(||
     hm
 });
 
-static THREE_DIGIT_PLUS_DIGIT_DATA_LENGTH: Lazy<HashMap<String, DataLength>> = Lazy::new(|| {
-    let mut hm = HashMap::new();
-    for i in 310..=316 {
-        // for (int i = 310; i <= 316; i++) {
-        hm.insert(i.to_string(), DataLength::fixed(6));
-    }
-    for i in 320..=337 {
-        // for (int i = 320; i <= 337; i++) {
-        hm.insert(i.to_string(), DataLength::fixed(6));
-    }
-    for i in 340..=357 {
-        // for (int i = 340; i <= 357; i++) {
-        hm.insert(i.to_string(), DataLength::fixed(6));
-    }
-    for i in 360..=369 {
-        // for (int i = 360; i <= 369; i++) {
-        hm.insert(i.to_string(), DataLength::fixed(6));
-    }
-    hm.insert("390".into(), DataLength::variable(15));
-    hm.insert("391".into(), DataLength::variable(18));
-    hm.insert("392".into(), DataLength::variable(15));
-    hm.insert("393".into(), DataLength::variable(18));
-    hm.insert("394".into(), DataLength::fixed(4));
-    hm.insert("395".into(), DataLength::fixed(6));
-    hm.insert("703".into(), DataLength::variable(30));
-    hm.insert("723".into(), DataLength::variable(30));
+static THREE_DIGIT_PLUS_DIGIT_DATA_LENGTH: LazyLock<HashMap<String, DataLength>> =
+    LazyLock::new(|| {
+        let mut hm = HashMap::new();
+        for i in 310..=316 {
+            // for (int i = 310; i <= 316; i++) {
+            hm.insert(i.to_string(), DataLength::fixed(6));
+        }
+        for i in 320..=337 {
+            // for (int i = 320; i <= 337; i++) {
+            hm.insert(i.to_string(), DataLength::fixed(6));
+        }
+        for i in 340..=357 {
+            // for (int i = 340; i <= 357; i++) {
+            hm.insert(i.to_string(), DataLength::fixed(6));
+        }
+        for i in 360..=369 {
+            // for (int i = 360; i <= 369; i++) {
+            hm.insert(i.to_string(), DataLength::fixed(6));
+        }
+        hm.insert("390".into(), DataLength::variable(15));
+        hm.insert("391".into(), DataLength::variable(18));
+        hm.insert("392".into(), DataLength::variable(15));
+        hm.insert("393".into(), DataLength::variable(18));
+        hm.insert("394".into(), DataLength::fixed(4));
+        hm.insert("395".into(), DataLength::fixed(6));
+        hm.insert("703".into(), DataLength::variable(30));
+        hm.insert("723".into(), DataLength::variable(30));
 
-    hm
-});
+        hm
+    });
 
-static FOUR_DIGIT_DATA_LENGTH: Lazy<HashMap<String, DataLength>> = Lazy::new(|| {
+static FOUR_DIGIT_DATA_LENGTH: LazyLock<HashMap<String, DataLength>> = LazyLock::new(|| {
     let mut hm = HashMap::new();
     hm.insert("4300".into(), DataLength::variable(35));
     hm.insert("4301".into(), DataLength::variable(35));

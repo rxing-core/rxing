@@ -41,6 +41,7 @@ use crate::pdf417::PDF417Reader;
 #[cfg(feature = "qrcode")]
 use crate::qrcode::QRCodeReader;
 
+#[cfg(feature = "oned")]
 pub(crate) const ONE_D_FORMATS: [BarcodeFormat; 12] = [
     BarcodeFormat::UPC_A,
     BarcodeFormat::UPC_E,
@@ -205,6 +206,7 @@ impl MultiUseMultiFormatReader {
         Err(Exceptions::NOT_FOUND)
     }
 
+    #[allow(unused_variables)]
     fn decode_formats<B: Binarizer>(&mut self, image: &mut BinaryBitmap<B>) -> Result<RXingResult> {
         let has_formats = !self.possible_formats.is_empty();
         let has = |fmt: BarcodeFormat| !has_formats || self.possible_formats.contains(&fmt);

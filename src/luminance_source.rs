@@ -170,7 +170,9 @@ pub trait LuminanceSource {
     }
 
     fn get_luma8_point(&self, x: usize, y: usize) -> u8 {
-        self.get_row(y).and_then(|row| row.get(x).copied()).unwrap_or(0)
+        self.get_row(y)
+            .and_then(|row| row.get(x).copied())
+            .unwrap_or(0)
     }
 
     /*

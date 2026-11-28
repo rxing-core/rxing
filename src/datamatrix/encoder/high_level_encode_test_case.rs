@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
 
 use crate::{
     common::CharacterSet,
@@ -26,7 +26,7 @@ use super::{SymbolInfoLookup, high_level_encoder, minimal_encoder, symbol_info};
 /**
  * Tests for {@link HighLevelEncoder} and {@link MinimalEncoder}
  */
-static TEST_SYMBOLS: Lazy<Vec<SymbolInfo>> = Lazy::new(|| {
+static TEST_SYMBOLS: LazyLock<Vec<SymbolInfo>> = LazyLock::new(|| {
     vec![
         SymbolInfo::new(false, 3, 5, 8, 8, 1),
         SymbolInfo::new(false, 5, 7, 10, 10, 1),
