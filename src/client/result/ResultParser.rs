@@ -28,10 +28,7 @@
 
 use std::collections::HashMap;
 
-use regex::Regex;
 use urlencoding::decode;
-
-use once_cell::sync::Lazy;
 
 use crate::{RXingResult, common::Result, exceptions::Exceptions};
 
@@ -95,12 +92,9 @@ use super::ProductResultParser;
 
 pub type ParserFunction = dyn Fn(&RXingResult) -> Option<ParsedClientResult>;
 
-static DIGITS: Lazy<Regex> = Lazy::new(|| Regex::new("\\d+").unwrap());
-
-// const DIGITS: &'static str = "\\d+"; //= Pattern.compile("\\d+");
-const AMPERSAND: &str = "&"; // private static final Pattern AMPERSAND = Pattern.compile("&");
-const EQUALS: &str = "="; //private static final Pattern EQUALS = Pattern.compile("=");
-const BYTE_ORDER_MARK: &str = "\u{feff}"; //private static final String BYTE_ORDER_MARK = "\ufeff";
+const AMPERSAND: &str = "&";
+const EQUALS: &str = "=";
+const BYTE_ORDER_MARK: &str = "\u{feff}";
 
 // const EMPTY_STR_ARRAY: &'static str = "";
 
@@ -201,24 +195,17 @@ pub fn maybe_append_multiple(value: &[String], result: &mut String) {
 
 #[inline(always)]
 pub fn maybeWrap(value: Option<String>) -> Option<Vec<String>> {
-    if value.is_none() {
-        None
-    } else {
-        Some(vec![value.unwrap()])
-    }
+    value.map(|v| vec![v])
 }
 
 pub fn unescapeBackslash(escaped: &str) -> String {
-    let backslash = escaped.find('\\');
-    if backslash.is_none() {
+    let Some(backslash) = escaped.find('\\') else {
         return escaped.to_owned();
-    }
-    let max = escaped.chars().count();
-    let backslash = backslash.unwrap_or(0);
-    let mut unescaped = escaped.chars().take(backslash).collect::<String>();
-    unescaped.reserve(max - 1);
+    };
+    let mut unescaped = String::with_capacity(escaped.len());
+    unescaped.push_str(&escaped[..backslash]);
     let mut nextIsEscaped = false;
-    for c in escaped.chars().skip(backslash) {
+    for c in escaped[backslash..].chars() {
         if nextIsEscaped || c != '\\' {
             unescaped.push(c);
             nextIsEscaped = false;
@@ -233,77 +220,45 @@ pub fn unescapeBackslash(escaped: &str) -> String {
 #[inline(always)]
 pub fn parseHexDigit(c: char) -> Option<u32> {
     c.to_digit(16)
-    // let Some(v) = c.to_digit(16) else {
-    //     return -1
-    // };
-    // v as i32
-    // if c.is_ascii_digit() {
-    //     return (c as u8 - b'0') as i32;
-    // }
-    // if ('a'..='f').contains(&c) {
-    //     return 10 + (c as u8 - b'a') as i32;
-    // }
-    // if ('A'..='F').contains(&c) {
-    //     return 10 + (c as u8 - b'A') as i32;
-    // }
-    // -1
 }
 
 #[inline(always)]
 pub fn isStringOfDigits(value: &str, length: usize) -> bool {
-    !value.is_empty() && length > 0 && length == value.len() && DIGITS.is_match(value)
+    !value.is_empty()
+        && length > 0
+        && value.len() == length
+        && value.bytes().all(|b| b.is_ascii_digit())
 }
 
 pub fn isSubstringOfDigits(value: &str, offset: usize, length: usize) -> bool {
     if value.is_empty() || length == 0 {
         return false;
     }
-    let max = offset + length;
-
-    let sub_seq: String = value.chars().skip(offset).take(length).collect(); //&value[offset..max];
-
-    let is_a_match = if let Some(mtch) = DIGITS.find(&sub_seq) {
-        mtch.start() == 0 && mtch.end() == sub_seq.chars().count()
-    } else {
-        false
+    let Some(max) = offset.checked_add(length) else {
+        return false;
     };
-
-    value.len() >= max && is_a_match
+    let Some(sub) = value.get(offset..max) else {
+        return false;
+    };
+    sub.len() == length && sub.bytes().all(|b| b.is_ascii_digit())
 }
 
 pub fn parseNameValuePairs(uri: &str) -> Option<HashMap<String, String>> {
-    let paramStart = uri.find('?');
-    paramStart?;
+    let paramStart = uri.find('?')?;
     let mut result = HashMap::with_capacity(3);
-    let paramStart = paramStart.unwrap_or(0);
 
-    let sub_str = &uri[paramStart + 1..]; // This is likely ok because we're looking for a specific single byte charaacter
-    let list = sub_str.split(AMPERSAND);
-    for keyValue in list {
+    let sub_str = &uri[paramStart + 1..];
+    for keyValue in sub_str.split(AMPERSAND) {
         appendKeyValue(keyValue, &mut result);
     }
     Some(result)
 }
 
 pub fn appendKeyValue(keyValue: &str, result: &mut HashMap<String, String>) {
-    let keyValueTokens = keyValue.split(EQUALS); //Self::EQUALS.split(keyValue, 2);
-
-    let kvp: Vec<&str> = keyValueTokens.take(2).collect();
-    if let [key, value] = kvp[..] {
-        let p_value = urlDecode(value).unwrap_or_else(|_| String::default());
+    if let Some((key, value)) = keyValue.split_once(EQUALS) {
+        let p_value = urlDecode(value).unwrap_or_default();
         result.insert(key.to_owned(), p_value);
     }
-
-    // if keyValueTokens.len() == 2 {
-    //   let key = keyValueTokens[0];
-    //   let value = keyValueTokens[1];
-    //   try {
-    //     value = Self::urlDecode(value);
-    //     result.put(key, value);
-    //   } catch (IllegalArgumentException iae) {
-    //     // continue; invalid data such as an escape like %0t
-    //   }
-    // }
 }
 
 pub fn urlDecode(encoded: &str) -> Result<String> {
@@ -325,17 +280,14 @@ pub fn matchPrefixedField(
     let mut matches = Vec::new();
     let mut i = 0;
     let max = rawText.len();
+    let end_char_len = endChar.len_utf8();
     while i < max {
         i = if let Some(loc) = rawText[i..].find(prefix) {
             loc + i
         } else {
             break;
         };
-        //   i = rawText.indexOf(prefix, i);
-        //   if (i < 0) {
-        //     break;
-        //   }
-        i += prefix.chars().count(); // Skip past this prefix we found to start
+        i += prefix.len(); // Skip past this prefix we found to start
         let start = i; // Found the start of a match here
         let mut more = true;
         while more {
@@ -343,14 +295,14 @@ pub fn matchPrefixedField(
                 i += next_index;
             } else {
                 // No terminating end character? uh, done. Set i such that loop terminates and break
-                i = rawText.chars().count();
+                i = max;
                 more = false;
                 continue;
             }
 
             if !countPrecedingBackslashes(rawText, i).is_multiple_of(2) {
                 // semicolon was escaped (odd count of preceding backslashes) so continue
-                i += 1;
+                i += end_char_len;
             } else {
                 // found a match
                 let mut element = unescapeBackslash(&rawText[start..i]);
@@ -360,30 +312,9 @@ pub fn matchPrefixedField(
                 if !element.is_empty() {
                     matches.push(element);
                 }
-                i += 1;
+                i += end_char_len;
                 more = false;
             }
-
-            // i = rawText.indexOf(endChar, i);
-            // if i < 0 {
-            //   // No terminating end character? uh, done. Set i such that loop terminates and break
-            //   i = rawText.len();
-            //   more = false;
-            // } else if countPrecedingBackslashes(rawText, i) % 2 != 0 {
-            //   // semicolon was escaped (odd count of preceding backslashes) so continue
-            //   i+=1;
-            // } else {
-            //   // found a match
-            //   let element = unescapeBackslash(&rawText[start..start+i]);
-            //   if (trim) {
-            //     element = element.trim();
-            //   }
-            //   if (!element.isEmpty()) {
-            //     matches.add(element);
-            //   }
-            //   i+=1;
-            //   more = false;
-            // }
         }
     }
     if matches.is_empty() {
@@ -394,17 +325,12 @@ pub fn matchPrefixedField(
 }
 
 pub fn countPrecedingBackslashes(s: &str, pos: usize) -> u32 {
-    let mut count = 0;
-    let cached_s = s.chars().collect::<Vec<_>>();
-    for i in (0..pos).rev() {
-        // for (int i = pos - 1; i >= 0; i--) {
-        if cached_s[i] == '\\' {
-            count += 1;
-        } else {
-            break;
-        }
-    }
-    count
+    let end = pos.min(s.len());
+    s.as_bytes()[..end]
+        .iter()
+        .rev()
+        .take_while(|&&b| b == b'\\')
+        .count() as u32
 }
 
 pub fn matchSinglePrefixedField(
@@ -485,6 +411,150 @@ mod tests {
             }
         } else {
             panic!("did not get ParsedClientResult::Other");
+        }
+    }
+
+    #[test]
+    fn test_client_parser_utf8_and_edge_cases() {
+        // Send + Sync bound on ParsedClientResult / OtherParsedResult
+        fn assert_send_sync<T: Send + Sync>() {}
+        assert_send_sync::<ParsedClientResult>();
+
+        // UTF-8 in matchPrefixedField & unescapeBackslash
+        assert_eq!(
+            super::unescapeBackslash("héllo\\;world"),
+            "héllo;world"
+        );
+        assert_eq!(
+            super::matchPrefixedField("S:", "S:café\\;bar;P:pw;", ';', false),
+            Some(vec!["café;bar".to_string()])
+        );
+        assert!(super::isStringOfDigits("12345", 5));
+        assert!(!super::isStringOfDigits("1234a", 5));
+        assert!(!super::isStringOfDigits("12345", 4));
+
+        // appendKeyValue preserves '=' in value
+        let pairs = super::parseNameValuePairs("sms:123?body=a=b=c&subject=hi").unwrap();
+        assert_eq!(pairs.get("body").map(String::as_str), Some("a=b=c"));
+
+        // VCard UTF-8 quoted-printable, '=' in N, metadata on NOTE, and no trailing newline
+        let vcard = RXingResult::new(
+            "BEGIN:VCARD\r\nN:a=b;c\r\nNOTE;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:café=21\r\nTITLE:CEO",
+            Vec::new(),
+            Vec::new(),
+            crate::BarcodeFormat::QR_CODE,
+        );
+        let parsed = super::parseRXingResult(&vcard);
+        if let ParsedClientResult::AddressBookResult(ab) = parsed {
+            assert_eq!(ab.getNames(), &vec!["c a=b".to_string()]);
+            assert_eq!(ab.getNote(), "café!");
+            assert_eq!(ab.getTitle(), "CEO");
+        } else {
+            panic!("expected AddressBookResult, got {parsed:?}");
+        }
+
+        // VEvent ATTENDEE with parameters and duration overflow safety
+        let vevent = RXingResult::new(
+            "BEGIN:VEVENT\r\nDTSTART:20200101T000000Z\r\nATTENDEE;CN=Bob:mailto:bob@example.org\r\nEND:VEVENT",
+            Vec::new(),
+            Vec::new(),
+            crate::BarcodeFormat::QR_CODE,
+        );
+        if let ParsedClientResult::CalendarEventResult(ev) = super::parseRXingResult(&vevent) {
+            assert_eq!(ev.getAttendees(), &vec!["bob@example.org".to_string()]);
+            assert_eq!(ev, ev); // reflexive Eq even when lat/lon are NaN
+        } else {
+            panic!("expected CalendarEventResult");
+        }
+        let vevent_overflow = RXingResult::new(
+            "BEGIN:VEVENT\r\nDTSTART:20200101T000000Z\r\nDURATION:P99999999999999W\r\nEND:VEVENT",
+            Vec::new(),
+            Vec::new(),
+            crate::BarcodeFormat::QR_CODE,
+        );
+        assert_eq!(
+            super::parseRXingResult(&vevent_overflow).getType(),
+            crate::client::result::ParsedRXingResultType::Text
+        );
+
+        // ExpandedProduct unclosed '(' and multi-byte UTF-8 must not panic
+        let bad_ep = RXingResult::new(
+            "(01",
+            Vec::new(),
+            Vec::new(),
+            crate::BarcodeFormat::RSS_EXPANDED,
+        );
+        assert_eq!(
+            super::parseRXingResult(&bad_ep).getType(),
+            crate::client::result::ParsedRXingResultType::Text
+        );
+        let utf8_ep = RXingResult::new(
+            "(3930)€1234",
+            Vec::new(),
+            Vec::new(),
+            crate::BarcodeFormat::RSS_EXPANDED,
+        );
+        let _ = super::parseRXingResult(&utf8_ep);
+
+        // SMS with 3 recipients and mixed vias, plus SMSTO without bogus ;via=
+        let sms = RXingResult::new(
+            "sms:+111;via=999,+222,+333",
+            Vec::new(),
+            Vec::new(),
+            crate::BarcodeFormat::QR_CODE,
+        );
+        if let ParsedClientResult::SMSResult(s) = super::parseRXingResult(&sms) {
+            assert_eq!(s.getNumbers(), &vec!["+111", "+222", "+333"]);
+            assert_eq!(s.getSMSURI(), "sms:+111;via=999,+222,+333");
+        } else {
+            panic!("expected SMSResult");
+        }
+        let smsto = RXingResult::new(
+            "smsto:+111:hello",
+            Vec::new(),
+            Vec::new(),
+            crate::BarcodeFormat::QR_CODE,
+        );
+        if let ParsedClientResult::SMSResult(s) = super::parseRXingResult(&smsto) {
+            assert_eq!(s.getSMSURI(), "sms:+111?body=hello");
+        } else {
+            panic!("expected SMSResult");
+        }
+
+        // Geo anchored & preserves query case
+        let url_with_geo = RXingResult::new(
+            "https://example.com/?q=geo:1,2",
+            Vec::new(),
+            Vec::new(),
+            crate::BarcodeFormat::QR_CODE,
+        );
+        assert_eq!(
+            super::parseRXingResult(&url_with_geo).getType(),
+            crate::client::result::ParsedRXingResultType::Uri
+        );
+        let geo_case = RXingResult::new(
+            "GEO:1,2?q=MixedCase",
+            Vec::new(),
+            Vec::new(),
+            crate::BarcodeFormat::QR_CODE,
+        );
+        if let ParsedClientResult::GeoResult(g) = super::parseRXingResult(&geo_case) {
+            assert_eq!(g.getQuery(), "q=MixedCase");
+        } else {
+            panic!("expected GeoResult");
+        }
+
+        // Wifi uppercase H:TRUE
+        let wifi = RXingResult::new(
+            "WIFI:S:MyNet;T:WPA;P:secret;H:TRUE;;",
+            Vec::new(),
+            Vec::new(),
+            crate::BarcodeFormat::QR_CODE,
+        );
+        if let ParsedClientResult::WiFiResult(w) = super::parseRXingResult(&wifi) {
+            assert!(w.isHidden());
+        } else {
+            panic!("expected WiFiResult");
         }
     }
 }

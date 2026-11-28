@@ -47,9 +47,10 @@ const RFC2445_DURATION_FIELD_UNITS: [i64; 5] = [
     1000,                    // 1 second
 ];
 
-static DATE_TIME: Lazy<Regex> = Lazy::new(|| Regex::new("[0-9]{8}(T[0-9]{6}Z?)?").unwrap());
+static DATE_TIME: Lazy<Regex> =
+    Lazy::new(|| Regex::new("^[0-9]{8}(?:T[0-9]{6}(?:Z|.+)?)?$").unwrap());
 static RFC2445_DURATION: Lazy<Regex> = Lazy::new(|| {
-    Regex::new("P(?:(\\d+)W)?(?:(\\d+)D)?(?:T(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+)S)?)?").unwrap()
+    Regex::new("^P(?:(\\d+)W)?(?:(\\d+)D)?(?:T(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+)S)?)?$").unwrap()
 });
 
 const YMD_THMS_FORMAT: &str = "%Y%m%dT%H%M%S";
@@ -120,7 +121,9 @@ impl CalendarParsedRXingResult {
             if durationMS < 0 {
                 -1
             } else {
-                start + (durationMS / 1000)
+                start
+                    .checked_add(durationMS / 1000)
+                    .ok_or_else(|| Exceptions::parse_with("duration overflow"))?
             }
         } else {
             Self::parseDate(endString.clone())?
@@ -186,7 +189,7 @@ impl CalendarParsedRXingResult {
             };
         }
         // Try once more, with weird tz formatting
-        if when.len() > 16 {
+        if when.len() > 16 && when.is_char_boundary(15) {
             let time_part = &when[..15];
             let tz_part = &when[15..];
             let tz_parsed: Tz = match tz_part.parse() {
@@ -250,7 +253,12 @@ impl CalendarParsedRXingResult {
                         .as_str()
                         .parse::<i64>()
                         .map_err(|e| Exceptions::parse_with(e.to_string()))?;
-                    durationMS += unit * z;
+                    let term = unit
+                        .checked_mul(z)
+                        .ok_or_else(|| Exceptions::parse_with("duration overflow"))?;
+                    durationMS = durationMS
+                        .checked_add(term)
+                        .ok_or_else(|| Exceptions::parse_with("duration overflow"))?;
                 }
             }
             Ok(durationMS)
@@ -260,15 +268,13 @@ impl CalendarParsedRXingResult {
     }
 
     fn parseDateTimeString(dateTimeString: &str) -> Result<i64> {
-        if let Ok(dtm) = DateTime::parse_from_str(dateTimeString, YMD_THMS_FORMAT) {
-            Ok(dtm.timestamp())
+        if let Ok(dtm) = NaiveDateTime::parse_from_str(dateTimeString, YMD_THMS_FORMAT) {
+            Ok(dtm.and_utc().timestamp())
         } else {
             Err(Exceptions::parse_with(format!(
                 "Couldn't parse {dateTimeString}"
             )))
         }
-        // DateFormat format = new SimpleDateFormat("yyyyMMdd'T'HHmmss", Locale.ENGLISH);
-        // return format.parse(dateTimeString).getTime();
     }
 
     pub fn getSummary(&self) -> &String {
@@ -341,8 +347,10 @@ impl PartialEq for CalendarParsedRXingResult {
             && self.organizer == other.organizer
             && self.attendees == other.attendees
             && self.description == other.description
-            && self.latitude == other.latitude
-            && self.longitude == other.longitude
+            && ((self.latitude.is_nan() && other.latitude.is_nan())
+                || self.latitude == other.latitude)
+            && ((self.longitude.is_nan() && other.longitude.is_nan())
+                || self.longitude == other.longitude)
     }
 }
 

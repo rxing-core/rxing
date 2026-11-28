@@ -120,9 +120,11 @@ impl GeoParsedRXingResult {
 
 impl PartialEq for GeoParsedRXingResult {
     fn eq(&self, other: &Self) -> bool {
-        self.latitude == other.latitude
-            && self.longitude == other.longitude
-            && self.altitude == other.altitude
+        ((self.latitude.is_nan() && other.latitude.is_nan()) || self.latitude == other.latitude)
+            && ((self.longitude.is_nan() && other.longitude.is_nan())
+                || self.longitude == other.longitude)
+            && ((self.altitude.is_nan() && other.altitude.is_nan())
+                || self.altitude == other.altitude)
             && self.query == other.query
     }
 }

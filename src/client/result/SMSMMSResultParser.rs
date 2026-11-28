@@ -71,30 +71,11 @@ pub fn parse(result: &RXingResult) -> Option<ParsedClientResult> {
          &raw_text[4..4 + query_start.unwrap_or(0)]
     };
 
-    let mut last_comma: i32 = -1;
-    let mut comma: i32 = sms_uriwithout_query[(last_comma + 1) as usize..]
-        .find(',')
-        .unwrap_or(0) as i32;
     let mut numbers = Vec::with_capacity(1);
     let mut vias = Vec::with_capacity(1);
-    while comma > last_comma {
-        comma = sms_uriwithout_query[(last_comma + 1) as usize..]
-            .find(',')
-            .unwrap_or(0) as i32; //sms_uriwithout_query.indexOf(',', lastComma + 1);
-        let number_part =
-            &sms_uriwithout_query[(last_comma + 1) as usize..(last_comma + 1 + comma) as usize];
+    for number_part in sms_uriwithout_query.split(',') {
         add_number_via(&mut numbers, &mut vias, number_part);
-        last_comma = comma;
     }
-    add_number_via(
-        &mut numbers,
-        &mut vias,
-        &sms_uriwithout_query[(if last_comma > 0 {
-            last_comma + 1
-        } else {
-            last_comma
-        }) as usize..],
-    );
 
     Some(ParsedClientResult::SMSResult(
         SMSParsedRXingResult::with_arrays(numbers, vias, subject, body),

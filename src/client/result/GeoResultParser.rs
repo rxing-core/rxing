@@ -27,7 +27,8 @@ use once_cell::sync::Lazy;
 
 static GEO_URL: Lazy<regex::Regex> = Lazy::new(|| regex::Regex::new(GEO_URL_PATTERN).unwrap());
 
-const GEO_URL_PATTERN: &str = "geo:([\\-0-9.]+),([\\-0-9.]+)(?:,([\\-0-9.]+))?(?:\\?(.*))?";
+const GEO_URL_PATTERN: &str =
+    "(?i)^geo:([\\-0-9.]+),([\\-0-9.]+)(?:,([\\-0-9.]+))?(?:\\?(.*))?$";
 
 /**
  * Parses a "geo:" URI result, which specifies a location on the surface of
@@ -40,7 +41,7 @@ const GEO_URL_PATTERN: &str = "geo:([\\-0-9.]+),([\\-0-9.]+)(?:,([\\-0-9.]+))?(?
 pub fn parse(theRXingResult: &crate::RXingResult) -> Option<super::ParsedClientResult> {
     let rawText = ResultParser::getMassagedText(theRXingResult);
 
-    if let Some(captures) = GEO_URL.captures(&rawText.to_lowercase()) {
+    if let Some(captures) = GEO_URL.captures(&rawText) {
         let query = if let Some(q) = captures.get(4) {
             q.as_str()
         } else {

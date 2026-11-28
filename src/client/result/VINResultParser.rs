@@ -38,10 +38,13 @@ pub fn parse(result: &RXingResult) -> Option<ParsedClientResult> {
         return None;
     }
 
-    let raw_text_res = result.getText().trim();
+    let raw_text_massaged = super::ResultParser::getMassagedText(result);
+    let raw_text_res = raw_text_massaged.trim();
     let raw_text = IOQ_MATCHER.replace_all(raw_text_res, "").to_string();
 
-    AZ09_MATCHER.find(&raw_text)?;
+    if !AZ09_MATCHER.is_match(&raw_text) {
+        return None;
+    }
 
     let check_cs = check_checksum(&raw_text).unwrap_or(false);
     if !check_cs {
@@ -66,7 +69,7 @@ pub fn parse(result: &RXingResult) -> Option<ParsedClientResult> {
 }
 
 const IOQ: &str = "[IOQ]";
-const AZ09: &str = "[A-Z0-9]{17}";
+const AZ09: &str = "^[A-Z0-9]{17}$";
 
 fn check_checksum(vin: &str) -> Result<bool> {
     let mut sum = 0;

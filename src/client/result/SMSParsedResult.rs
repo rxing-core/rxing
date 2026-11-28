@@ -48,9 +48,14 @@ impl ParsedRXingResult for SMSParsedRXingResult {
 
 impl SMSParsedRXingResult {
     pub fn with_singles(number: String, via: String, subject: String, body: String) -> Self {
+        let vias = if via.is_empty() {
+            Vec::new()
+        } else {
+            vec![via]
+        };
         Self {
             numbers: vec![number],
-            vias: vec![via],
+            vias,
             subject,
             body,
         }
@@ -74,17 +79,18 @@ impl SMSParsedRXingResult {
         let mut result = String::new();
         result.push_str("sms:");
         let mut first = true;
-        for i in 0..self.numbers.len() {
-            // for (int i = 0; i < numbers.length; i++) {
+        for (i, number) in self.numbers.iter().enumerate() {
             if first {
                 first = false;
             } else {
                 result.push(',');
             }
-            result.push_str(&self.numbers[i]);
-            if !self.vias.is_empty() {
+            result.push_str(number);
+            if let Some(via) = self.vias.get(i)
+                && !via.is_empty()
+            {
                 result.push_str(";via=");
-                result.push_str(&self.vias[i]);
+                result.push_str(via);
             }
         }
         let has_body = !self.body.is_empty();

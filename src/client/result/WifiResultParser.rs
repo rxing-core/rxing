@@ -63,8 +63,9 @@ pub fn parse(theRXingResult: &crate::RXingResult) -> Option<super::ParsedClientR
     let mut phase2Method = ResultParser::matchSinglePrefixedField("PH2:", &rawText, ';', false);
     if let Some(hv) = ResultParser::matchSinglePrefixedField("H:", &rawText, ';', false) {
         // If PH2 was specified separately, or if the value is clearly boolean, interpret it as 'hidden'
-        if phase2Method.is_some() || "true" == hv.to_lowercase() || "false" == hv.to_lowercase() {
-            hidden = hv.parse().ok()?;
+        let hv_lower = hv.to_ascii_lowercase();
+        if phase2Method.is_some() || hv_lower == "true" || hv_lower == "false" {
+            hidden = hv_lower.parse().ok()?;
         } else {
             phase2Method = Some(hv);
         }

@@ -92,12 +92,8 @@ impl URIParsedRXingResult {
         let nextSlash = if let Some(pos) = uri[start..].find('/') {
             pos + start
         } else {
-            uri.chars().count()
+            uri.len()
         };
-        // let nextSlash = uri.indexOf('/', start);
-        // if (nextSlash < 0) {
-        //   nextSlash = uri.length();
-        // }
         ResultParser::isSubstringOfDigits(uri, start, nextSlash - start)
     }
 }

@@ -42,7 +42,7 @@ static USER_IN_HOST: Lazy<Regex> =
 
 /// See http://www.ietf.org/rfc/rfc2396.txt
 static URL_WITH_PROTOCOL_PATTERN: Lazy<Regex> =
-    Lazy::new(|| Regex::new("[a-zA-Z][a-zA-Z0-9+-.]+:").unwrap());
+    Lazy::new(|| Regex::new("[a-zA-Z][a-zA-Z0-9+\\-.]+:").unwrap());
 
 /// (host name elements; allow up to say 6 domain elements), (maybe port), (query, path or nothing)
 static URL_WITHOUT_PROTOCOL_PATTERN: Lazy<Regex> =

@@ -18,14 +18,14 @@ impl ParsedRXingResult for OtherParsedResult {
     }
 }
 
-pub trait DynEq: Any + Debug {
+pub trait DynEq: Any + Debug + Send + Sync {
     fn dyn_eq(&self, other: &dyn Any) -> bool;
 }
 
-// Every 'static type that implements PartialEq gets this for free
-impl<T: Any + PartialEq + Debug> DynEq for T {
+// Every 'static + Send + Sync type that implements PartialEq gets this for free
+impl<T: Any + PartialEq + Debug + Send + Sync> DynEq for T {
     fn dyn_eq(&self, other: &dyn Any) -> bool {
-        other.downcast_ref::<T>().map_or(false, |o| self == o)
+        other.downcast_ref::<T>().is_some_and(|o| self == o)
     }
 }
 
@@ -50,7 +50,6 @@ impl OtherParsedResult {
     }
 }
 
-/// This always returns false, any cannot be equal
 impl PartialEq for OtherParsedResult {
     fn eq(&self, other: &Self) -> bool {
         self.data.dyn_eq(&*other.data)
