@@ -205,20 +205,24 @@ impl BitMatrix {
      */
     #[inline(always)]
     pub fn get(&self, x: u32, y: u32) -> bool {
-        if x >= self.width || y >= self.height {
+        if x >= self.width {
+            return false;
+        }
+        // On 64-bit targets, `y * row_size + x / BASE_BITS` cannot overflow `usize`
+        // (row_size <= 2^27, y < 2^32), and `y >= self.height` guarantees `offset >= self.bits.len()`.
+        #[cfg(not(target_pointer_width = "64"))]
+        if y >= self.height {
             return false;
         }
         let offset = self.get_offset(y, x);
-        if offset >= self.bits.len() {
-            false
-        } else {
-            ((self.bits[offset] >> (x as usize & BASE_SHIFT)) & 1) != 0
-        }
+        self.bits
+            .get(offset)
+            .is_some_and(|&word| ((word >> (x as usize & BASE_SHIFT)) & 1) != 0)
     }
 
     #[inline(always)]
     pub fn get_point(&self, point: Point) -> bool {
-        if point.isNAN() || point.isNegative() {
+        if !(point.x >= 0.0 && point.y >= 0.0) {
             return false;
         }
         self.get(point.x as u32, point.y as u32)
@@ -253,7 +257,7 @@ impl BitMatrix {
 
     #[inline(always)]
     pub fn try_get_point(&self, point: Point) -> Option<bool> {
-        if point.isNAN() || point.isNegative() {
+        if !(point.x >= 0.0 && point.y >= 0.0) {
             return None;
         }
         self.try_get(point.x as u32, point.y as u32)
@@ -289,7 +293,7 @@ impl BitMatrix {
     /// Confusingly returns true if the requested element is out of bounds
     #[inline(always)]
     pub fn check_point_in_bounds(&self, point: Point) -> bool {
-        if point.isNAN() || point.isNegative() {
+        if !(point.x >= 0.0 && point.y >= 0.0) {
             return true;
         }
         self.check_in_bounds(point.x as u32, point.y as u32)
@@ -739,7 +743,10 @@ impl TryFrom<image::DynamicImage> for BitMatrix {
     type Error = Exceptions;
 
     fn try_from(value: image::DynamicImage) -> Result<Self, Self::Error> {
-        let luma = value.to_luma8();
+        let luma = match value {
+            image::DynamicImage::ImageLuma8(luma) => luma,
+            other => other.into_luma8(),
+        };
         let mut new_bitmatrix = BitMatrix::new(luma.width(), luma.height())?;
         for (x, y, pixel) in luma.enumerate_pixels() {
             if pixel.0[0] != u8::MAX {

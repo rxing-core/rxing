@@ -62,10 +62,12 @@ impl From<PointU> for Point {
 }
 
 impl PointF {
+    #[inline(always)]
     pub fn isNegative(&self) -> bool {
         self.x < 0.0 || self.y < 0.0
     }
 
+    #[inline(always)]
     pub fn isNAN(&self) -> bool {
         self.x.is_nan() || self.y.is_nan()
     }
