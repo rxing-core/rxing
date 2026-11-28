@@ -74,6 +74,9 @@ impl<LS: LuminanceSource> Binarizer for HybridBinarizer<LS> {
      * profiling easier, and not doing heavy lifting when callers don't expect it.
      */
     fn get_black_matrix(&self) -> Result<&BitMatrix> {
+        if self.get_width() < MINIMUM_DIMENSION || self.get_height() < MINIMUM_DIMENSION {
+            return self.ghb.get_black_matrix();
+        }
         let matrix = self
             .black_matrix
             .get_or_try_init(|| Self::calculateBlackMatrix(&self.ghb))?;
@@ -93,10 +96,15 @@ impl<LS: LuminanceSource> Binarizer for HybridBinarizer<LS> {
     }
 
     fn get_black_row_from_matrix(&self, y: usize) -> Result<Cow<'_, BitArray>> {
+        if y >= self.get_height() {
+            return Err(crate::Exceptions::index_out_of_bounds_with(
+                "row out of bounds",
+            ));
+        }
         if let Some(matrix) = self.black_matrix.get() {
             Ok(Cow::Owned(matrix.getRow(y as u32)))
         } else {
-            self.get_black_row(y)
+            self.ghb.get_black_row_from_matrix(y)
         }
     }
 }

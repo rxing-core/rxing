@@ -32,7 +32,6 @@ use crate::{Exceptions, LuminanceSource};
 pub struct RGBLuminanceSource {
     luminances: Box<[u8]>,
     dataWidth: usize,
-    dataHeight: usize,
     width: usize,
     height: usize,
     invert: bool,
@@ -59,8 +58,16 @@ impl LuminanceSource for RGBLuminanceSource {
         }
     }
 
-    fn get_column(&self, _x: usize) -> Cow<'_, [u8]> {
-        unimplemented!()
+    fn get_column(&self, x: usize) -> Cow<'_, [u8]> {
+        if x >= self.width {
+            return Cow::Owned(Vec::new());
+        }
+        let mut col = Vec::with_capacity(self.height);
+        for y in 0..self.height {
+            let val = self.luminances[y * self.dataWidth + x];
+            col.push(if self.invert { 255 - val } else { val });
+        }
+        Cow::Owned(col)
     }
 
     fn get_matrix(&self) -> Cow<'_, [u8]> {
@@ -80,20 +87,31 @@ impl LuminanceSource for RGBLuminanceSource {
     }
 
     fn crop(&self, left: usize, top: usize, width: usize, height: usize) -> Result<Self> {
-        RGBLuminanceSource::new_complex(
+        let right = left.checked_add(width).ok_or_else(|| {
+            Exceptions::illegal_argument_with("Crop rectangle does not fit within image data.")
+        })?;
+        let bottom = top.checked_add(height).ok_or_else(|| {
+            Exceptions::illegal_argument_with("Crop rectangle does not fit within image data.")
+        })?;
+        if right > self.width || bottom > self.height {
+            return Err(Exceptions::illegal_argument_with(
+                "Crop rectangle does not fit within image data.",
+            ));
+        }
+        let cropped: Box<[u8]> = if self.dataWidth == 0 || width == 0 || height == 0 {
+            Box::new([])
+        } else {
             self.luminances
                 .chunks_exact(self.dataWidth)
                 .skip(top)
                 .take(height)
                 .flat_map(|row| row.iter().skip(left).take(width))
                 .copied()
-                .collect(),
-            self.dataWidth,
-            self.dataHeight,
-            width,
-            height,
-        )
-        .map_err(|_| Exceptions::UNSUPPORTED_OPERATION)
+                .collect()
+        };
+        let mut src = RGBLuminanceSource::new_complex(cropped, width, height, width, height)?;
+        src.invert = self.invert;
+        Ok(src)
     }
 
     fn invert(&mut self) {
@@ -101,10 +119,9 @@ impl LuminanceSource for RGBLuminanceSource {
     }
 
     fn get_luma8_point(&self, x: usize, y: usize) -> u8 {
-        let row_offset = (y) * self.dataWidth;
-        let col_offset = x;
-
-        self.luminances[row_offset + col_offset]
+        let row_offset = y * self.dataWidth;
+        let val = self.luminances[row_offset + x];
+        if self.invert { 255 - val } else { val }
     }
 }
 
@@ -115,13 +132,14 @@ impl RGBLuminanceSource {
         pixels: &[u32],
     ) -> Result<Self> {
         let dataWidth = width;
-        let dataHeight = height;
 
         // In order to measure pure decoding speed, we convert the entire image to a greyscale array
         // up front, which is the same as the Y channel of the YUVLuminanceSource in the real app.
         //
         // Total number of pixels suffices, can ignore shape
-        let size = width * height;
+        let size = width.checked_mul(height).ok_or_else(|| {
+            Exceptions::illegal_argument_with("Dimensions overflow buffer size.")
+        })?;
 
         if size != pixels.len() {
             return Err(Exceptions::illegal_argument_with(
@@ -141,7 +159,6 @@ impl RGBLuminanceSource {
         Ok(Self {
             luminances: luminances.into_boxed_slice(),
             dataWidth,
-            dataHeight,
             width,
             height,
             invert: false,
@@ -163,7 +180,6 @@ impl RGBLuminanceSource {
         Ok(Self {
             luminances: pixels,
             dataWidth: data_width,
-            dataHeight: data_height,
             width,
             height,
             invert: false,

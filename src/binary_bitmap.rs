@@ -16,10 +16,7 @@
 
 //package com.google.zxing;
 
-use std::{
-    borrow::{Borrow, Cow},
-    fmt,
-};
+use std::{borrow::Cow, fmt};
 
 use once_cell::sync::OnceCell;
 
@@ -38,6 +35,7 @@ pub struct BinaryBitmap<B: Binarizer> {
     binarizer: B,
     pub(crate) matrix: OnceCell<BitMatrix>,
     inverted: bool,
+    pub(crate) closed: bool,
 }
 
 impl<B: Binarizer> BinaryBitmap<B> {
@@ -46,6 +44,7 @@ impl<B: Binarizer> BinaryBitmap<B> {
             matrix: OnceCell::new(),
             binarizer,
             inverted: false,
+            closed: false,
         }
     }
 
@@ -75,10 +74,13 @@ impl<B: Binarizer> BinaryBitmap<B> {
      * @throws NotFoundException if row can't be binarized
      */
     pub fn get_black_row(&self, y: usize) -> Result<Cow<'_, BitArray>> {
-        if self.inverted {
-            let matrix = self.matrix.get().expect("invert() builds the matrix");
+        if self.inverted || self.closed {
+            let matrix = self
+                .matrix
+                .get()
+                .expect("invert()/close() builds the matrix");
             // Match the binarizer path's contract: an out-of-range row is an
-            // error, not a panic from indexing the flipped matrix.
+            // error, not a panic from indexing the modified matrix.
             if y >= matrix.height() as usize {
                 return Err(crate::Exceptions::INDEX_OUT_OF_BOUNDS);
             }
@@ -90,8 +92,11 @@ impl<B: Binarizer> BinaryBitmap<B> {
 
     /// Get a row or column of the image
     pub fn get_black_line(&self, l: usize, lt: LineOrientation) -> Result<Cow<'_, BitArray>> {
-        if self.inverted {
-            let matrix = self.matrix.get().expect("invert() builds the matrix");
+        if self.inverted || self.closed {
+            let matrix = self
+                .matrix
+                .get()
+                .expect("invert()/close() builds the matrix");
             let bound = match lt {
                 LineOrientation::Row => matrix.height(),
                 LineOrientation::Column => matrix.width(),
@@ -122,10 +127,12 @@ impl<B: Binarizer> BinaryBitmap<B> {
      */
     /// Fallback used when the binarizer cannot produce a matrix at all.
     fn empty_matrix(width: usize, height: usize) -> BitMatrix {
-        if width == 0 || height == 0 {
+        let w = u32::try_from(width).unwrap_or(0);
+        let h = u32::try_from(height).unwrap_or(0);
+        if w == 0 || h == 0 {
             BitMatrix::new(1, 1).unwrap()
         } else {
-            BitMatrix::new(width as u32, height as u32).unwrap()
+            BitMatrix::new(w, h).unwrap_or_else(|_| BitMatrix::new(1, 1).unwrap())
         }
     }
 
@@ -279,6 +286,6 @@ impl<B: Binarizer> BinaryBitmap<B> {
 
 impl<B: Binarizer> fmt::Display for BinaryBitmap<B> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{:?}", self.matrix.borrow())
+        write!(f, "{}", self.get_black_matrix())
     }
 }

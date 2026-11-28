@@ -52,7 +52,21 @@ pub trait LuminanceSource {
 
     /// Get a column of the image. Borrowed only when the underlying storage
     /// makes a column contiguous; otherwise an owned copy.
-    fn get_column(&self, x: usize) -> Cow<'_, [u8]>;
+    fn get_column(&self, x: usize) -> Cow<'_, [u8]> {
+        let width = self.get_width();
+        let height = self.get_height();
+        if x >= width {
+            return Cow::Owned(Vec::new());
+        }
+        let matrix = self.get_matrix();
+        let mut col = Vec::with_capacity(height);
+        for y in 0..height {
+            if let Some(&px) = matrix.get(y * width + x) {
+                col.push(px);
+            }
+        }
+        Cow::Owned(col)
+    }
 
     /**
      * Fetches luminance data for the underlying bitmap. Values should be fetched using:
@@ -155,7 +169,9 @@ pub trait LuminanceSource {
         iv
     }
 
-    fn get_luma8_point(&self, x: usize, y: usize) -> u8;
+    fn get_luma8_point(&self, x: usize, y: usize) -> u8 {
+        self.get_row(y).and_then(|row| row.get(x).copied()).unwrap_or(0)
+    }
 
     /*
     @Override

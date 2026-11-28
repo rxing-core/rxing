@@ -61,6 +61,9 @@ impl<LS: LuminanceSource> Binarizer for OtsuLevelBinarizer<LS> {
     }
 
     fn get_black_row(&'_ self, y: usize) -> Result<Cow<'_, BitArray>> {
+        if y >= self.height {
+            return Err(Exceptions::index_out_of_bounds_with("row out of bounds"));
+        }
         let row = self.black_row_cache[y].get_or_try_init(|| {
             let matrix = self.get_black_matrix()?;
             Ok(matrix.getRow(y as u32))
@@ -89,6 +92,9 @@ impl<LS: LuminanceSource> Binarizer for OtsuLevelBinarizer<LS> {
     }
 
     fn get_black_row_from_matrix(&self, y: usize) -> Result<Cow<'_, BitArray>> {
+        if y >= self.height {
+            return Err(Exceptions::index_out_of_bounds_with("row out of bounds"));
+        }
         let matrix = self.get_black_matrix()?;
         let row = matrix.getRow(y as u32);
         Ok(Cow::Owned(row))
@@ -96,9 +102,18 @@ impl<LS: LuminanceSource> Binarizer for OtsuLevelBinarizer<LS> {
 
     fn get_black_line(
         &'_ self,
-        _l: usize,
-        _lt: super::LineOrientation,
+        l: usize,
+        lt: super::LineOrientation,
     ) -> Result<Cow<'_, BitArray>> {
-        unimplemented!("get_black_line is not implemented for OtsuLevelBinarizer");
+        match lt {
+            super::LineOrientation::Row => self.get_black_row(l),
+            super::LineOrientation::Column => {
+                if l >= self.width {
+                    return Err(Exceptions::index_out_of_bounds_with("column out of bounds"));
+                }
+                let matrix = self.get_black_matrix()?;
+                Ok(Cow::Owned(matrix.getCol(l as u32)))
+            }
+        }
     }
 }

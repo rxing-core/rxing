@@ -58,6 +58,10 @@ fn testMatrix() {
     );
     let croppedCorner = SOURCE.crop(1, 1, 2, 2).unwrap();
     assert_eq!(&[0x7F, 0x3F, 0x7F, 0x3F], &*croppedCorner.get_matrix());
+    assert_eq!(Some(Cow::Borrowed(&[0x7F, 0x3F][..])), croppedCorner.get_row(0));
+    assert_eq!(Some(Cow::Borrowed(&[0x7F, 0x3F][..])), croppedCorner.get_row(1));
+    assert_eq!(&[0x7F, 0x7F], &*croppedCorner.get_column(0));
+    assert_eq!(&[0x3F, 0x3F], &*croppedCorner.get_column(1));
 }
 
 #[test]

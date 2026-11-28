@@ -178,13 +178,8 @@ impl<'a> BitSource<'a> {
 impl Read for BitSource<'_> {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
         let requested_bytes = buf.len();
-        let available = self.available();
-
-        let to_read = if requested_bytes <= available {
-            requested_bytes
-        } else {
-            available
-        };
+        let available_bytes = self.available() / 8;
+        let to_read = requested_bytes.min(available_bytes);
 
         for byte in buf.iter_mut().take(to_read) {
             let Ok(bits) = self.readBits(8) else {
