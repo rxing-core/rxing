@@ -129,7 +129,7 @@ use crate::{
 use crate::multi::MultipleBarcodeReader;
 
 use super::{
-    decoder::Decode,
+    decoder::DecodeWithHints,
     detector::{
         DetectPureMQR, DetectPureQR, DetectPureRMQR, FindFinderPatterns, FinderPatternSet,
         GenerateFinderPatternSets, SampleMQR, SampleQR, SampleRMQR,
@@ -190,10 +190,7 @@ impl MultipleBarcodeReader for QrReader {
 impl QrReader {
     /// Decode sampled QR bits, returning the result only if it is valid.
     fn decode_qr_bits(bits: &BitMatrix, hints: &DecodeHints) -> Option<DecoderResult<bool>> {
-        Decode(bits)
-            .ok()
-            .map(|r| r.withCharacterSetHint(hints.CharacterSet.clone()))
-            .filter(|r| r.isValid())
+        DecodeWithHints(bits, hints).ok().filter(|r| r.isValid())
     }
 
     /// Fallback for stylized QR codes whose dark modules are drawn as marks much
@@ -352,8 +349,7 @@ impl QrReader {
                 let detectorResult = SampleMQR(binImg, *fp);
                 if let Ok(detectorResult) = detectorResult {
                     // if (detectorResult.is_ok()) {
-                    let decoderResult = Decode(detectorResult.getBits())
-                        .map(|r| r.withCharacterSetHint(hints.CharacterSet.clone()));
+                    let decoderResult = DecodeWithHints(detectorResult.getBits(), hints);
                     let position = detectorResult.getPoints();
                     if let Ok(decoderResult) = decoderResult
                         && decoderResult.isValid()
@@ -381,8 +377,7 @@ impl QrReader {
                 let detectorResult = SampleRMQR(binImg, *fp);
                 if let Ok(detectorResult) = detectorResult {
                     // if (detectorResult.is_ok()) {
-                    let decoderResult = Decode(detectorResult.getBits())
-                        .map(|r| r.withCharacterSetHint(hints.CharacterSet.clone()));
+                    let decoderResult = DecodeWithHints(detectorResult.getBits(), hints);
                     let position = detectorResult.getPoints();
                     if let Ok(decoderResult) = decoderResult
                         && decoderResult.isValid()
@@ -461,8 +456,7 @@ impl QrReader {
         // if (!detectorResult.isValid())
         // 	{return {};}
 
-        let decoderResult =
-            Decode(detectorResult.getBits())?.withCharacterSetHint(hints.CharacterSet.clone());
+        let decoderResult = DecodeWithHints(detectorResult.getBits(), hints)?;
         let position = detectorResult.getPoints();
 
         Ok(RXingResult::with_decoder_result(

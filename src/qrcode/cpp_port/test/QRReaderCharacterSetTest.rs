@@ -142,3 +142,63 @@ fn UnknownCharacterSetHintIsIgnored() {
     assert_eq!("]Q1", symbology_identifier(&result));
     assert_eq!("Größe", result.getText());
 }
+
+fn spec_conform_hint() -> DecodeHints {
+    DecodeHints::default().with(DecodeHintValue::QrAssumeSpecConformInput(true))
+}
+
+/// A version 1-L symbol of one Kanji-mode segment holding the given Shift_JIS characters.
+fn kanji_symbol(sjis_chars: &[u16]) -> BitMatrix {
+    let mut bits = BitArray::new();
+    bits.appendBits(0x08, 4).expect("append"); // Kanji mode
+    bits.appendBits(sjis_chars.len(), 8).expect("append");
+    for &c in sjis_chars {
+        let offset = if c < 0xE040 { c - 0x8140 } else { c - 0xC140 };
+        let value = ((offset >> 8) * 0xC0 + (offset & 0xFF)) as usize;
+        bits.appendBits(value, 13).expect("append");
+    }
+    qrcode_encoder::terminateBits(19, &mut bits).expect("terminate");
+    let bits = qrcode_encoder::interleaveWithECBytes(&bits, 26, 19, 1).expect("interleave");
+    let mut matrix = ByteMatrix::new(21, 21);
+    let version = Version::getVersionForNumber(1).expect("version");
+    matrix_util::buildMatrix(&bits, &ErrorCorrectionLevel::L, version, 0, &mut matrix)
+        .expect("build");
+    matrix.try_into().expect("matrix")
+}
+
+#[test]
+fn SpecConformHintReadsByteModeAsLatin1() {
+    // A1 A2 A3 D0 without an ECI: guessed as Shift_JIS half-width katakana by default,
+    // ISO-8859-1 under ISO/IEC 18004.
+    let symbol = segments_symbol(&[(None, &[0xA1, 0xA2, 0xA3, 0xD0])]);
+    assert_eq!(
+        "\u{FF61}\u{FF62}\u{FF63}\u{FF90}",
+        read(&symbol, &DecodeHints::default()).getText()
+    );
+    assert_eq!(
+        "\u{A1}\u{A2}\u{A3}\u{D0}",
+        read(&symbol, &spec_conform_hint()).getText()
+    );
+}
+
+#[test]
+fn SpecConformHintOverridesCharacterSetHint() {
+    let symbol = segments_symbol(&[(None, &[0xC3])]);
+    let hints = spec_conform_hint().with(DecodeHintValue::CharacterSet("Shift_JIS".to_owned()));
+    assert_eq!("\u{C3}", read(&symbol, &hints).getText());
+}
+
+#[test]
+fn SpecConformHintKeepsECI() {
+    // ECI 26 (UTF-8) still applies to the byte segment after it.
+    let symbol = segments_symbol(&[(Some(26), "Größe".as_bytes())]);
+    assert_eq!("Größe", read(&symbol, &spec_conform_hint()).getText());
+}
+
+#[test]
+fn SpecConformHintReadsKanjiModeAsLatin1() {
+    // Shift_JIS 81 40 is the ideographic space; read as ISO-8859-1 it is U+0081 '@'.
+    let symbol = kanji_symbol(&[0x8140]);
+    assert_eq!("\u{3000}", read(&symbol, &DecodeHints::default()).getText());
+    assert_eq!("\u{81}@", read(&symbol, &spec_conform_hint()).getText());
+}

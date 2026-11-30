@@ -1,11 +1,7 @@
 use crate::Point;
 
-/**
- * Orders an array of three Points in an order [A,B,C] such that AB is less than AC
- * and BC is less than AC, and the angle between BC and BA is less than 180 degrees.
- *
- * @param patterns array of three {@code Point} to order
- */
+/// Orders three points as `[A, B, C]` such that AB is less than AC, BC is less than AC,
+/// and the angle between BC and BA is less than 180 degrees. Sorts `patterns` in place.
 pub fn orderBestPatterns<T: Into<Point> + Copy>(patterns: &mut [T; 3]) {
     // Find distances between pattern centers
     let zeroOneDistance = Point::distance(patterns[0].into(), patterns[1].into());

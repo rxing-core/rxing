@@ -260,14 +260,6 @@ fn decodeKanjiSegment(
         count -= 1;
     }
 
-    #[cfg(not(feature = "allow_forced_iso_ied_18004_compliance"))]
-    let encoder = {
-        let _ = currentCharacterSetECI;
-        let _ = hints;
-        CharacterSet::Shift_JIS
-    };
-
-    #[cfg(feature = "allow_forced_iso_ied_18004_compliance")]
     let encoder = if let Some(true) = hints.QrAssumeSpecConformInput.as_ref() {
         currentCharacterSetECI.unwrap_or(CharacterSet::ISO8859_1)
     } else {
@@ -304,12 +296,6 @@ fn decodeByteSegment(
         // upon decoding. I have seen ISO-8859-1 used as well as
         // Shift_JIS -- without anything like an ECI designator to
         // give a hint.
-        {
-            #[cfg(not(feature = "allow_forced_iso_ied_18004_compliance"))]
-            string_utils::guessCharset(&readBytes, hints).ok_or(Exceptions::ILLEGAL_STATE)?
-        }
-
-        #[cfg(feature = "allow_forced_iso_ied_18004_compliance")]
         if let Some(true) = hints.QrAssumeSpecConformInput.as_ref() {
             CharacterSet::ISO8859_1
         } else {

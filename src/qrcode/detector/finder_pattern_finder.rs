@@ -24,14 +24,11 @@ use crate::{
 
 use super::{FinderPattern, FinderPatternInfo};
 
-/**
- * <p>This class attempts to find finder patterns in a QR Code. Finder patterns are the square
- * markers at three corners of a QR Code.</p>
- *
- * <p>This class is thread-safe but not reentrant. Each thread must allocate its own object.
- *
- * @author Sean Owen
- */
+/// Finds finder patterns in a QR Code: the square markers at three of its corners.
+///
+/// A finder is not reentrant; each thread must create its own.
+///
+/// Author: Sean Owen
 pub struct FinderPatternFinder<'a> {
     image: &'a BitMatrix,
     possibleCenters: Vec<FinderPattern>,
@@ -550,21 +547,22 @@ impl<'a> FinderPatternFinder<'_> {
     }
 
     /**
-     * <p>This is called when a horizontal scan finds a possible alignment pattern. It will
+     * This is called when a horizontal scan finds a possible alignment pattern. It will
      * cross check with a vertical scan, and if successful, will, ah, cross-cross-check
      * with another horizontal scan. This is needed primarily to locate the real horizontal
      * center of the pattern in cases of extreme skew.
-     * And then we cross-cross-cross check with another diagonal scan.</p>
+     * And then we cross-cross-cross check with another diagonal scan.
      *
-     * <p>If that succeeds the finder pattern location is added to a list that tracks
+     * If that succeeds the finder pattern location is added to a list that tracks
      * the number of times each location has been nearly-matched as a finder pattern.
      * Each additional find is more evidence that the location is in fact a finder
-     * pattern center
+     * pattern center.
      *
-     * @param stateCount reading state module counts from horizontal scan
-     * @param i row where finder pattern may be found
-     * @param j end of possible finder pattern in row
-     * @return true if a finder pattern candidate was found this time
+     * - `stateCount`: module counts from the horizontal scan
+     * - `i`: row where the finder pattern may be found
+     * - `j`: end of the possible finder pattern in the row
+     *
+     * Returns `true` if a finder pattern candidate was found this time.
      */
     pub fn handlePossibleCenter(&mut self, stateCount: &[u32], i: u32, j: u32) -> bool {
         let stateCountTotal =

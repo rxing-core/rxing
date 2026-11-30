@@ -66,7 +66,7 @@ impl fmt::Display for VersionSize {
  * This implementation computes. As an alternative, the QR-Code specification suggests heuristics like this one:
  *
  * If initial input data is in the exclusive subset of the Alphanumeric character set AND if there are less than
- * [6,7,8] characters followed by data from the remainder of the 8-bit byte character set, THEN select the 8-
+ * \[6,7,8\] characters followed by data from the remainder of the 8-bit byte character set, THEN select the 8-
  * bit byte mode ELSE select Alphanumeric mode;
  *
  * This is probably right for 99.99% of cases but there is at least this one counter example: The string "AAAAAAa"

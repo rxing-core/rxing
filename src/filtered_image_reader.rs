@@ -81,8 +81,7 @@ impl<R: Reader> Reader for FilteredImageReader<R> {
         let matrix = image.get_source().get_matrix();
         let original_luma = Luma8Source::new_with_slice(&matrix, orig_w as u32, orig_h as u32)?;
 
-        #[cfg(feature = "reverse_pyramid_layers")]
-        {
+        if hints.ReversePyramidLayers.unwrap_or(false) {
             let pyramids = LumImagePyramid::new(
                 original_luma.clone(),
                 DEFAULT_DOWNSCALE_THRESHHOLD,
@@ -94,10 +93,7 @@ impl<R: Reader> Reader for FilteredImageReader<R> {
                     return Ok(res);
                 }
             }
-        }
-
-        #[cfg(not(feature = "reverse_pyramid_layers"))]
-        {
+        } else {
             // Lazily decode layer 0 first; only generate downscaled layers if needed.
             if let Some(res) = self.try_decode_layer(original_luma.clone(), orig_w, orig_h, hints) {
                 return Ok(res);
@@ -141,13 +137,11 @@ impl<R: Reader> Reader for FilteredImageReader<R> {
     }
 }
 
-#[cfg(feature = "reverse_pyramid_layers")]
 #[derive(Debug, Clone, Default)]
 struct LumImagePyramid<'a> {
     pub layers: Vec<Luma8Source<'a>>,
 }
 
-#[cfg(feature = "reverse_pyramid_layers")]
 impl<'a> LumImagePyramid<'a> {
     pub fn new(image: Luma8Source<'a>, threshold: usize, factor: usize) -> Option<Self> {
         let mut new_self = Self::default();

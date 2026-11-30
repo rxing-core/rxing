@@ -52,9 +52,8 @@ impl ByteMatrix {
         self.bytes[y as usize][x as usize]
     }
 
-    /**
-     * @return an internal representation as bytes, in row-major order. array[y][x] represents point (x,y)
-     */
+    /// Returns the internal representation as bytes, in row-major order: `array[y][x]` is the
+    /// point `(x, y)`.
     pub fn getArray(&self) -> &Vec<Vec<u8>> {
         &self.bytes
     }

@@ -128,10 +128,6 @@ encoding_rs = ["dep:encoding_rs", "dep:codepage-437"]
 #/// Enable legacy encoding (original behavior)
 legacy_encoding = ["dep:encoding", "dep:codepage-437"]
 
-#/// Allows the ability to force ISO/IED 18004 compliance.
-#/// Leave disabled unless specificially needed.
-allow_forced_iso_ied_18004_compliance = []
-
 #/// Enable support for writing SVG files
 svg_write = ["dep:svg"]
 
@@ -152,10 +148,6 @@ otsu_level = ["image", "decoders"]
 
 #/// Adds "client" features to decode many common data formats found in barcodes
 client_support = ["dep:chrono", "dep:chrono-tz", "dep:urlencoding", "dep:uriparse"]
-
-#/// For the `FilteredImageReader` if this feature is enabled it
-#/// will always reverse the order of pyramid scans
-reverse_pyramid_layers = []
 
 [workspace]
 members = [

@@ -26,491 +26,391 @@ use crate::pdf417::encoder::Dimensions;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
-/**
- * These are a set of hints that you may pass to Writers to specify their behavior.
- *
- * @author dswitkin@google.com (Daniel Switkin)
- */
+/// Names an encode hint, as the key of an
+/// [`EncodingHintDictionary`](crate::EncodingHintDictionary).
+///
+/// Each key matches one field of [`EncodeHints`], which documents what the hint does.
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Debug, PartialEq, Eq, Hash, Clone, Copy)]
 pub enum EncodeHintType {
-    /**
-     * Specifies what degree of error correction to use, for example in QR Codes.
-     * Type depends on the encoder. For example for QR codes it's type
-     * {@link com.google.zxing.qrcode.decoder.ErrorCorrectionLevel ErrorCorrectionLevel}.
-     * For Aztec it is of type {@link Integer}, representing the minimal percentage of error correction words.
-     * For PDF417 it is of type {@link Integer}, valid values being 0 to 8.
-     * In all cases, it can also be a {@link String} representation of the desired value as well.
-     * Note: an Aztec symbol should have a minimum of 25% EC words.
-     */
+    /// Error correction level.
+    ///
+    /// Key for [`EncodeHints::ErrorCorrection`]; see there for details.
     ERROR_CORRECTION,
 
-    /**
-     * Specifies what character encoding to use where applicable (type {@link String})
-     */
+    /// Character set used to encode the content, such as `"UTF-8"` or `"Shift_JIS"`.
+    ///
+    /// Key for [`EncodeHints::CharacterSet`]; see there for details.
     CHARACTER_SET,
 
-    /**
-     * Specifies the matrix shape for Data Matrix (type {@link com.google.zxing.datamatrix.encoder.SymbolShapeHint})
-     */
+    /// Forces a square or rectangular Data Matrix symbol.
+    ///
+    /// Key for [`EncodeHints::DataMatrixShape`]; see there for details.
     DATA_MATRIX_SHAPE,
 
-    /**
-     * Specifies whether to use compact mode for Data Matrix (type {@link Boolean}, or "true" or "false"
-     * {@link String } value).
-     * The compact encoding mode also supports the encoding of characters that are not in the ISO-8859-1
-     * character set via ECIs.
-     * Please note that in that case, the most compact character encoding is chosen for characters in
-     * the input that are not in the ISO-8859-1 character set. Based on experience, some scanners do not
-     * support encodings like cp-1256 (Arabic). In such cases the encoding can be forced to UTF-8 by
-     * means of the {@link #CHARACTER_SET} encoding hint.
-     * Compact encoding also provides GS1-FNC1 support when {@link #GS1_FORMAT} is selected. In this case
-     * group-separator character (ASCII 29 decimal) can be used to encode the positions of FNC1 codewords
-     * for the purpose of delimiting AIs.
-     * This option and {@link #FORCE_C40} are mutually exclusive.
-     */
+    /// Set to `true` to encode Data Matrix with the minimal (most compact) encoder.
+    ///
+    /// Key for [`EncodeHints::DataMatrixCompact`]; see there for details.
     DATA_MATRIX_COMPACT,
 
-    /**
-     * Specifies a minimum barcode size (type {@link Dimension}). Only applicable to Data Matrix now.
-     *
-     * @deprecated use width/height params in
-     * {@link com.google.zxing.datamatrix.DataMatrixWriter#encode(String, BarcodeFormat, int, int)}
-     */
+    /// Smallest Data Matrix symbol size to use, in modules.
+    ///
+    /// Key for [`EncodeHints::MinSize`]; see there for details.
     #[deprecated]
     MIN_SIZE,
 
-    /**
-     * Specifies a maximum barcode size (type {@link Dimension}). Only applicable to Data Matrix now.
-     *
-     * @deprecated without replacement
-     */
+    /// Largest Data Matrix symbol size to use, in modules.
+    ///
+    /// Key for [`EncodeHints::MaxSize`]; see there for details.
     #[deprecated]
     MAX_SIZE,
 
-    /**
-     * Specifies margin, in pixels, to use when generating the barcode. The meaning can vary
-     * by format; for example it controls margin before and after the barcode horizontally for
-     * most 1D formats. (Type {@link Integer}, or {@link String} representation of the integer value).
-     */
+    /// Quiet zone around the symbol, as a string holding a non-negative integer.
+    ///
+    /// Key for [`EncodeHints::Margin`]; see there for details.
     MARGIN,
 
-    /**
-     * Specifies whether to use compact mode for PDF417 (type {@link Boolean}, or "true" or "false"
-     * {@link String} value).
-     */
+    /// `"true"` to produce compact PDF417, which leaves out the right row indicator and shortens
+    /// the stop pattern.
+    ///
+    /// Key for [`EncodeHints::Pdf417Compact`]; see there for details.
     PDF417_COMPACT,
 
-    /**
-     * Specifies what compaction mode to use for PDF417 (type
-     * {@link com.google.zxing.pdf417.encoder.Compaction Compaction} or {@link String} value of one of its
-     * enum values).
-     */
+    /// PDF417 compaction mode: `"0"` = auto (default), `"1"` = text, `"2"` = byte, `"3"` = numeric.
+    ///
+    /// Key for [`EncodeHints::Pdf417Compaction`]; see there for details.
     PDF417_COMPACTION,
 
-    /**
-     * Specifies the minimum and maximum number of rows and columns for PDF417 (type
-     * {@link com.google.zxing.pdf417.encoder.Dimensions Dimensions}).
-     */
+    /// Minimum and maximum number of columns and rows for a PDF417 symbol.
+    ///
+    /// Key for [`EncodeHints::Pdf417Dimensions`]; see there for details.
     PDF417_DIMENSIONS,
 
-    /**
-     * Specifies whether to automatically insert ECIs when encoding PDF417 (type {@link Boolean}, or "true" or "false"
-     * {@link String} value).
-     * Please note that in that case, the most compact character encoding is chosen for characters in
-     * the input that are not in the ISO-8859-1 character set. Based on experience, some scanners do not
-     * support encodings like cp-1256 (Arabic). In such cases the encoding can be forced to UTF-8 by
-     * means of the {@link #CHARACTER_SET} encoding hint.
-     */
+    /// `"true"` to insert ECIs automatically when encoding PDF417.
+    ///
+    /// Key for [`EncodeHints::Pdf417AutoEci`]; see there for details.
     PDF417_AUTO_ECI,
 
-    /**
-     * Specifies the required number of layers for an Aztec code.
-     * A negative number (-1, -2, -3, -4) specifies a compact Aztec code.
-     * 0 indicates to use the minimum number of layers (the default).
-     * A positive number (1, 2, .. 32) specifies a normal (non-compact) Aztec code.
-     * (Type {@link Integer}, or {@link String} representation of the integer value).
-     */
+    /// Number of layers in the Aztec symbol.
+    ///
+    /// Key for [`EncodeHints::AztecLayers`]; see there for details.
     AZTEC_LAYERS,
 
-    /**
-     * Specifies the exact version of QR code to be encoded.
-     * (Type {@link Integer}, or {@link String} representation of the integer value).
-     */
+    /// Exact QR Code version to use, `"1"` to `"40"`, as a string.
+    ///
+    /// Key for [`EncodeHints::QrVersion`]; see there for details.
     QR_VERSION,
 
-    /**
-     * Specifies the QR code mask pattern to be used. Allowed values are
-     * 0..QRCode.NUM_MASK_PATTERNS-1. By default the code will automatically select
-     * the optimal mask pattern.
-     * * (Type {@link Integer}, or {@link String} representation of the integer value).
-     */
+    /// QR Code mask pattern to use, `"0"` to `"7"`, as a string.
+    ///
+    /// Key for [`EncodeHints::QrMaskPattern`]; see there for details.
     QR_MASK_PATTERN,
 
-    /**
-     * Specifies whether to use compact mode for QR code (type {@link Boolean}, or "true" or "false"
-     * {@link String } value).
-     * Please note that when compaction is performed, the most compact character encoding is chosen
-     * for characters in the input that are not in the ISO-8859-1 character set. Based on experience,
-     * some scanners do not support encodings like cp-1256 (Arabic). In such cases the encoding can
-     * be forced to UTF-8 by means of the {@link #CHARACTER_SET} encoding hint.
-     */
+    /// `"true"` to encode QR Code content with the minimal (most compact) encoder, which mixes
+    /// modes and character sets to make the smallest symbol.
+    ///
+    /// Key for [`EncodeHints::QrCompact`]; see there for details.
     QR_COMPACT,
 
-    /**
-     * Specifies whether the data should be encoded to the GS1 standard (type {@link Boolean}, or "true" or "false"
-     * {@link String } value).
-     */
+    /// Set to `true` to encode the content as GS1 data.
+    ///
+    /// Key for [`EncodeHints::Gs1Format`]; see there for details.
     GS1_FORMAT,
 
-    /**
-     * Forces which encoding will be used. Currently only used for Code-128 code sets (Type {@link String}).
-     * Valid values are "A", "B", "C".
-     * This option and {@link #CODE128_COMPACT} are mutually exclusive.
-     */
+    /// Forces Code 128 to use one code set: `"A"`, `"B"` or `"C"`.
+    ///
+    /// Key for [`EncodeHints::ForceCodeSet`]; see there for details.
     FORCE_CODE_SET,
 
-    /**
-     * Forces C40 encoding for data-matrix (type {@link Boolean}, or "true" or "false") {@link String } value). This
-     * option and {@link #DATA_MATRIX_COMPACT} are mutually exclusive.
-     */
+    /// Set to `true` to force C40 encodation for Data Matrix.
+    ///
+    /// Key for [`EncodeHints::ForceC40`]; see there for details.
     FORCE_C40,
 
-    /**
-     * Specifies whether to use compact mode for Code-128 code (type {@link Boolean}, or "true" or "false"
-     * {@link String } value).
-     * This can yield slightly smaller bar codes. This option and {@link #FORCE_CODE_SET} are mutually
-     * exclusive.
-     */
+    /// Set to `true` to encode Code 128 with the minimal encoder, which can make slightly smaller
+    /// symbols.
+    ///
+    /// Key for [`EncodeHints::Code128Compact`]; see there for details.
     CODE128_COMPACT,
 
-    /*
-     * Will translate the numeric values received by the Telepen writer into the Telepen Alphanumeric form.
-     */
+    /// Set to `true` if the content is Telepen numeric data (pairs of digits) instead of ASCII.
+    ///
+    /// Key for [`EncodeHints::TelepenAsNumeric`]; see there for details.
     TELEPEN_AS_NUMERIC,
 }
 
+/// One encode hint with its value. Pass it to [`EncodeHints::with`], or store it in an
+/// [`EncodingHintDictionary`](crate::EncodingHintDictionary).
+///
+/// Each variant sets one field of [`EncodeHints`], which documents what the hint does.
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub enum EncodeHintValue {
-    /**
-     * Specifies what degree of error correction to use, for example in QR Codes.
-     * Type depends on the encoder. For example for QR codes it's type
-     * {@link com.google.zxing.qrcode.decoder.ErrorCorrectionLevel ErrorCorrectionLevel}.
-     * For Aztec it is of type {@link Integer}, representing the minimal percentage of error correction words.
-     * For PDF417 it is of type {@link Integer}, valid values being 0 to 8.
-     * In all cases, it can also be a {@link String} representation of the desired value as well.
-     * Note: an Aztec symbol should have a minimum of 25% EC words.
-     */
+    /// Error correction level.
+    ///
+    /// Sets [`EncodeHints::ErrorCorrection`]; see there for details.
     ErrorCorrection(String),
 
-    /**
-     * Specifies what character encoding to use where applicable (type {@link String})
-     */
+    /// Character set used to encode the content, such as `"UTF-8"` or `"Shift_JIS"`.
+    ///
+    /// Sets [`EncodeHints::CharacterSet`]; see there for details.
     CharacterSet(String),
 
-    /**
-     * Specifies the matrix shape for Data Matrix (type {@link com.google.zxing.datamatrix.encoder.SymbolShapeHint})
-     */
+    /// Forces a square or rectangular Data Matrix symbol.
+    ///
+    /// Sets [`EncodeHints::DataMatrixShape`]; see there for details.
     #[cfg(feature = "datamatrix")]
     DataMatrixShape(crate::datamatrix::encoder::SymbolShapeHint),
 
-    /**
-     * Specifies whether to use compact mode for Data Matrix (type {@link Boolean}, or "true" or "false"
-     * {@link String } value).
-     * The compact encoding mode also supports the encoding of characters that are not in the ISO-8859-1
-     * character set via ECIs.
-     * Please note that in that case, the most compact character encoding is chosen for characters in
-     * the input that are not in the ISO-8859-1 character set. Based on experience, some scanners do not
-     * support encodings like cp-1256 (Arabic). In such cases the encoding can be forced to UTF-8 by
-     * means of the {@link #CHARACTER_SET} encoding hint.
-     * Compact encoding also provides GS1-FNC1 support when {@link #GS1_FORMAT} is selected. In this case
-     * group-separator character (ASCII 29 decimal) can be used to encode the positions of FNC1 codewords
-     * for the purpose of delimiting AIs.
-     * This option and {@link #FORCE_C40} are mutually exclusive.
-     */
+    /// Set to `true` to encode Data Matrix with the minimal (most compact) encoder.
+    ///
+    /// Sets [`EncodeHints::DataMatrixCompact`]; see there for details.
     DataMatrixCompact(bool),
 
-    /**
-     * Specifies a minimum barcode size (type {@link Dimension}). Only applicable to Data Matrix now.
-     *
-     * @deprecated use width/height params in
-     * {@link com.google.zxing.datamatrix.DataMatrixWriter#encode(String, BarcodeFormat, int, int)}
-     */
+    /// Smallest Data Matrix symbol size to use, in modules.
+    ///
+    /// Sets [`EncodeHints::MinSize`]; see there for details.
     #[deprecated]
     MinSize(Dimension),
 
-    /**
-     * Specifies a maximum barcode size (type {@link Dimension}). Only applicable to Data Matrix now.
-     *
-     * @deprecated without replacement
-     */
+    /// Largest Data Matrix symbol size to use, in modules.
+    ///
+    /// Sets [`EncodeHints::MaxSize`]; see there for details.
     #[deprecated]
     MaxSize(Dimension),
 
-    /**
-     * Specifies margin, in pixels, to use when generating the barcode. The meaning can vary
-     * by format; for example it controls margin before and after the barcode horizontally for
-     * most 1D formats. (Type {@link Integer}, or {@link String} representation of the integer value).
-     */
+    /// Quiet zone around the symbol, as a string holding a non-negative integer.
+    ///
+    /// Sets [`EncodeHints::Margin`]; see there for details.
     Margin(String),
 
-    /**
-     * Specifies whether to use compact mode for PDF417 (type {@link Boolean}, or "true" or "false"
-     * {@link String} value).
-     */
+    /// `"true"` to produce compact PDF417, which leaves out the right row indicator and shortens
+    /// the stop pattern.
+    ///
+    /// Sets [`EncodeHints::Pdf417Compact`]; see there for details.
     Pdf417Compact(String),
 
-    /**
-     * Specifies what compaction mode to use for PDF417 (type
-     * {@link com.google.zxing.pdf417.encoder.Compaction Compaction} or {@link String} value of one of its
-     * enum values).
-     */
+    /// PDF417 compaction mode: `"0"` = auto (default), `"1"` = text, `"2"` = byte, `"3"` = numeric.
+    ///
+    /// Sets [`EncodeHints::Pdf417Compaction`]; see there for details.
     Pdf417Compaction(String),
 
-    /**
-     * Specifies the minimum and maximum number of rows and columns for PDF417 (type
-     * {@link com.google.zxing.pdf417.encoder.Dimensions Dimensions}).
-     */
+    /// Minimum and maximum number of columns and rows for a PDF417 symbol.
+    ///
+    /// Sets [`EncodeHints::Pdf417Dimensions`]; see there for details.
     #[cfg(feature = "pdf417")]
     Pdf417Dimensions(Dimensions),
 
-    /**
-     * Specifies whether to automatically insert ECIs when encoding PDF417 (type {@link Boolean}, or "true" or "false"
-     * {@link String} value).
-     * Please note that in that case, the most compact character encoding is chosen for characters in
-     * the input that are not in the ISO-8859-1 character set. Based on experience, some scanners do not
-     * support encodings like cp-1256 (Arabic). In such cases the encoding can be forced to UTF-8 by
-     * means of the {@link #CHARACTER_SET} encoding hint.
-     */
+    /// `"true"` to insert ECIs automatically when encoding PDF417.
+    ///
+    /// Sets [`EncodeHints::Pdf417AutoEci`]; see there for details.
     Pdf417AutoEci(String),
 
-    /**
-     * Specifies the required number of layers for an Aztec code.
-     * A negative number (-1, -2, -3, -4) specifies a compact Aztec code.
-     * 0 indicates to use the minimum number of layers (the default).
-     * A positive number (1, 2, .. 32) specifies a normal (non-compact) Aztec code.
-     * (Type {@link Integer}, or {@link String} representation of the integer value).
-     */
+    /// Number of layers in the Aztec symbol.
+    ///
+    /// Sets [`EncodeHints::AztecLayers`]; see there for details.
     AztecLayers(i32),
 
-    /**
-     * Specifies the exact version of QR code to be encoded.
-     * (Type {@link Integer}, or {@link String} representation of the integer value).
-     */
+    /// Exact QR Code version to use, `"1"` to `"40"`, as a string.
+    ///
+    /// Sets [`EncodeHints::QrVersion`]; see there for details.
     QrVersion(String),
 
-    /**
-     * Specifies the QR code mask pattern to be used. Allowed values are
-     * 0..QRCode.NUM_MASK_PATTERNS-1. By default the code will automatically select
-     * the optimal mask pattern.
-     * * (Type {@link Integer}, or {@link String} representation of the integer value).
-     */
+    /// QR Code mask pattern to use, `"0"` to `"7"`, as a string.
+    ///
+    /// Sets [`EncodeHints::QrMaskPattern`]; see there for details.
     QrMaskPattern(String),
 
-    /**
-     * Specifies whether to use compact mode for QR code (type {@link Boolean}, or "true" or "false"
-     * {@link String } value).
-     * Please note that when compaction is performed, the most compact character encoding is chosen
-     * for characters in the input that are not in the ISO-8859-1 character set. Based on experience,
-     * some scanners do not support encodings like cp-1256 (Arabic). In such cases the encoding can
-     * be forced to UTF-8 by means of the {@link #CHARACTER_SET} encoding hint.
-     */
+    /// `"true"` to encode QR Code content with the minimal (most compact) encoder, which mixes
+    /// modes and character sets to make the smallest symbol.
+    ///
+    /// Sets [`EncodeHints::QrCompact`]; see there for details.
     QrCompact(String),
 
-    /**
-     * Specifies whether the data should be encoded to the GS1 standard (type {@link Boolean}, or "true" or "false"
-     * {@link String } value).
-     */
+    /// Set to `true` to encode the content as GS1 data.
+    ///
+    /// Sets [`EncodeHints::Gs1Format`]; see there for details.
     Gs1Format(bool),
 
-    /**
-     * Forces which encoding will be used. Currently only used for Code-128 code sets (Type {@link String}).
-     * Valid values are "A", "B", "C".
-     * This option and {@link #CODE128_COMPACT} are mutually exclusive.
-     */
+    /// Forces Code 128 to use one code set: `"A"`, `"B"` or `"C"`.
+    ///
+    /// Sets [`EncodeHints::ForceCodeSet`]; see there for details.
     ForceCodeSet(String),
 
-    /**
-     * Forces C40 encoding for data-matrix (type {@link Boolean}, or "true" or "false") {@link String } value). This
-     * option and {@link #DATA_MATRIX_COMPACT} are mutually exclusive.
-     */
+    /// Set to `true` to force C40 encodation for Data Matrix.
+    ///
+    /// Sets [`EncodeHints::ForceC40`]; see there for details.
     ForceC40(bool),
 
-    /**
-     * Specifies whether to use compact mode for Code-128 code (type {@link Boolean}, or "true" or "false"
-     * {@link String } value).
-     * This can yield slightly smaller bar codes. This option and {@link #FORCE_CODE_SET} are mutually
-     * exclusive.
-     */
+    /// Set to `true` to encode Code 128 with the minimal encoder, which can make slightly smaller
+    /// symbols.
+    ///
+    /// Sets [`EncodeHints::Code128Compact`]; see there for details.
     Code128Compact(bool),
 
-    /**
-     * Translate the numeric values received by the Telepen reader into the Telepen Alphaumeric form; use {@link Boolean#TRUE}.
-     */
+    /// Set to `true` if the content is Telepen numeric data (pairs of digits) instead of ASCII.
+    ///
+    /// Sets [`EncodeHints::TelepenAsNumeric`]; see there for details.
     TelepenAsNumeric(bool),
 }
 
+/// Hints that control how a [`Writer`](crate::Writer) builds a barcode.
+///
+/// Every hint is optional, and writers ignore hints that do not apply to their format.
+/// Boolean hints are only active when set to `Some(true)`. Several hints take their value as
+/// a string, for compatibility with ZXing; each hint documents the values it accepts.
+///
+/// ```
+/// use rxing::{EncodeHintValue, EncodeHints};
+///
+/// let hints = EncodeHints::default()
+///     .with(EncodeHintValue::ErrorCorrection("H".to_owned()))
+///     .with(EncodeHintValue::Margin("2".to_owned()));
+/// assert_eq!(hints.Margin.as_deref(), Some("2"));
+/// ```
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Debug, Default, Clone)]
 pub struct EncodeHints {
-    /**
-     * Specifies what degree of error correction to use, for example in QR Codes.
-     * Type depends on the encoder. For example for QR codes it's type
-     * {@link com.google.zxing.qrcode.decoder.ErrorCorrectionLevel ErrorCorrectionLevel}.
-     * For Aztec it is of type {@link Integer}, representing the minimal percentage of error correction words.
-     * For PDF417 it is of type {@link Integer}, valid values being 0 to 8.
-     * In all cases, it can also be a {@link String} representation of the desired value as well.
-     * Note: an Aztec symbol should have a minimum of 25% EC words.
-     */
+    /// Error correction level. The value is a string whose meaning depends on the format:
+    ///
+    /// - QR Code: `"L"`, `"M"`, `"Q"` or `"H"`, or the 2-bit format value (`"0"` = M,
+    ///   `"1"` = L, `"2"` = H, `"3"` = Q). Defaults to L. An invalid value returns an error.
+    /// - Aztec: the minimum percentage of error correction codewords, such as `"33"`. Defaults
+    ///   to 33; at least 25 is recommended. A value that does not parse uses 23.
+    /// - PDF417: a level from `"0"` to `"8"`. Defaults to 2. A value that does not parse is
+    ///   ignored.
+    ///
+    /// Other formats ignore this hint.
     pub ErrorCorrection: Option<String>,
 
-    /**
-     * Specifies what character encoding to use where applicable (type {@link String})
-     */
+    /// Character set used to encode the content, such as `"UTF-8"` or `"Shift_JIS"`.
+    ///
+    /// - QR Code: sets the byte-mode encoding and adds an ECI when needed. An unknown name
+    ///   returns an error.
+    /// - Aztec and PDF417: encodes the text in this character set with an ECI. For Aztec,
+    ///   ISO-8859-1 adds no ECI.
+    /// - Data Matrix: only used with [`DataMatrixCompact`](Self::DataMatrixCompact), where it
+    ///   is tried before the other character sets.
+    ///
+    /// Other formats ignore this hint.
     pub CharacterSet: Option<String>,
 
-    /**
-     * Specifies the matrix shape for Data Matrix (type {@link com.google.zxing.datamatrix.encoder.SymbolShapeHint})
-     */
+    /// Forces a square or rectangular Data Matrix symbol. Defaults to
+    /// `SymbolShapeHint::FORCE_NONE`, which picks whichever shape fits.
+    /// Requires the `datamatrix` feature.
     #[cfg(feature = "datamatrix")]
     pub DataMatrixShape: Option<crate::datamatrix::encoder::SymbolShapeHint>,
 
-    /**
-     * Specifies whether to use compact mode for Data Matrix (type {@link Boolean}, or "true" or "false"
-     * {@link String } value).
-     * The compact encoding mode also supports the encoding of characters that are not in the ISO-8859-1
-     * character set via ECIs.
-     * Please note that in that case, the most compact character encoding is chosen for characters in
-     * the input that are not in the ISO-8859-1 character set. Based on experience, some scanners do not
-     * support encodings like cp-1256 (Arabic). In such cases the encoding can be forced to UTF-8 by
-     * means of the {@link #CHARACTER_SET} encoding hint.
-     * Compact encoding also provides GS1-FNC1 support when {@link #GS1_FORMAT} is selected. In this case
-     * group-separator character (ASCII 29 decimal) can be used to encode the positions of FNC1 codewords
-     * for the purpose of delimiting AIs.
-     * This option and {@link #FORCE_C40} are mutually exclusive.
-     */
+    /// Set to `true` to encode Data Matrix with the minimal (most compact) encoder.
+    ///
+    /// This mode can also encode characters outside ISO-8859-1, using ECIs and the most compact
+    /// character set for them. Some scanners do not support less common character sets such as
+    /// cp-1256 (Arabic); set [`CharacterSet`](Self::CharacterSet) to `"UTF-8"` to force UTF-8.
+    /// With [`Gs1Format`](Self::Gs1Format), the GS character (ASCII 29) in the content marks
+    /// FNC1 positions.
+    ///
+    /// Takes precedence over [`ForceC40`](Self::ForceC40), [`MinSize`](Self::MinSize) and
+    /// [`MaxSize`](Self::MaxSize) during encoding.
     pub DataMatrixCompact: Option<bool>,
 
-    /**
-     * Specifies a minimum barcode size (type {@link Dimension}). Only applicable to Data Matrix now.
-     *
-     * @deprecated use width/height params in
-     * {@link com.google.zxing.datamatrix.DataMatrixWriter#encode(String, BarcodeFormat, int, int)}
-     */
+    /// Smallest Data Matrix symbol size to use, in modules. Only the Data Matrix writer uses
+    /// this hint.
+    ///
+    /// Deprecated: kept for compatibility with ZXing.
     #[deprecated]
     pub MinSize: Option<Dimension>,
 
-    /**
-     * Specifies a maximum barcode size (type {@link Dimension}). Only applicable to Data Matrix now.
-     *
-     * @deprecated without replacement
-     */
+    /// Largest Data Matrix symbol size to use, in modules. Only the Data Matrix writer uses
+    /// this hint.
+    ///
+    /// Deprecated: kept for compatibility with ZXing.
     #[deprecated]
     pub MaxSize: Option<Dimension>,
 
-    /**
-     * Specifies margin, in pixels, to use when generating the barcode. The meaning can vary
-     * by format; for example it controls margin before and after the barcode horizontally for
-     * most 1D formats. (Type {@link Integer}, or {@link String} representation of the integer value).
-     */
+    /// Quiet zone around the symbol, as a string holding a non-negative integer.
+    ///
+    /// - 1D formats: blank modules on the left and right. Defaults to 10, or 9 for EAN/UPC.
+    /// - QR Code: modules on every side. Defaults to 4.
+    /// - PDF417: pixels on every side. Defaults to 30.
+    /// - Aztec and Data Matrix: modules on every side. Defaults to 0.
+    ///
+    /// A value that does not parse returns an error, except for PDF417, which ignores it.
     pub Margin: Option<String>,
 
-    /**
-     * Specifies whether to use compact mode for PDF417 (type {@link Boolean}, or "true" or "false"
-     * {@link String} value).
-     */
+    /// `"true"` to produce compact PDF417, which leaves out the right row indicator and
+    /// shortens the stop pattern. A value that does not parse is ignored.
     pub Pdf417Compact: Option<String>,
 
-    /**
-     * Specifies what compaction mode to use for PDF417 (type
-     * {@link com.google.zxing.pdf417.encoder.Compaction Compaction} or {@link String} value of one of its
-     * enum values).
-     */
+    /// PDF417 compaction mode: `"0"` = auto (default), `"1"` = text, `"2"` = byte,
+    /// `"3"` = numeric. Any other value returns an error.
     pub Pdf417Compaction: Option<String>,
 
-    /**
-     * Specifies the minimum and maximum number of rows and columns for PDF417 (type
-     * {@link com.google.zxing.pdf417.encoder.Dimensions Dimensions}).
-     */
+    /// Minimum and maximum number of columns and rows for a PDF417 symbol.
+    /// Requires the `pdf417` feature.
     #[cfg(feature = "pdf417")]
     pub Pdf417Dimensions: Option<Dimensions>,
 
-    /**
-     * Specifies whether to automatically insert ECIs when encoding PDF417 (type {@link Boolean}, or "true" or "false"
-     * {@link String} value).
-     * Please note that in that case, the most compact character encoding is chosen for characters in
-     * the input that are not in the ISO-8859-1 character set. Based on experience, some scanners do not
-     * support encodings like cp-1256 (Arabic). In such cases the encoding can be forced to UTF-8 by
-     * means of the {@link #CHARACTER_SET} encoding hint.
-     */
+    /// `"true"` to insert ECIs automatically when encoding PDF417.
+    ///
+    /// Characters outside ISO-8859-1 are then encoded in the most compact character set. Some
+    /// scanners do not support less common character sets such as cp-1256 (Arabic); set
+    /// [`CharacterSet`](Self::CharacterSet) to `"UTF-8"` to force UTF-8. A value that does not
+    /// parse is ignored.
     pub Pdf417AutoEci: Option<String>,
 
-    /**
-     * Specifies the required number of layers for an Aztec code.
-     * A negative number (-1, -2, -3, -4) specifies a compact Aztec code.
-     * 0 indicates to use the minimum number of layers (the default).
-     * A positive number (1, 2, .. 32) specifies a normal (non-compact) Aztec code.
-     * (Type {@link Integer}, or {@link String} representation of the integer value).
-     */
+    /// Number of layers in the Aztec symbol.
+    ///
+    /// `-1` to `-4` makes a compact Aztec code with that many layers, `1` to `32` makes a full
+    /// Aztec code, and `0` (the default) uses the fewest layers that fit the content.
     pub AztecLayers: Option<i32>,
 
-    /**
-     * Specifies the exact version of QR code to be encoded.
-     * (Type {@link Integer}, or {@link String} representation of the integer value).
-     */
+    /// Exact QR Code version to use, `"1"` to `"40"`, as a string.
+    ///
+    /// Encoding fails if the content does not fit in that version, or if the value is not a
+    /// valid version.
     pub QrVersion: Option<String>,
 
-    /**
-     * Specifies the QR code mask pattern to be used. Allowed values are
-     * 0..QRCode.NUM_MASK_PATTERNS-1. By default the code will automatically select
-     * the optimal mask pattern.
-     * * (Type {@link Integer}, or {@link String} representation of the integer value).
-     */
+    /// QR Code mask pattern to use, `"0"` to `"7"`, as a string. By default the encoder picks
+    /// the best pattern. A value that does not parse or is out of range is ignored.
     pub QrMaskPattern: Option<String>,
 
-    /**
-     * Specifies whether to use compact mode for QR code (type {@link Boolean}, or "true" or "false"
-     * {@link String } value).
-     * Please note that when compaction is performed, the most compact character encoding is chosen
-     * for characters in the input that are not in the ISO-8859-1 character set. Based on experience,
-     * some scanners do not support encodings like cp-1256 (Arabic). In such cases the encoding can
-     * be forced to UTF-8 by means of the {@link #CHARACTER_SET} encoding hint.
-     */
+    /// `"true"` to encode QR Code content with the minimal (most compact) encoder, which mixes
+    /// modes and character sets to make the smallest symbol.
+    ///
+    /// Characters outside ISO-8859-1 are then encoded in the most compact character set. Some
+    /// scanners do not support less common character sets such as cp-1256 (Arabic); set
+    /// [`CharacterSet`](Self::CharacterSet) to `"UTF-8"` to force UTF-8. A value that does not
+    /// parse is treated as `false`.
     pub QrCompact: Option<String>,
 
-    /**
-     * Specifies whether the data should be encoded to the GS1 standard (type {@link Boolean}, or "true" or "false"
-     * {@link String } value).
-     */
+    /// Set to `true` to encode the content as GS1 data.
+    ///
+    /// - QR Code: adds the FNC1-in-first-position mode indicator.
+    /// - Data Matrix: only with [`DataMatrixCompact`](Self::DataMatrixCompact); adds a leading
+    ///   FNC1, and the GS character (ASCII 29) in the content marks the other FNC1 positions.
+    ///
+    /// Other formats ignore this hint. For GS1-128, put the FNC1 characters in the Code 128
+    /// content yourself.
     pub Gs1Format: Option<bool>,
 
-    /**
-     * Forces which encoding will be used. Currently only used for Code-128 code sets (Type {@link String}).
-     * Valid values are "A", "B", "C".
-     * This option and {@link #CODE128_COMPACT} are mutually exclusive.
-     */
+    /// Forces Code 128 to use one code set: `"A"`, `"B"` or `"C"`. Any other value returns an
+    /// error. Takes precedence over [`Code128Compact`](Self::Code128Compact).
     pub ForceCodeSet: Option<String>,
 
-    /**
-     * Forces C40 encoding for data-matrix (type {@link Boolean}, or "true" or "false") {@link String } value). This
-     * option and {@link #DATA_MATRIX_COMPACT} are mutually exclusive.
-     */
+    /// Set to `true` to force C40 encodation for Data Matrix. Ignored when
+    /// [`DataMatrixCompact`](Self::DataMatrixCompact) is set.
     pub ForceC40: Option<bool>,
 
-    /**
-     * Specifies whether to use compact mode for Code-128 code (type {@link Boolean}, or "true" or "false"
-     * {@link String } value).
-     * This can yield slightly smaller bar codes. This option and {@link #FORCE_CODE_SET} are mutually
-     * exclusive.
-     */
+    /// Set to `true` to encode Code 128 with the minimal encoder, which can make slightly
+    /// smaller symbols. Ignored when [`ForceCodeSet`](Self::ForceCodeSet) is set.
     pub Code128Compact: Option<bool>,
 
-    /**
-     * Translate the numeric values received by the Telepen reader into the Telepen Alphaumeric form; use {@link Boolean#TRUE}.
-     */
+    /// Set to `true` if the content is Telepen numeric data (pairs of digits) instead of ASCII.
+    /// The writer converts it to Telepen's numeric form. Only the Telepen writer uses this hint.
     pub TelepenAsNumeric: Option<bool>,
 }
 
+/// Builds [`EncodeHints`] from a dictionary of hint values. The keys are ignored; each value
+/// sets the field it names.
 impl From<super::EncodingHintDictionary> for EncodeHints {
     fn from(value: super::EncodingHintDictionary) -> Self {
         let mut new_self = Self::default();
@@ -547,6 +447,7 @@ impl From<super::EncodingHintDictionary> for EncodeHints {
 }
 
 impl EncodeHints {
+    /// Returns these hints with `hint` set, replacing any earlier value for the same hint.
     pub fn with(mut self, hint: EncodeHintValue) -> Self {
         match hint {
             EncodeHintValue::ErrorCorrection(v) => self.ErrorCorrection = Some(v),

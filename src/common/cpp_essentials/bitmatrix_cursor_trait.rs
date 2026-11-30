@@ -2,12 +2,11 @@ use crate::{Point, common::BitMatrix};
 
 use super::{Direction, Value, util::opposite};
 
-/**
- * @brief The BitMatrixCursor represents a current position inside an image and current direction it can advance towards.
- *
- * The current position and direction is a PointT<T>. So depending on the type it can be used to traverse the image
- * in a Bresenham style (PointF) or in a discrete way (step only horizontal/vertical/diagonal (PointI)).
- */
+/// A current position inside an image, and the direction it can advance in.
+///
+/// The position and direction are each a `PointT<T>`. Depending on the type, the cursor can
+/// traverse the image Bresenham style (`PointF`) or in discrete steps that are only
+/// horizontal, vertical or diagonal (`PointI`).
 pub trait BitMatrixCursorTrait {
     // const BitMatrix* img;
 

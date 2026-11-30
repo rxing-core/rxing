@@ -95,15 +95,17 @@ The following feature flags are available:
 * `qrcode`: Enable support for QR Code barcodes.
 
 ### Advanced & Optional
-* `allow_forced_iso_ied_18004_compliance`: Allows the ability to force ISO/IED 18004 compliance. Leave disabled unless specifically needed.
 * `legacy_encoding`: Provides original encoding behavior using the legacy `encoding` crate. Use this if you require exact compatibility with older versions or specific non-standard character mappings.
 * `no_character_set_support`: Disable all CharacterSet support.
 * `otsu_level`: Adds the Otsu level binarizer (`OtsuLevelBinarizer`). Not well tested and does *not* pass the current test suite.
-* `reverse_pyramid_layers`: For `FilteredImageReader`, reverses the order of pyramid scans.
 * `svg_read`: Enable support for reading SVG files.
 * `svg_write`: Enable support for writing SVG files.
 * `wasm_support`: Make certain changes to support building this module in WASM.
 * `experimental_features`: Enable experimental features (risky).
+
+The former `allow_forced_iso_ied_18004_compliance` and `reverse_pyramid_layers` features are now
+runtime decode hints: set `DecodeHints::QrAssumeSpecConformInput` or
+`DecodeHints::ReversePyramidLayers` instead.
 
 The default feature set is:
 ```toml

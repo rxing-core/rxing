@@ -370,11 +370,10 @@ impl<'a> From<&PatternView<'a>> for &'a [PatternType] {
     }
 }
 
-/**
- * @brief The BarAndSpace struct is a simple 2 element data structure to hold information about bar(s) and space(s).
- *
- * The operator[](int) can be used in combination with a PatternView
- */
+/// A two-element structure holding information about a bar (or bars) and a space (or spaces).
+///
+/// Indexing with a `usize` returns the bar for even indexes and the space for odd ones, so the
+/// same index used on a `PatternView` can be used here.
 #[derive(Default, Clone)]
 pub struct BarAndSpace<T: Default + std::cmp::PartialEq> {
     bar: T,

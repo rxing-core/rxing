@@ -42,20 +42,14 @@ const DIFF_MODSIZE_CUTOFF_PERCENT: f32 = 0.05_f32;
  */
 const DIFF_MODSIZE_CUTOFF: f32 = 0.5_f32;
 
-/**
- * <p>This class attempts to find finder patterns in a QR Code. Finder patterns are the square
- * markers at three corners of a QR Code.</p>
- *
- * <p>This class is thread-safe but not reentrant. Each thread must allocate its own object.
- *
- * <p>In contrast to {@link FinderPatternFinder}, this class will return an array of all possible
- * QR code locations in the image.</p>
- *
- * <p>Use the TRY_HARDER hint to ask for a more thorough detection.</p>
- *
- * @author Sean Owen
- * @author Hannes Erven
- */
+/// Finds finder patterns in a QR Code: the square markers at three of its corners.
+///
+/// Unlike [`FinderPatternFinder`], it returns every possible QR Code location in the image.
+/// Set [`DecodeHints::TryHarder`](crate::DecodeHints::TryHarder) for a more thorough search.
+///
+/// A finder is not reentrant; each thread must create its own.
+///
+/// Authors: Sean Owen, Hannes Erven
 pub struct MultiFinderPatternFinder<'a>(FinderPatternFinder<'a>);
 
 impl<'a> MultiFinderPatternFinder<'_> {

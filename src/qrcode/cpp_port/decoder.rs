@@ -4,7 +4,6 @@
 */
 // SPDX-License-Identifier: Apache-2.0
 
-use crate::Exceptions;
 use crate::common::cpp_essentials::{DecoderResult, StructuredAppendInfo};
 use crate::common::reedsolomon::{PredefinedGenericGF, ReedSolomonDecoder};
 use crate::common::{
@@ -15,6 +14,7 @@ use crate::qrcode::cpp_port::bitmatrix_parser::{
     ReadCodewords, ReadFormatInformation, ReadVersion,
 };
 use crate::qrcode::decoder::DataBlock;
+use crate::{DecodeHints, Exceptions};
 
 /**
 * <p>Given data and error-correction codewords received, possibly corrupted by errors, attempts to
@@ -74,13 +74,31 @@ pub fn DecodeKanjiSegment(
     count: u32,
     result: &mut ECIStringBuilder,
 ) -> Result<()> {
+    decode_kanji_segment(bits, count, result, false)
+}
+
+/// Decodes a Kanji-mode segment. Without an ECI in effect, its bytes are read as Shift_JIS, or
+/// as ISO-8859-1 when `spec_conform` is set (`DecodeHints::QrAssumeSpecConformInput`).
+fn decode_kanji_segment(
+    bits: &mut BitSource,
+    count: u32,
+    result: &mut ECIStringBuilder,
+    spec_conform: bool,
+) -> Result<()> {
     let mut count = count;
     if (count as usize).saturating_mul(13) > bits.available() {
         return Err(Exceptions::FORMAT);
     }
     // Each character will require 2 bytes. Read the characters as 2-byte pairs
-    // and decode as Shift_JIS afterwards
-    result.switch_encoding(CharacterSet::Shift_JIS, false);
+    // and decode as Shift_JIS afterwards (ISO-8859-1 per ISO/IEC 18004 if spec_conform)
+    result.switch_encoding(
+        if spec_conform {
+            CharacterSet::ISO8859_1
+        } else {
+            CharacterSet::Shift_JIS
+        },
+        false,
+    );
     result.reserve(2 * count as usize);
 
     while count > 0 {
@@ -106,10 +124,29 @@ pub fn DecodeByteSegment(
     count: u32,
     result: &mut ECIStringBuilder,
 ) -> Result<()> {
+    decode_byte_segment(bits, count, result, false)
+}
+
+/// Decodes a byte-mode segment. Without an ECI in effect, its encoding is left unknown (taken
+/// from `DecodeHints::CharacterSet` or guessed later), or is ISO-8859-1 when `spec_conform` is
+/// set (`DecodeHints::QrAssumeSpecConformInput`).
+fn decode_byte_segment(
+    bits: &mut BitSource,
+    count: u32,
+    result: &mut ECIStringBuilder,
+    spec_conform: bool,
+) -> Result<()> {
     if (count as usize).saturating_mul(8) > bits.available() {
         return Err(Exceptions::FORMAT);
     }
-    result.switch_encoding(CharacterSet::Unknown, false);
+    result.switch_encoding(
+        if spec_conform {
+            CharacterSet::ISO8859_1
+        } else {
+            CharacterSet::Unknown
+        },
+        false,
+    );
     result.reserve(count as usize);
 
     for _i in 0..count {
@@ -271,6 +308,18 @@ pub fn DecodeBitStream(
     version: &Version,
     ecLevel: ErrorCorrectionLevel,
 ) -> Result<DecoderResult<bool>> {
+    DecodeBitStreamWithHints(bytes, version, ecLevel, &DecodeHints::default())
+}
+
+/// Like [`DecodeBitStream`], applying the text hints `QrAssumeSpecConformInput` and
+/// `CharacterSet`.
+pub fn DecodeBitStreamWithHints(
+    bytes: &[u8],
+    version: &Version,
+    ecLevel: ErrorCorrectionLevel,
+    hints: &DecodeHints,
+) -> Result<DecoderResult<bool>> {
+    let spec_conform = hints.QrAssumeSpecConformInput == Some(true);
     let mut bits = BitSource::new(bytes);
     let mut result = ECIStringBuilder::default();
     // Error error;
@@ -363,8 +412,12 @@ pub fn DecodeBitStream(
                         Mode::ALPHANUMERIC => {
                             DecodeAlphanumericSegment(&mut bits, count, &mut result)?
                         }
-                        Mode::BYTE => DecodeByteSegment(&mut bits, count, &mut result)?,
-                        Mode::KANJI => DecodeKanjiSegment(&mut bits, count, &mut result)?,
+                        Mode::BYTE => {
+                            decode_byte_segment(&mut bits, count, &mut result, spec_conform)?
+                        }
+                        Mode::KANJI => {
+                            decode_kanji_segment(&mut bits, count, &mut result, spec_conform)?
+                        }
                         _ => return Err(Exceptions::format_with("Invalid CodecMode")), //throw FormatError("Invalid CodecMode");
                     };
                 }
@@ -378,10 +431,16 @@ pub fn DecodeBitStream(
         .withEcLevel(ecLevel.to_string())
         .withVersionNumber(version.getVersionNumber())
         .withStructuredAppend(structuredAppend)
-        .withIsModel1(version.isModel1()))
+        .withIsModel1(version.isModel1())
+        .withCharacterSetHint(hints.CharacterSet.clone()))
 }
 
 pub fn Decode(bits: &BitMatrix) -> Result<DecoderResult<bool>> {
+    DecodeWithHints(bits, &DecodeHints::default())
+}
+
+/// Like [`Decode`], applying the text hints `QrAssumeSpecConformInput` and `CharacterSet`.
+pub fn DecodeWithHints(bits: &BitMatrix, hints: &DecodeHints) -> Result<DecoderResult<bool>> {
     if !Version::HasValidSize(bits) {
         return Err(Exceptions::format_with("Invalid symbol size"));
     }
@@ -434,10 +493,13 @@ pub fn Decode(bits: &BitMatrix) -> Result<DecoderResult<bool>> {
     }
 
     // Decode the contents of that stream of bytes
-    Ok(
-        DecodeBitStream(&resultBytes, version, formatInfo.error_correction_level)?
-            .withIsMirrored(formatInfo.isMirrored),
-    )
+    Ok(DecodeBitStreamWithHints(
+        &resultBytes,
+        version,
+        formatInfo.error_correction_level,
+        hints,
+    )?
+    .withIsMirrored(formatInfo.isMirrored))
 }
 
 // } // namespace ZXing::QRCode

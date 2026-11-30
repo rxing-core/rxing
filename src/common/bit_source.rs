@@ -64,12 +64,9 @@ impl<'a> BitSource<'a> {
         self.byte_offset
     }
 
-    /**
-     * @param numBits number of bits to read
-     * @return int representing the bits read. The bits will appear as the least-significant
-     *         bits of the int
-     * @throws IllegalArgumentException if numBits isn't in [1,32] or more than is available
-     */
+    /// Reads `numBits` bits and returns them as the least-significant bits of the result.
+    ///
+    /// Returns an error if `numBits` is not in `1..=32` or is more than [`available`](Self::available).
     pub fn readBits(&mut self, numBits: usize) -> Result<u32> {
         if !(1..=32).contains(&numBits) || numBits > self.available() {
             return Err(Exceptions::illegal_argument_with(numBits.to_string()));
