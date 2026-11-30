@@ -85,7 +85,10 @@ encoders = []
 #/// Enable barcode decoders
 decoders = []
 
-#/// Disable all CharacterSet Support, this will break many barcode formats, but may be desirable for some use cases.
+#/// Leave out the character set tables (encoding_rs or encoding, and Cp437). UTF-8, UTF-16,
+#/// UTF-32, US-ASCII and ISO-8859-1 still work; every other set returns an error, and readers
+#/// pass text segments in those sets through as ISO-8859-1. Has no effect when encoding_rs or
+#/// legacy_encoding is also enabled.
 no_character_set_support = []
 
 #/// Enable support for all barcode formats, this is a large amount of code, so it is optional.
