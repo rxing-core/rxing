@@ -14,6 +14,11 @@
  * limitations under the License.
  */
 
+//! The main class which implements MaxiCode decoding -- as opposed to locating and extracting
+//! the MaxiCode from an image.
+//!
+//! Author: Manuel Kasten
+
 use std::sync::LazyLock;
 
 use crate::{
@@ -25,13 +30,6 @@ use crate::{
 };
 
 use super::{BitMatrixParser, decoded_bit_stream_parser};
-
-/*
- * <p>The main class which implements MaxiCode decoding -- as opposed to locating and extracting
- * the MaxiCode from an image.</p>
- *
- * @author Manuel Kasten
- */
 
 const ALL: u32 = 0;
 const EVEN: u32 = 1;

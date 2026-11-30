@@ -19,9 +19,7 @@ use crate::common::Result;
 
 use super::ModulusGF;
 
-/**
- * @author Sean Owen
- */
+/// Author: Sean Owen
 #[derive(Clone, Debug)]
 pub struct ModulusPoly<const MODULUS: usize> {
     field: &'static ModulusGF<MODULUS>,
@@ -62,30 +60,22 @@ impl<const MODULUS: usize> ModulusPoly<MODULUS> {
         &self.coefficients
     }
 
-    /**
-     * @return degree of this polynomial
-     */
+    /// Returns degree of this polynomial.
     pub fn getDegree(&self) -> u32 {
         self.coefficients.len() as u32 - 1
     }
 
-    /**
-     * @return true iff this polynomial is the monomial "0"
-     */
+    /// Returns true iff this polynomial is the monomial "0".
     pub fn isZero(&self) -> bool {
         self.coefficients[0] == 0
     }
 
-    /**
-     * @return coefficient of x^degree term in this polynomial
-     */
+    /// Returns coefficient of x^degree term in this polynomial.
     pub fn getCoefficient(&self, degree: usize) -> u32 {
         self.coefficients[self.coefficients.len() - 1 - degree]
     }
 
-    /**
-     * @return evaluation of this polynomial at a given point
-     */
+    /// Returns evaluation of this polynomial at a given point.
     pub fn evaluateAt(&self, a: u32) -> u32 {
         if a == 0 {
             // Just return the x^0 coefficient

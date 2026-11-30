@@ -26,11 +26,9 @@ use super::OneDimensionalCodeWriter;
 
 static RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^01|10$|01*0|00|1").unwrap());
 
-/**
- * This class renders Telepen as {@code boolean[]}.
- *
- * @author Chris Wood
- */
+/// This class renders Telepen as `boolean[]`.
+///
+/// Author: Chris Wood
 #[derive(OneDWriter, Default)]
 pub struct TelepenWriter;
 
@@ -201,9 +199,7 @@ impl TelepenWriter {
     }
 }
 
-/**
- * @author Chris Wood
- */
+/// Author: Chris Wood
 #[cfg(test)]
 mod TelepenWriterTestCase {
 

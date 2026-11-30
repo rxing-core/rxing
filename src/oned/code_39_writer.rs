@@ -21,11 +21,9 @@ use crate::{BarcodeFormat, Exceptions};
 
 use super::{OneDimensionalCodeWriter, oned_constants::code_39};
 
-/**
- * This object renders a CODE39 code as a {@link BitMatrix}.
- *
- * @author erik.barbara@gmail.com (Erik Barbara)
- */
+/// This object renders a CODE39 code as a `BitMatrix`.
+///
+/// Author: erik.barbara@gmail.com (Erik Barbara)
 #[derive(OneDWriter, Default)]
 pub struct Code39Writer;
 
@@ -183,11 +181,8 @@ impl Code39Writer {
     }
 }
 
+/// Tests `Code39Writer`.
 #[cfg(test)]
-
-/**
- * Tests {@link Code39Writer}.
- */
 mod Code39WriterTestCase {
     use crate::{BarcodeFormat, Writer, common::bit_matrix_test_case, oned::Code39Writer};
 

@@ -21,20 +21,13 @@ use crate::{
 
 use super::encoder::PDF417;
 
-/**
- * default white space (margin) around the code
- */
+/// default white space (margin) around the code
 const WHITE_SPACE: u32 = 30;
 
-/**
- * default error correction level
- */
+/// default error correction level
 const DEFAULT_ERROR_CORRECTION_LEVEL: u32 = 2;
 
-/**
- * @author Jacob Haynes
- * @author qwandor@google.com (Andrew Walbran)
- */
+/// Authors: Jacob Haynes, qwandor@google.com (Andrew Walbran)
 #[derive(Default)]
 pub struct PDF417Writer;
 
@@ -124,9 +117,7 @@ impl Writer for PDF417Writer {
 }
 
 impl PDF417Writer {
-    /**
-     * Takes encoder, accounts for width/height, and retrieves bit matrix
-     */
+    /// Takes encoder, accounts for width/height, and retrieves bit matrix
     fn bitMatrixFromEncoder(
         encoder: &mut PDF417,
         contents: &str,
@@ -170,13 +161,14 @@ impl PDF417Writer {
         Self::bitMatrixFromBitArray(&originalScale, margin).ok_or(Exceptions::ILLEGAL_STATE)
     }
 
-    /**
-     * This takes an array holding the values of the PDF 417
-     *
-     * @param input a byte array of information with 0 is black, and 1 is white
-     * @param margin border around the barcode
-     * @return BitMatrix of the input
-     */
+    /// This takes an array holding the values of the PDF 417
+    ///
+    /// # Arguments
+    ///
+    /// - `input`: a byte array of information with 0 is black, and 1 is white
+    /// - `margin`: border around the barcode
+    ///
+    /// Returns BitMatrix of the input.
     fn bitMatrixFromBitArray(input: &[Vec<u8>], margin: u32) -> Option<BitMatrix> {
         let margin2 = margin.checked_mul(2)?;
         let width = u32::try_from(input.first()?.len())
@@ -202,9 +194,7 @@ impl PDF417Writer {
         Some(output)
     }
 
-    /**
-     * Takes and rotates the it 90 degrees
-     */
+    /// Takes and rotates the it 90 degrees
     fn rotateArray(bitarray: &[Vec<u8>]) -> Vec<Vec<u8>> {
         let mut temp = vec![vec![0; bitarray.len()]; bitarray[0].len()];
 
@@ -223,9 +213,7 @@ impl PDF417Writer {
     }
 }
 
-/**
- * Tests {@link PDF417Writer}.
- */
+/// Tests `PDF417Writer`.
 #[cfg(test)]
 mod PDF417WriterTestCase {
 

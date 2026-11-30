@@ -16,12 +16,10 @@
 
 // package com.google.zxing.client.result;
 
-/**
- * Represents the type of data encoded by a barcode -- from plain text, to a
- * URI, to an e-mail address, etc.
- *
- * @author Sean Owen
- */
+/// Represents the type of data encoded by a barcode -- from plain text, to a
+/// URI, to an e-mail address, etc.
+///
+/// Author: Sean Owen
 #[derive(Debug, PartialEq, Eq, Hash)]
 pub enum ParsedRXingResultType {
     Addressbook,

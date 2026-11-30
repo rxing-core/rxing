@@ -14,13 +14,11 @@
  * limitations under the License.
  */
 
+//! Author: Sean Owen
+
 use crate::common::BitMatrix;
 
 use super::DataMask;
-
-/**
- * @author Sean Owen
- */
 
 type MaskCondition = fn(u32, u32) -> bool;
 

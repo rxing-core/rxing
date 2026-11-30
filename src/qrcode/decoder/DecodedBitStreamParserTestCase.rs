@@ -21,11 +21,9 @@ use crate::{
     qrcode::decoder::decoded_bit_stream_parser,
 };
 
-/**
- * Tests {@link DecodedBitStreamParser}.
- *
- * @author Sean Owen
- */
+/// Tests `DecodedBitStreamParser`.
+///
+/// Author: Sean Owen
 
 #[test]
 fn testSimpleByteMode() {

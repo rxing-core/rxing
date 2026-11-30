@@ -4,11 +4,9 @@ use rxing::MultiFormatReader;
 
 mod common;
 
-/**
- * This test consists of perfect, computer-generated images. We should have 100% passing.
- *
- * @author SITA Lab (kevin.osullivan@sita.aero)
- */
+/// This test consists of perfect, computer-generated images. We should have 100% passing.
+///
+/// Author: SITA Lab (kevin.osullivan@sita.aero)
 #[cfg(feature = "image_formats")]
 #[test]
 fn pdf417_black_box1_test_case() {
@@ -26,11 +24,9 @@ fn pdf417_black_box1_test_case() {
     tester.test_black_box()
 }
 
-/**
- * This test contains 480x240 images captured from an Android device at preview resolution.
- *
- * @author dswitkin@google.com (Daniel Switkin)
- */
+/// This test contains 480x240 images captured from an Android device at preview resolution.
+///
+/// Author: dswitkin@google.com (Daniel Switkin)
 #[cfg(feature = "image_formats")]
 #[test]
 fn pdf417_black_box2_test_case() {
@@ -45,9 +41,7 @@ fn pdf417_black_box2_test_case() {
     tester.test_black_box()
 }
 
-/**
- * Tests {@link PDF417Reader} against more sample images.
- */
+/// Tests `PDF417Reader` against more sample images.
 #[cfg(feature = "image_formats")]
 #[test]
 fn pdf417_black_box3_test_case() {

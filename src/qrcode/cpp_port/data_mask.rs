@@ -8,12 +8,10 @@ use crate::Exceptions;
 use crate::common::BitMatrix;
 use crate::common::Result;
 
-/**
-* <p>Encapsulates data masks for the data bits in a QR  and micro QR code, per ISO 18004:2006 6.8.</p>
-*
-* <p>Note that the diagram in section 6.8.1 is misleading since it indicates that i is column position
-* and j is row position. In fact, as the text says, i is row position and j is column position.</p>
-*/
+/// Encapsulates data masks for the data bits in a QR  and micro QR code, per ISO 18004:2006 6.8.
+///  Note that the diagram in section 6.8.1 is misleading since it indicates that i is column
+/// position and j is row position. In fact, as the text says, i is row position and j is column
+/// position.
 pub fn GetDataMaskBit(maskIndex: u32, x: u32, y: u32, isMicro: Option<bool>) -> Result<bool> {
     let isMicro = isMicro.unwrap_or(false);
     let mut maskIndex = maskIndex;

@@ -22,13 +22,10 @@ use crate::{
 
 use super::MultiFinderPatternFinder;
 
-/**
- * <p>Encapsulates logic that can detect one or more QR Codes in an image, even if the QR Code
- * is rotated or skewed, or partially obscured.</p>
- *
- * @author Sean Owen
- * @author Hannes Erven
- */
+/// Encapsulates logic that can detect one or more QR Codes in an image, even if the QR Code
+/// is rotated or skewed, or partially obscured.
+///
+/// Authors: Sean Owen, Hannes Erven
 pub struct MultiDetector<'a>(Detector<'a>);
 impl<'a> MultiDetector<'_> {
     pub fn new(image: &'a BitMatrix) -> MultiDetector<'a> {

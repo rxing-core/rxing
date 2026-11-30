@@ -21,9 +21,7 @@ use std::fmt;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
-/**
- * Simply encapsulates a width and height.
- */
+/// Simply encapsulates a width and height.
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Eq, PartialEq, Hash, Copy, Clone, Debug)]
 pub struct Dimension(usize, usize);

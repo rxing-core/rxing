@@ -22,11 +22,9 @@ use rxing_one_d_proc_derive::{EANReader, OneDReader};
 use super::UPCEANReader;
 use super::oned_constants::upc_ean_shared::*;
 
-/**
- * <p>Implements decoding of the EAN-8 format.</p>
- *
- * @author Sean Owen
- */
+/// Implements decoding of the EAN-8 format.
+///
+/// Author: Sean Owen
 #[derive(OneDReader, EANReader, Default)]
 pub struct EAN8Reader;
 

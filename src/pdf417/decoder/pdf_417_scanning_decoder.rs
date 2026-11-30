@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+//! Author: Guenther Grau
+
 use std::sync::Arc;
 
 use crate::{
@@ -28,10 +30,6 @@ use super::{
     DetectionRXingResultRowIndicatorColumn, decoded_bit_stream_parser, ec,
     pdf_417_codeword_decoder,
 };
-
-/*
- * @author Guenther Grau
- */
 
 const CODEWORD_SKEW_SIZE: u32 = 2;
 
@@ -466,19 +464,20 @@ fn createDecoderRXingResult(
     )
 }
 
-/**
- * This method deals with the fact, that the decoding process doesn't always yield a single most likely value. The
- * current error correction implementation doesn't deal with erasures very well, so it's better to provide a value
- * for these ambiguous codewords instead of treating it as an erasure. The problem is that we don't know which of
- * the ambiguous values to choose. We try decode using the first value, and if that fails, we use another of the
- * ambiguous values and try to decode again. This usually only happens on very hard to read and decode barcodes,
- * so decoding the normal barcodes is not affected by this.
- *
- * @param erasureArray contains the indexes of erasures
- * @param ambiguousIndexes array with the indexes that have more than one most likely value
- * @param ambiguousIndexValues two dimensional array that contains the ambiguous values. The first dimension must
- * be the same length as the ambiguousIndexes array
- */
+/// This method deals with the fact, that the decoding process doesn't always yield a single most
+/// likely value. The current error correction implementation doesn't deal with erasures very well,
+/// so it's better to provide a value for these ambiguous codewords instead of treating it as an
+/// erasure. The problem is that we don't know which of the ambiguous values to choose. We try
+/// decode using the first value, and if that fails, we use another of the ambiguous values and try
+/// to decode again. This usually only happens on very hard to read and decode barcodes, so decoding
+/// the normal barcodes is not affected by this.
+///
+/// # Arguments
+///
+/// - `erasureArray`: contains the indexes of erasures
+/// - `ambiguousIndexes`: array with the indexes that have more than one most likely value
+/// - `ambiguousIndexValues`: two dimensional array that contains the ambiguous values. The
+///   first dimension must be the same length as the ambiguousIndexes array
 fn createDecoderRXingResultFromAmbiguousValues(
     ecLevel: u32,
     codewords: &mut [u32],
@@ -870,15 +869,18 @@ fn decodeCodewords(
     Ok(decoderRXingResult)
 }
 
-/**
- * <p>Given data and error-correction codewords received, possibly corrupted by errors, attempts to
- * correct the errors in-place.</p>
- *
- * @param codewords   data and error correction codewords
- * @param erasures positions of any known erasures
- * @param numECCodewords number of error correction codewords that are available in codewords
- * @throws ChecksumException if error correction fails
- */
+/// Given data and error-correction codewords received, possibly corrupted by errors, attempts to
+/// correct the errors in-place.
+///
+/// # Arguments
+///
+/// - `codewords`: data and error correction codewords
+/// - `erasures`: positions of any known erasures
+/// - `numECCodewords`: number of error correction codewords that are available in codewords
+///
+/// # Errors
+///
+/// - `Exceptions::CHECKSUM` if error correction fails
 fn correctErrors(
     codewords: &mut [u32],
     erasures: &mut [u32],
@@ -894,9 +896,7 @@ fn correctErrors(
     ec::error_correction::decode(codewords, numECCodewords, erasures)
 }
 
-/**
- * Verify that all is OK with the codeword array.
- */
+/// Verify that all is OK with the codeword array.
 fn verifyCodewordCount(codewords: &mut [u32], numECCodewords: u32) -> Result<()> {
     if codewords.len() < 4 {
         // Codeword array size should be at least 4 allowing for

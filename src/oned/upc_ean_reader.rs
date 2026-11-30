@@ -40,14 +40,11 @@ pub static UPC_EAN_EXTENSION_SUPPORT: LazyLock<UPCEANExtensionSupport> =
 pub const MAX_AVG_VARIANCE: f32 = 0.48;
 pub const MAX_INDIVIDUAL_VARIANCE: f32 = 0.7;
 
-/**
- * <p>Encapsulates functionality and implementation that is common to UPC and EAN families
- * of one-dimensional barcodes.</p>
- *
- * @author dswitkin@google.com (Daniel Switkin)
- * @author Sean Owen
- * @author alasdair@google.com (Alasdair Mackintosh)
- */
+/// Encapsulates functionality and implementation that is common to UPC and EAN families
+/// of one-dimensional barcodes.
+///
+/// Authors: dswitkin@google.com (Daniel Switkin), Sean Owen, alasdair@google.com (Alasdair
+/// Mackintosh)
 pub trait UPCEANReader: OneDReader {
     fn find_start_guard_pattern(&self, row: &BitArray) -> Result<[usize; 2]> {
         let mut foundStart = false;
@@ -79,20 +76,24 @@ pub trait UPCEANReader: OneDReader {
         Ok(startRange)
     }
 
-    /**
-     * <p>Like {@link #decodeRow(int, BitArray, Map)}, but
-     * allows caller to inform method about where the UPC/EAN start pattern is
-     * found. This allows this to be computed once and reused across many implementations.</p>
-     *
-     * @param rowNumber row index into the image
-     * @param row encoding of the row of the barcode image
-     * @param startGuardRange start/end column where the opening start pattern was found
-     * @param hints optional hints that influence decoding
-     * @return {@link RXingResult} encapsulating the result of decoding a barcode in the row
-     * @throws NotFoundException if no potential barcode is found
-     * @throws ChecksumException if a potential barcode is found but does not pass its checksum
-     * @throws FormatException if a potential barcode is found but format is invalid
-     */
+    /// Like `decodeRow(int, BitArray, Map)`, but
+    /// allows caller to inform method about where the UPC/EAN start pattern is
+    /// found. This allows this to be computed once and reused across many implementations.
+    ///
+    /// # Arguments
+    ///
+    /// - `rowNumber`: row index into the image
+    /// - `row`: encoding of the row of the barcode image
+    /// - `startGuardRange`: start/end column where the opening start pattern was found
+    /// - `hints`: optional hints that influence decoding
+    ///
+    /// Returns `RXingResult` encapsulating the result of decoding a barcode in the row.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND` if no potential barcode is found
+    /// - `Exceptions::CHECKSUM` if a potential barcode is found but does not pass its checksum
+    /// - `Exceptions::FORMAT` if a potential barcode is found but format is invalid
     fn decodeRowWithGuardRange(
         &self,
         rowNumber: u32,
@@ -213,11 +214,15 @@ pub trait UPCEANReader: OneDReader {
         Ok(decodeRXingResult)
     }
 
-    /**
-     * @param s string of digits to check
-     * @return {@link #checkStandardUPCEANChecksum(CharSequence)}
-     * @throws FormatException if the string does not contain only digits
-     */
+    /// # Arguments
+    ///
+    /// - `s`: string of digits to check
+    ///
+    /// Returns `checkStandardUPCEANChecksum(CharSequence)`.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::FORMAT` if the string does not contain only digits
     fn checkChecksum(&self, s: &str) -> Result<bool> {
         checkStandardUPCEANChecksum(s)
     }
@@ -236,17 +241,21 @@ pub trait UPCEANReader: OneDReader {
         self.findGuardPatternWithCounters(row, rowOffset, whiteFirst, pattern, &mut [0u32; N])
     }
 
-    /**
-     * @param row row of black/white values to search
-     * @param rowOffset position to start search
-     * @param whiteFirst if true, indicates that the pattern specifies white/black/white/...
-     * pixel counts, otherwise, it is interpreted as black/white/black/...
-     * @param pattern pattern of counts of number of black and white pixels that are being
-     * searched for as a pattern
-     * @param counters array of counters, as long as pattern, to re-use
-     * @return start/end horizontal offset of guard pattern, as an array of two ints
-     * @throws NotFoundException if pattern is not found
-     */
+    /// # Arguments
+    ///
+    /// - `row`: row of black/white values to search
+    /// - `rowOffset`: position to start search
+    /// - `whiteFirst`: if true, indicates that the pattern specifies white/black/white/... pixel
+    ///   counts, otherwise, it is interpreted as black/white/black/...
+    /// - `pattern`: pattern of counts of number of black and white pixels that are being searched
+    ///   for as a pattern
+    /// - `counters`: array of counters, as long as pattern, to re-use
+    ///
+    /// Returns start/end horizontal offset of guard pattern, as an array of two ints.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND` if pattern is not found
     fn findGuardPatternWithCounters<const N: usize>(
         &self,
         row: &BitArray,
@@ -297,18 +306,21 @@ pub trait UPCEANReader: OneDReader {
         Err(Exceptions::NOT_FOUND)
     }
 
-    /**
-     * Attempts to decode a single UPC/EAN-encoded digit.
-     *
-     * @param row row of black/white values to decode
-     * @param counters the counts of runs of observed black/white/black/... values
-     * @param rowOffset horizontal offset to start decoding from
-     * @param patterns the set of patterns to use to decode -- sometimes different encodings
-     * for the digits 0-9 are used, and this indicates the encodings for 0 to 9 that should
-     * be used
-     * @return horizontal offset of first pixel beyond the decoded digit
-     * @throws NotFoundException if digit cannot be decoded
-     */
+    /// Attempts to decode a single UPC/EAN-encoded digit.
+    ///
+    /// # Arguments
+    ///
+    /// - `row`: row of black/white values to decode
+    /// - `counters`: the counts of runs of observed black/white/black/... values
+    /// - `rowOffset`: horizontal offset to start decoding from
+    /// - `patterns`: the set of patterns to use to decode -- sometimes different encodings for the
+    ///   digits 0-9 are used, and this indicates the encodings for 0 to 9 that should be used
+    ///
+    /// Returns horizontal offset of first pixel beyond the decoded digit.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND` if digit cannot be decoded
     fn decodeDigit(
         &self,
         row: &BitArray,
@@ -335,23 +347,25 @@ pub trait UPCEANReader: OneDReader {
         }
     }
 
-    /**
-     * Get the format of this decoder.
-     *
-     * @return The 1D format.
-     */
+    /// Get the format of this decoder.
+    ///
+    /// Returns the 1D format.
     fn getBarcodeFormat(&self) -> BarcodeFormat;
 
-    /**
-     * Subclasses override this to decode the portion of a barcode between the start
-     * and end guard patterns.
-     *
-     * @param row row of black/white values to search
-     * @param startRange start/end offset of start guard pattern
-     * @param resultString {@link StringBuilder} to append decoded chars to
-     * @return horizontal offset of first pixel after the "middle" that was decoded
-     * @throws NotFoundException if decoding could not complete successfully
-     */
+    /// Subclasses override this to decode the portion of a barcode between the start
+    /// and end guard patterns.
+    ///
+    /// # Arguments
+    ///
+    /// - `row`: row of black/white values to search
+    /// - `startRange`: start/end offset of start guard pattern
+    /// - `resultString`: `StringBuilder` to append decoded chars to
+    ///
+    /// Returns horizontal offset of first pixel after the "middle" that was decoded.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND` if decoding could not complete successfully
     fn decodeMiddle(
         &self,
         row: &BitArray,

@@ -59,12 +59,10 @@ const YMD_THMSZ_FORMAT: &str = "%Y%m%dT%H%M%SZ";
 
 // const DATE_TIME: &'static str = "[0-9]{8}(T[0-9]{6}Z?)?";
 
-/**
- * Represents a parsed result that encodes a calendar event at a certain time, optionally
- * with attendees and a location.
- *
- * @author Sean Owen
- */
+/// Represents a parsed result that encodes a calendar event at a certain time, optionally
+/// with attendees and a location.
+///
+/// Author: Sean Owen
 #[derive(Debug)]
 pub struct CalendarParsedRXingResult {
     summary: String,
@@ -148,13 +146,16 @@ impl CalendarParsedRXingResult {
         })
     }
 
-    /**
-     * Parses a string as a date. RFC 2445 allows the start and end fields to be of type DATE (e.g. 20081021)
-     * or DATE-TIME (e.g. 20081021T123000 for local time, or 20081021T123000Z for UTC).
-     *
-     * @param when The string to parse
-     * @throws ParseException if not able to parse as a date
-     */
+    /// Parses a string as a date. RFC 2445 allows the start and end fields to be of type DATE (e.g.
+    /// 20081021) or DATE-TIME (e.g. 20081021T123000 for local time, or 20081021T123000Z for UTC).
+    ///
+    /// # Arguments
+    ///
+    /// - `when`: The string to parse
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::PARSE` if not able to parse as a date
     fn parseDate(when: String) -> Result<i64> {
         if !DATE_TIME.is_match(&when) {
             return Err(Exceptions::parse_with(when));
@@ -282,32 +283,26 @@ impl CalendarParsedRXingResult {
         &self.summary
     }
 
-    /**
-     * @return start time
-     * @see #getEndTimestamp()
-     */
+    /// Returns start time.
+    ///
+    /// See also: `#getEndTimestamp()`
     pub fn getStartTimestamp(&self) -> i64 {
         self.start
     }
 
-    /**
-     * @return true if start time was specified as a whole day
-     */
+    /// Returns true if start time was specified as a whole day.
     pub fn isStartAllDay(&self) -> bool {
         self.startAllDay
     }
 
-    /**
-     * @return event end {@link Date}, or -1 if event has no duration
-     * @see #getStartTimestamp()
-     */
+    /// Returns event end `Date`, or -1 if event has no duration.
+    ///
+    /// See also: `#getStartTimestamp()`
     pub fn getEndTimestamp(&self) -> i64 {
         self.end
     }
 
-    /**
-     * @return true if end time was specified as a whole day
-     */
+    /// Returns true if end time was specified as a whole day.
     pub fn isEndAllDay(&self) -> bool {
         self.endAllDay
     }

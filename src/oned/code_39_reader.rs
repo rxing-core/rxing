@@ -28,12 +28,11 @@ use crate::{RXingResultMetadataType, RXingResultMetadataValue};
 
 use crate::oned::oned_constants::code_39::*;
 
-/**
- * <p>Decodes Code 39 barcodes. Supports "Full ASCII Code 39" if USE_CODE_39_EXTENDED_MODE is set.</p>
- *
- * @author Sean Owen
- * @see Code93Reader
- */
+/// Decodes Code 39 barcodes. Supports "Full ASCII Code 39" if USE_CODE_39_EXTENDED_MODE is set.
+///
+/// See also: `Code93Reader`
+///
+/// Author: Sean Owen
 #[derive(OneDReader)]
 pub struct Code39Reader {
     usingCheckDigit: bool,
@@ -166,35 +165,32 @@ pub static C39R_CACHED_ALPHABET_STRING: LazyLock<Vec<char>> =
     LazyLock::new(|| ALPHABET_STRING.chars().collect());
 
 impl Code39Reader {
-    /**
-     * Creates a reader that assumes all encoded data is data, and does not treat the final
-     * character as a check digit. It will not decoded "extended Code 39" sequences.
-     */
+    /// Creates a reader that assumes all encoded data is data, and does not treat the final
+    /// character as a check digit. It will not decoded "extended Code 39" sequences.
     pub fn new() -> Self {
         Self::with_use_check_digit(false)
     }
 
-    /**
-     * Creates a reader that can be configured to check the last character as a check digit.
-     * It will not decoded "extended Code 39" sequences.
-     *
-     * @param usingCheckDigit if true, treat the last data character as a check digit, not
-     * data, and verify that the checksum passes.
-     */
+    /// Creates a reader that can be configured to check the last character as a check digit.
+    /// It will not decoded "extended Code 39" sequences.
+    ///
+    /// # Arguments
+    ///
+    /// - `usingCheckDigit`: if true, treat the last data character as a check digit, not data, and
+    ///   verify that the checksum passes.
     pub fn with_use_check_digit(usingCheckDigit: bool) -> Self {
         Self::with_all_config(usingCheckDigit, false)
     }
 
-    /**
-     * Creates a reader that can be configured to check the last character as a check digit,
-     * or optionally attempt to decode "extended Code 39" sequences that are used to encode
-     * the full ASCII character set.
-     *
-     * @param usingCheckDigit if true, treat the last data character as a check digit, not
-     * data, and verify that the checksum passes.
-     * @param extendedMode if true, will attempt to decode extended Code 39 sequences in the
-     * text.
-     */
+    /// Creates a reader that can be configured to check the last character as a check digit,
+    /// or optionally attempt to decode "extended Code 39" sequences that are used to encode
+    /// the full ASCII character set.
+    ///
+    /// # Arguments
+    ///
+    /// - `usingCheckDigit`: if true, treat the last data character as a check digit, not data, and
+    ///   verify that the checksum passes.
+    /// - `extendedMode`: if true, will attempt to decode extended Code 39 sequences in the text.
     pub fn with_all_config(usingCheckDigit: bool, extendedMode: bool) -> Self {
         Self {
             usingCheckDigit,

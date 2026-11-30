@@ -21,20 +21,18 @@ use crate::{
 
 use super::AlignmentPattern;
 
-/**
- * <p>This class attempts to find alignment patterns in a QR Code. Alignment patterns look like finder
- * patterns but are smaller and appear at regular intervals throughout the image.</p>
- *
- * <p>At the moment this only looks for the bottom-right alignment pattern.</p>
- *
- * <p>This is mostly a simplified copy of {@link FinderPatternFinder}. It is copied,
- * pasted and stripped down here for maximum performance but does unfortunately duplicate
- * some code.</p>
- *
- * <p>This class is thread-safe but not reentrant. Each thread must allocate its own object.</p>
- *
- * @author Sean Owen
- */
+/// This class attempts to find alignment patterns in a QR Code. Alignment patterns look like finder
+/// patterns but are smaller and appear at regular intervals throughout the image.
+///
+/// At the moment this only looks for the bottom-right alignment pattern.
+///
+/// This is mostly a simplified copy of `FinderPatternFinder`. It is copied,
+/// pasted and stripped down here for maximum performance but does unfortunately duplicate
+/// some code.
+///
+/// This class is thread-safe but not reentrant. Each thread must allocate its own object.
+///
+/// Author: Sean Owen
 pub struct AlignmentPatternFinder<'a> {
     image: &'a BitMatrix,
     possibleCenters: Vec<AlignmentPattern>,
@@ -47,16 +45,16 @@ pub struct AlignmentPatternFinder<'a> {
 }
 
 impl<'a> AlignmentPatternFinder<'a> {
-    /**
-     * <p>Creates a finder that will look in a portion of the whole image.</p>
-     *
-     * @param image image to search
-     * @param startX left column from which to start searching
-     * @param startY top row from which to start searching
-     * @param width width of region to search
-     * @param height height of region to search
-     * @param moduleSize estimated module size so far
-     */
+    /// Creates a finder that will look in a portion of the whole image.
+    ///
+    /// # Arguments
+    ///
+    /// - `image`: image to search
+    /// - `startX`: left column from which to start searching
+    /// - `startY`: top row from which to start searching
+    /// - `width`: width of region to search
+    /// - `height`: height of region to search
+    /// - `moduleSize`: estimated module size so far
     pub fn new(
         image: &'a BitMatrix,
         startX: u32,
@@ -78,13 +76,14 @@ impl<'a> AlignmentPatternFinder<'a> {
         }
     }
 
-    /**
-     * <p>This method attempts to find the bottom-right alignment pattern in the image. It is a bit messy since
-     * it's pretty performance-critical and so is written to be fast foremost.</p>
-     *
-     * @return {@link AlignmentPattern} if found
-     * @throws NotFoundException if not found
-     */
+    /// This method attempts to find the bottom-right alignment pattern in the image. It is a bit
+    /// messy since it's pretty performance-critical and so is written to be fast foremost.
+    ///
+    /// Returns `AlignmentPattern` if found.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND` if not found
     pub fn find(&mut self) -> Result<AlignmentPattern> {
         let startX = self.startX;
         let height = self.height;
@@ -168,20 +167,19 @@ impl<'a> AlignmentPatternFinder<'a> {
         }
     }
 
-    /**
-     * Given a count of black/white/black pixels just seen and an end position,
-     * figures the location of the center of this black/white/black run.
-     */
+    /// Given a count of black/white/black pixels just seen and an end position,
+    /// figures the location of the center of this black/white/black run.
     #[inline]
     fn centerFromEnd(stateCount: &[u32], end: u32) -> f32 {
         (end as f32 - stateCount[2] as f32) - stateCount[1] as f32 / 2.0
     }
 
-    /**
-     * @param stateCount count of black/white/black pixels just read
-     * @return true iff the proportions of the counts is close enough to the 1/1/1 ratios
-     *         used by alignment patterns to be considered a match
-     */
+    /// # Arguments
+    ///
+    /// - `stateCount`: count of black/white/black pixels just read
+    ///
+    /// Returns true iff the proportions of the counts is close enough to the 1/1/1 ratios used by
+    /// alignment patterns to be considered a match.
     fn foundPatternCross(&self, stateCount: &[u32]) -> bool {
         let moduleSize = self.moduleSize;
         let maxVariance = moduleSize / 2.0;
@@ -193,17 +191,18 @@ impl<'a> AlignmentPatternFinder<'a> {
         true
     }
 
-    /**
-     * <p>After a horizontal scan finds a potential alignment pattern, this method
-     * "cross-checks" by scanning down vertically through the center of the possible
-     * alignment pattern to see if the same proportion is detected.</p>
-     *
-     * @param startI row where an alignment pattern was detected
-     * @param centerJ center of the section that appears to cross an alignment pattern
-     * @param maxCount maximum reasonable number of modules that should be
-     * observed in any reading state, based on the results of the horizontal scan
-     * @return vertical center of alignment pattern, or {@link Float#NaN} if not found
-     */
+    /// After a horizontal scan finds a potential alignment pattern, this method
+    /// "cross-checks" by scanning down vertically through the center of the possible
+    /// alignment pattern to see if the same proportion is detected.
+    ///
+    /// # Arguments
+    ///
+    /// - `startI`: row where an alignment pattern was detected
+    /// - `centerJ`: center of the section that appears to cross an alignment pattern
+    /// - `maxCount`: maximum reasonable number of modules that should be observed in any reading
+    ///   state, based on the results of the horizontal scan
+    ///
+    /// Returns vertical center of alignment pattern, or `Float::NaN` if not found.
     fn crossCheckVertical(
         &self,
         startI: u32,
@@ -270,17 +269,18 @@ impl<'a> AlignmentPatternFinder<'a> {
         }
     }
 
-    /**
-     * <p>This is called when a horizontal scan finds a possible alignment pattern. It will
-     * cross check with a vertical scan, and if successful, will see if this pattern had been
-     * found on a previous horizontal scan. If so, we consider it confirmed and conclude we have
-     * found the alignment pattern.</p>
-     *
-     * @param stateCount reading state module counts from horizontal scan
-     * @param i row where alignment pattern may be found
-     * @param j end of possible alignment pattern in row
-     * @return {@link AlignmentPattern} if we have found the same pattern twice, or null if not
-     */
+    /// This is called when a horizontal scan finds a possible alignment pattern. It will
+    /// cross check with a vertical scan, and if successful, will see if this pattern had been
+    /// found on a previous horizontal scan. If so, we consider it confirmed and conclude we have
+    /// found the alignment pattern.
+    ///
+    /// # Arguments
+    ///
+    /// - `stateCount`: reading state module counts from horizontal scan
+    /// - `i`: row where alignment pattern may be found
+    /// - `j`: end of possible alignment pattern in row
+    ///
+    /// Returns `AlignmentPattern` if we have found the same pattern twice, or null if not.
     fn handlePossibleCenter(
         &mut self,
         stateCount: &[u32],

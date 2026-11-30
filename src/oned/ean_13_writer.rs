@@ -27,11 +27,9 @@ use crate::{
 
 use super::{OneDimensionalCodeWriter, UPCEANWriter};
 
-/**
- * This object renders an EAN13 code as a {@link BitMatrix}.
- *
- * @author aripollak@gmail.com (Ari Pollak)
- */
+/// This object renders an EAN13 code as a `BitMatrix`.
+///
+/// Author: aripollak@gmail.com (Ari Pollak)
 #[derive(OneDWriter, Default)]
 pub struct EAN13Writer;
 impl UPCEANWriter for EAN13Writer {}
@@ -138,9 +136,7 @@ const CODE_WIDTH: usize = 3 + // start guard
       (7 * 6) + // right bars
       3; // end guard
 
-/**
- * @author Ari Pollak
- */
+/// Author: Ari Pollak
 #[cfg(test)]
 mod EAN13WriterTestCase {
     use crate::{BarcodeFormat, Writer, common::bit_matrix_test_case};

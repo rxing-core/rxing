@@ -24,12 +24,9 @@ use crate::{
     pdf417::PDF417RXingResultMetadata,
 };
 
-/**
- * <p>This class contains the methods for decoding the PDF417 codewords.</p>
- *
- * @author SITA Lab (kevin.osullivan@sita.aero)
- * @author Guenther Grau
- */
+/// This class contains the methods for decoding the PDF417 codewords.
+///
+/// Authors: SITA Lab (kevin.osullivan@sita.aero), Guenther Grau
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Mode {
@@ -84,10 +81,8 @@ const MIXED_CHARS: [char; 25] = [
 
 use std::sync::LazyLock;
 
-/**
- * Table containing values for the exponent of 900.
- * This is used in the numeric compaction decode algorithm.
- */
+/// Table containing values for the exponent of 900.
+/// This is used in the numeric compaction decode algorithm.
 static EXP900: LazyLock<Vec<BigUint>> = LazyLock::new(|| {
     const EXP_LEN: usize = 16;
     let mut exp900 = Vec::with_capacity(EXP_LEN); //[0;16];
@@ -379,16 +374,17 @@ pub fn decodeMacroBlock(
     Ok(codeIndex)
 }
 
-/**
- * Text Compaction mode (see 5.4.1.5) permits all printable ASCII characters to be
- * encoded, i.e. values 32 - 126 inclusive in accordance with ISO/IEC 646 (IRV), as
- * well as selected control characters.
- *
- * @param codewords The array of codewords (data + error)
- * @param codeIndex The current index into the codeword array.
- * @param result    The decoded data is appended to the result.
- * @return The next index into the codeword array.
- */
+/// Text Compaction mode (see 5.4.1.5) permits all printable ASCII characters to be
+/// encoded, i.e. values 32 - 126 inclusive in accordance with ISO/IEC 646 (IRV), as
+/// well as selected control characters.
+///
+/// # Arguments
+///
+/// - `codewords`: The array of codewords (data + error)
+/// - `codeIndex`: The current index into the codeword array.
+/// - `result`: The decoded data is appended to the result.
+///
+/// Returns the next index into the codeword array.
 fn textCompaction(
     codewords: &[u32],
     codeIndex: usize,
@@ -487,24 +483,24 @@ fn textCompaction(
     Ok(codeIndex)
 }
 
-/**
- * The Text Compaction mode includes all the printable ASCII characters
- * (i.e. values from 32 to 126) and three ASCII control characters: HT or tab
- * (ASCII value 9), LF or line feed (ASCII value 10), and CR or carriage
- * return (ASCII value 13). The Text Compaction mode also includes various latch
- * and shift characters which are used exclusively within the Mode:: The Text
- * Compaction mode encodes up to 2 characters per codeword. The compaction rules
- * for converting data into PDF417 codewords are defined in 5.4.2.2. The sub-mode
- * switches are defined in 5.4.2.3.
- *
- * @param textCompactionData The text compaction data.
- * @param byteCompactionData The byte compaction data if there
- *                           was a mode shift.
- * @param length             The size of the text compaction and byte compaction data.
- * @param result             The decoded data is appended to the result.
- * @param startMode          The mode in which decoding starts
- * @return The mode in which decoding ended
- */
+/// The Text Compaction mode includes all the printable ASCII characters
+/// (i.e. values from 32 to 126) and three ASCII control characters: HT or tab
+/// (ASCII value 9), LF or line feed (ASCII value 10), and CR or carriage
+/// return (ASCII value 13). The Text Compaction mode also includes various latch
+/// and shift characters which are used exclusively within the Mode:: The Text
+/// Compaction mode encodes up to 2 characters per codeword. The compaction rules
+/// for converting data into PDF417 codewords are defined in 5.4.2.2. The sub-mode
+/// switches are defined in 5.4.2.3.
+///
+/// # Arguments
+///
+/// - `textCompactionData`: The text compaction data.
+/// - `byteCompactionData`: The byte compaction data if there was a mode shift.
+/// - `length`: The size of the text compaction and byte compaction data.
+/// - `result`: The decoded data is appended to the result.
+/// - `startMode`: The mode in which decoding starts
+///
+/// Returns the mode in which decoding ended.
 fn decodeTextCompaction(
     textCompactionData: &[u32],
     byteCompactionData: &[u32],
@@ -672,17 +668,18 @@ fn decodeTextCompaction(
     Some(latchedMode)
 }
 
-/**
- * Byte Compaction mode (see 5.4.3) permits all 256 possible 8-bit byte values to be encoded.
- * This includes all ASCII characters value 0 to 127 inclusive and provides for international
- * character set support.
- *
- * @param mode      The byte compaction mode i.e. 901 or 924
- * @param codewords The array of codewords (data + error)
- * @param codeIndex The current index into the codeword array.
- * @param result    The decoded data is appended to the result.
- * @return The next index into the codeword array.
- */
+/// Byte Compaction mode (see 5.4.3) permits all 256 possible 8-bit byte values to be encoded.
+/// This includes all ASCII characters value 0 to 127 inclusive and provides for international
+/// character set support.
+///
+/// # Arguments
+///
+/// - `mode`: The byte compaction mode i.e. 901 or 924
+/// - `codewords`: The array of codewords (data + error)
+/// - `codeIndex`: The current index into the codeword array.
+/// - `result`: The decoded data is appended to the result.
+///
+/// Returns the next index into the codeword array.
 fn byteCompaction(
     mode: u32,
     codewords: &[u32],
@@ -751,14 +748,15 @@ fn byteCompaction(
     Ok(codeIndex)
 }
 
-/**
- * Numeric Compaction mode (see 5.4.4) permits efficient encoding of numeric data strings.
- *
- * @param codewords The array of codewords (data + error)
- * @param codeIndex The current index into the codeword array.
- * @param result    The decoded data is appended to the result.
- * @return The next index into the codeword array.
- */
+/// Numeric Compaction mode (see 5.4.4) permits efficient encoding of numeric data strings.
+///
+/// # Arguments
+///
+/// - `codewords`: The array of codewords (data + error)
+/// - `codeIndex`: The current index into the codeword array.
+/// - `result`: The decoded data is appended to the result.
+///
+/// Returns the next index into the codeword array.
 fn numericCompaction(
     codewords: &[u32],
     codeIndex: usize,
@@ -811,13 +809,14 @@ fn numericCompaction(
     Ok(codeIndex)
 }
 
-/**
- * Convert a list of Numeric Compacted codewords from Base 900 to Base 10.
- *
- * @param codewords The array of codewords
- * @param count     The number of codewords
- * @return The decoded string representing the Numeric data.
- */
+/// Convert a list of Numeric Compacted codewords from Base 900 to Base 10.
+///
+/// # Arguments
+///
+/// - `codewords`: The array of codewords
+/// - `count`: The number of codewords
+///
+/// Returns the decoded string representing the Numeric data.
 /*
   EXAMPLE
   Encode the fifteen digit numeric string 000213298174000

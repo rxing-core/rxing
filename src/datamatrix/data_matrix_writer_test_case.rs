@@ -26,10 +26,8 @@ import org.junit.Test;
 import java.util.EnumMap;
 import java.util.Map;
 
-/**
- * @author satorux@google.com (Satoru Takabayashi) - creator
- * @author dswitkin@google.com (Daniel Switkin) - ported and expanded from C++
- */
+/// Authors: satorux@google.com (Satoru Takabayashi) - creator, dswitkin@google.com (Daniel Switkin)
+/// - ported and expanded from C++
 public final class DataMatrixWriterTestCase extends Assert {
 
   @Test

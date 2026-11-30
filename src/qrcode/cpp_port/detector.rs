@@ -170,11 +170,13 @@ fn spiral(radius: i32) -> impl Iterator<Item = (i32, i32)> {
         .chain(left)
 }
 
-/**
- * @brief GenerateFinderPatternSets
- * @param patterns list of ConcentricPattern objects, i.e. found finder pattern squares
- * @return list of plausible finder pattern sets, sorted by decreasing plausibility
- */
+/// GenerateFinderPatternSets
+///
+/// # Arguments
+///
+/// - `patterns`: list of ConcentricPattern objects, i.e. found finder pattern squares
+///
+/// Returns list of plausible finder pattern sets, sorted by decreasing plausibility.
 pub fn GenerateFinderPatternSets(patterns: &mut FinderPatterns) -> FinderPatternSets {
     patterns.sort_by_key(|b| std::cmp::Reverse(b.size)); // descending: larger patterns first (less likely to be noise)
 
@@ -877,12 +879,10 @@ pub fn SampleQR(image: &BitMatrix, fp: &FinderPatternSet) -> Result<QRCodeDetect
     // return SampleGrid(image, dimension, dimension, mod2Pix);
 }
 
-/**
-* This method detects a code in a "pure" image -- that is, pure monochrome image
-* which contains only an unrotated, unskewed, image of a code, with some white border
-* around it. This is a specialized method that works exceptionally fast in this special
-* case.
-*/
+/// This method detects a code in a "pure" image -- that is, pure monochrome image
+/// which contains only an unrotated, unskewed, image of a code, with some white border
+/// around it. This is a specialized method that works exceptionally fast in this special
+/// case.
 pub fn DetectPureQR(image: &BitMatrix) -> Result<QRCodeDetectorResult> {
     type Pattern = [PatternType; 5];
 

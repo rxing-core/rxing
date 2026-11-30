@@ -14,16 +14,12 @@
  * limitations under the License.
  */
 
+//! Authors: Satoru Takabayashi, Daniel Switkin, Sean Owen
+
 use crate::Exceptions;
 use crate::common::Result;
 
 use crate::common::cpp_essentials::ByteMatrix;
-
-/*
- * @author Satoru Takabayashi
- * @author Daniel Switkin
- * @author Sean Owen
- */
 
 // Penalty weights from section 6.8.2.1
 const N1: u32 = 3;
@@ -31,19 +27,16 @@ const N2: u32 = 3;
 const N3: u32 = 40;
 const N4: u32 = 10;
 
-/**
- * Apply mask penalty rule 1 and return the penalty. Find repetitive cells with the same color and
- * give penalty to them. Example: 00000 or 11111.
- */
+/// Apply mask penalty rule 1 and return the penalty. Find repetitive cells with the same color and
+/// give penalty to them. Example: 00000 or 11111.
 pub fn applyMaskPenaltyRule1(matrix: &ByteMatrix) -> u32 {
     applyMaskPenaltyRule1Internal(matrix, true) + applyMaskPenaltyRule1Internal(matrix, false)
 }
 
-/**
- * Apply mask penalty rule 2 and return the penalty. Find 2x2 blocks with the same color and give
- * penalty to them. This is actually equivalent to the spec's rule, which is to find MxN blocks and give a
- * penalty proportional to (M-1)x(N-1), because this is the number of 2x2 blocks inside such a block.
- */
+/// Apply mask penalty rule 2 and return the penalty. Find 2x2 blocks with the same color and give
+/// penalty to them. This is actually equivalent to the spec's rule, which is to find MxN blocks and
+/// give a penalty proportional to (M-1)x(N-1), because this is the number of 2x2 blocks inside such
+/// a block.
 pub fn applyMaskPenaltyRule2(matrix: &ByteMatrix) -> u32 {
     let mut penalty = 0;
     let array = matrix.getArray();
@@ -61,11 +54,9 @@ pub fn applyMaskPenaltyRule2(matrix: &ByteMatrix) -> u32 {
     N2 * penalty
 }
 
-/**
- * Apply mask penalty rule 3 and return the penalty. Find consecutive runs of 1:1:3:1:1:4
- * starting with black, or 4:1:1:3:1:1 starting with white, and give penalty to them.  If we
- * find patterns like 000010111010000, we give penalty once.
- */
+/// Apply mask penalty rule 3 and return the penalty. Find consecutive runs of 1:1:3:1:1:4
+/// starting with black, or 4:1:1:3:1:1 starting with white, and give penalty to them.  If we
+/// find patterns like 000010111010000, we give penalty once.
 pub fn applyMaskPenaltyRule3(matrix: &ByteMatrix) -> u32 {
     let mut numPenalties = 0;
     let array = matrix.getArray();
@@ -129,10 +120,8 @@ pub fn isWhiteVertical(array: &[Vec<u8>], col: u32, from: i32, to: u32) -> bool 
     true
 }
 
-/**
- * Apply mask penalty rule 4 and return the penalty. Calculate the ratio of dark cells and give
- * penalty if the ratio is far from 50%. It gives 10 penalty for 5% distance.
- */
+/// Apply mask penalty rule 4 and return the penalty. Calculate the ratio of dark cells and give
+/// penalty if the ratio is far from 50%. It gives 10 penalty for 5% distance.
 pub fn applyMaskPenaltyRule4(matrix: &ByteMatrix) -> u32 {
     let mut numDarkCells = 0;
     let array = matrix.getArray();
@@ -151,10 +140,8 @@ pub fn applyMaskPenaltyRule4(matrix: &ByteMatrix) -> u32 {
     fivePercentVariances * N4
 }
 
-/**
- * Return the mask bit for "getMaskPattern" at "x" and "y". See 8.8 of JISX0510:2004 for mask
- * pattern conditions.
- */
+/// Return the mask bit for "getMaskPattern" at "x" and "y". See 8.8 of JISX0510:2004 for mask
+/// pattern conditions.
 pub fn getDataMaskBit(maskPattern: u32, x: u32, y: u32) -> Result<bool> {
     let intermediate = match maskPattern {
         0 => (y + x) & 0x1,
@@ -214,10 +201,8 @@ pub fn getDataMaskBit(maskPattern: u32, x: u32, y: u32) -> Result<bool> {
     Ok(intermediate == 0)
 }
 
-/**
- * Helper function for applyMaskPenaltyRule1. We need this for doing this calculation in both
- * vertical and horizontal orders respectively.
- */
+/// Helper function for applyMaskPenaltyRule1. We need this for doing this calculation in both
+/// vertical and horizontal orders respectively.
 fn applyMaskPenaltyRule1Internal(matrix: &ByteMatrix, isHorizontal: bool) -> u32 {
     let mut penalty = 0;
     let iLimit = if isHorizontal {

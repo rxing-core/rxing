@@ -43,11 +43,9 @@ use super::{
     encoder::{self, AztecCode},
 };
 
-/**
- * Tests for the Detector
- *
- * @author Frank Yellin
- */
+/// Tests for the Detector
+///
+/// Author: Frank Yellin
 
 #[test]
 fn test_error_in_parameter_locator_zero_zero() {

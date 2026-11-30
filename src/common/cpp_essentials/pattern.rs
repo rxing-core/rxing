@@ -422,13 +422,13 @@ impl<T: Default + std::cmp::PartialEq> std::ops::IndexMut<usize> for BarAndSpace
 
 // type BarAndSpaceI = BarAndSpace<PatternType>;
 
-/**
- * @brief FixedPattern describes a compile-time constant (start/stop) pattern.
- *
- * @param N  number of bars/spaces
- * @param SUM  sum over all N elements (size of pattern in modules)
- * @param IS_SPARCE  whether or not the pattern contains '0's denoting 'wide' bars/spaces
- */
+/// FixedPattern describes a compile-time constant (start/stop) pattern.
+///
+/// # Arguments
+///
+/// - `N`: number of bars/spaces
+/// - `SUM`: sum over all N elements (size of pattern in modules)
+/// - `IS_SPARCE`: whether or not the pattern contains '0's denoting 'wide' bars/spaces
 pub struct FixedPattern<const N: usize, const SUM: usize, const IS_SPARCE: bool = false> {
     data: [PatternType; N],
 }

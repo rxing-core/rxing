@@ -96,7 +96,7 @@ enum Commands {
         return_codabar_start_end: Option<bool>,
 
         /// Allowed extension lengths for EAN or UPC barcodes. Other formats will ignore this.
-        /// Maps to an {@code int[]} of the allowed extension lengths, for example [2], [5], or [2, 5].
+        /// Takes the allowed extension lengths, for example 2, 5, or both.
         /// If it is optional to have an extension, do not set this hint. If this is set,
         /// and a UPC or EAN barcode is found but an extension is not, then no result will be returned
         /// at all.
@@ -175,19 +175,15 @@ enum Commands {
         #[arg(long, verbatim_doc_comment)]
         margin: Option<String>,
 
-        /**
-         Specifies whether to use compact mode for PDF417.
-        */
+        /// Specifies whether to use compact mode for PDF417.
         #[arg(long)]
         pdf_417_compact: Option<bool>,
 
-        /**
-         Specifies what compaction mode to use for PDF417
-         AUTO = 0,
-         TEXT = 1,
-         BYTE = 2,
-         NUMERIC = 3
-        */
+        /// Specifies what compaction mode to use for PDF417
+        /// AUTO = 0,
+        /// TEXT = 1,
+        /// BYTE = 2,
+        /// NUMERIC = 3
         #[arg(long)]
         pdf_417_compaction: Option<String>,
 
@@ -206,9 +202,7 @@ enum Commands {
         #[arg(long, verbatim_doc_comment)]
         aztec_layers: Option<i32>,
 
-        /**
-         Specifies the exact version of QR code to be encoded.
-        */
+        /// Specifies the exact version of QR code to be encoded.
         #[arg(long)]
         qr_version: Option<String>,
 
@@ -226,9 +220,7 @@ enum Commands {
         #[arg(long, verbatim_doc_comment)]
         qr_compact: Option<bool>,
 
-        /**
-         Specifies whether the data should be encoded to the GS1 standard/
-        */
+        /// Specifies whether the data should be encoded to the GS1 standard.
         #[arg(long)]
         gs1_format: Option<bool>,
 
@@ -237,16 +229,12 @@ enum Commands {
         #[arg(long, verbatim_doc_comment)]
         force_code_set: Option<String>,
 
-        /**
-         Forces C40 encoding for data-matrix. This
-        */
+        /// Forces C40 encoding for Data Matrix.
         #[arg(long)]
         force_c40: Option<bool>,
 
-        /**
-         Specifies whether to use compact mode for Code-128 code.
-         This can yield slightly smaller bar codes.
-        */
+        /// Specifies whether to use compact mode for Code-128 code.
+        /// This can yield slightly smaller bar codes.
         #[arg(long)]
         code_128_compact: Option<bool>,
     },

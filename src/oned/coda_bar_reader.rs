@@ -25,12 +25,9 @@ use crate::{RXingResultMetadataType, RXingResultMetadataValue};
 
 use super::OneDReader;
 
-/**
- * <p>Decodes Codabar barcodes.</p>
- *
- * @author Bas Vijfwinkel
- * @author David Walker
- */
+/// Decodes Codabar barcodes.
+///
+/// Authors: Bas Vijfwinkel, David Walker
 #[derive(OneDReader)]
 pub struct CodaBarReader {
     // Keep some instance variables to avoid reallocations
@@ -247,12 +244,13 @@ impl CodaBarReader {
         Ok(())
     }
 
-    /**
-     * Records the size of all runs of white and black pixels, starting with white.
-     * This is just like recordPattern, except it records all the counters, and
-     * uses our builtin "counters" member for storage.
-     * @param row row to count from
-     */
+    /// Records the size of all runs of white and black pixels, starting with white.
+    /// This is just like recordPattern, except it records all the counters, and
+    /// uses our builtin "counters" member for storage.
+    ///
+    /// # Arguments
+    ///
+    /// - `row`: row to count from
     fn setCounters(&mut self, row: &BitArray) -> Result<()> {
         self.counterLength = 0;
         // Start from the first white bit.

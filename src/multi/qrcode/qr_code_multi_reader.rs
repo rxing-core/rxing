@@ -29,12 +29,9 @@ use crate::{
 
 use super::detector::MultiDetector;
 
-/**
- * This implementation can detect and decode multiple QR Codes in an image.
- *
- * @author Sean Owen
- * @author Hannes Erven
- */
+/// This implementation can detect and decode multiple QR Codes in an image.
+///
+/// Authors: Sean Owen, Hannes Erven
 #[derive(Default)]
 pub struct QRCodeMultiReader(QRCodeReader);
 impl MultipleBarcodeReader for QRCodeMultiReader {
@@ -245,10 +242,7 @@ mod multi_qr_code_test_case {
 
     use super::QRCodeMultiReader;
 
-    /**
-     * Tests {@link QRCodeMultiReader}.
-     */
-
+    /// Tests `QRCodeMultiReader`.
     #[cfg(feature = "image_formats")]
     #[test]
     fn testMultiQRCodes() {

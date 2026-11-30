@@ -22,9 +22,7 @@ use crate::RXingResult;
 
 use super::{ParsedClientResult, ResultParser, URIParsedRXingResult, URIResultParser};
 
-/**
- * @author Sean Owen
- */
+/// Author: Sean Owen
 pub fn parse(result: &RXingResult) -> Option<ParsedClientResult> {
     let rawText = ResultParser::getMassagedText(result);
     if !rawText.starts_with("MEBKM:") {

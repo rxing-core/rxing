@@ -14,9 +14,7 @@
  * limitations under the License.
  */
 
-/**
- * Tests {@link Code128Writer}.
- */
+//! Tests `Code128Writer`.
 
 const FNC1: &str = "11110101110";
 const FNC2: &str = "11110101000";

@@ -26,11 +26,9 @@ use crate::{
     client::result::{ParsedClientResult, ParsedRXingResult, ParsedRXingResultType, ResultParser},
 };
 
-/**
- * Tests {@link EmailAddressParsedRXingResult}.
- *
- * @author Sean Owen
- */
+/// Tests `EmailAddressParsedRXingResult`.
+///
+/// Author: Sean Owen
 
 #[test]
 fn testEmailAddress() {

@@ -26,11 +26,9 @@ use super::{
 
 const QUIET_ZONE_SIZE: i32 = 4;
 
-/**
- * This object renders a QR Code as a BitMatrix 2D array of greyscale values.
- *
- * @author dswitkin@google.com (Daniel Switkin)
- */
+/// This object renders a QR Code as a BitMatrix 2D array of greyscale values.
+///
+/// Author: dswitkin@google.com (Daniel Switkin)
 #[derive(Default)]
 pub struct QRCodeWriter; // {
 

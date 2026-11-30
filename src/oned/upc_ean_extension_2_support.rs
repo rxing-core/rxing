@@ -25,9 +25,7 @@ use crate::{
 
 use super::{STAND_IN, UPCEANReader};
 
-/**
- * @see UPCEANExtension5Support
- */
+/// See also: `UPCEANExtension5Support`
 #[derive(Default)]
 pub struct UPCEANExtension2Support {
     decodeMiddleCounters: [u32; 4],
@@ -116,11 +114,12 @@ impl UPCEANExtension2Support {
         Ok(rowOffset as u32)
     }
 
-    /**
-     * @param raw raw content of extension
-     * @return formatted interpretation of raw content as a {@link Map} mapping
-     *  one {@link RXingResultMetadataType} to appropriate value, or {@code null} if not known
-     */
+    /// # Arguments
+    ///
+    /// - `raw`: raw content of extension
+    ///
+    /// Returns formatted interpretation of raw content as a `Map` mapping one
+    /// `RXingResultMetadataType` to appropriate value, or `null` if not known.
     fn parseExtensionString(
         raw: &str,
     ) -> Option<HashMap<RXingResultMetadataType, RXingResultMetadataValue>> {

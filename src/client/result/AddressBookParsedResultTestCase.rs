@@ -14,6 +14,10 @@
  * limitations under the License.
  */
 
+//! Tests `AddressBookParsedRXingResult`.
+//!
+//! Author: Sean Owen
+
 // package com.google.zxing.client.result;
 
 // import com.google.zxing.BarcodeFormat;
@@ -21,11 +25,6 @@
 // import org.junit.Assert;
 // import org.junit.Test;
 
-/**
- * Tests {@link AddressBookParsedRXingResult}.
- *
- * @author Sean Owen
- */
 // public final class AddressBookParsedRXingResultTestCase extends Assert {
 use crate::{
     BarcodeFormat, RXingResult,

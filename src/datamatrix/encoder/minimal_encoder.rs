@@ -25,41 +25,39 @@ use super::{SymbolShapeHint, high_level_encoder};
 
 const ISO_8859_1_ENCODER: CharacterSet = CharacterSet::ISO8859_1;
 
-/**
- * Encoder that encodes minimally
- *
- * Algorithm:
- *
- * Uses Dijkstra to produce mathematically minimal encodings that are in some cases smaller than the results produced
- * by the algorithm described in annex S in the specification ISO/IEC 16022:200(E). The biggest improvment of this
- * algorithm over that one is the case when the algorithm enters the most inefficient mode, the B256 Mode:: The
- * algorithm from the specification algorithm will exit this mode only if it encounters digits so that arbitrarily
- * inefficient results can be produced if the postfix contains no digits.
- *
- * Multi ECI support and ECI switching:
- *
- * For multi language content the algorithm selects the most compact representation using ECI modes. Note that unlike
- * the compaction algorithm used for QR-Codes, this implementation operates in two stages and therfore is not
- * mathematically optimal. In the first stage, the input string is encoded minimally as a stream of ECI character set
- * selectors and bytes encoded in the selected encoding. In this stage the algorithm might for example decide to
- * encode ocurrences of the characters "\u0150\u015C" (O-double-acute, S-circumflex) in UTF-8 by a single ECI or
- * alternatively by multiple ECIs that switch between IS0-8859-2 and ISO-8859-3 (e.g. in the case that the input
- * contains many * characters from ISO-8859-2 (Latin 2) and few from ISO-8859-3 (Latin 3)).
- * In a second stage this stream of ECIs and bytes is minimally encoded using the various Data Matrix encoding modes.
- * While both stages encode mathematically minimally it is not ensured that the result is mathematically minimal since
- * the size growth for inserting an ECI in the first stage can only be approximated as the first stage does not know
- * in which mode the ECI will occur in the second stage (may, or may not require an extra latch to ASCII depending on
- * the current mode). The reason for this shortcoming are difficulties in implementing it in a straightforward and
- * readable manner.
- *
- * GS1 support
- *
- * FNC1 delimiters can be encoded in the input string by using the FNC1 character specified in the encoding function.
- * When a FNC1 character is specified then a leading FNC1 will be encoded and all ocurrences of delimiter characters
- * while result in FNC1 codewords in the symbol.
- *
- * @author Alex Geller
- */
+/// Encoder that encodes minimally
+///
+/// Algorithm:
+///  Uses Dijkstra to produce mathematically minimal encodings that are in some cases smaller than
+/// the results produced by the algorithm described in annex S in the specification ISO/IEC
+/// 16022:200(E). The biggest improvment of this algorithm over that one is the case when the
+/// algorithm enters the most inefficient mode, the B256 Mode:: The algorithm from the specification
+/// algorithm will exit this mode only if it encounters digits so that arbitrarily inefficient
+/// results can be produced if the postfix contains no digits.
+///
+/// Multi ECI support and ECI switching:
+///  For multi language content the algorithm selects the most compact representation using ECI
+/// modes. Note that unlike the compaction algorithm used for QR-Codes, this implementation operates
+/// in two stages and therfore is not mathematically optimal. In the first stage, the input string
+/// is encoded minimally as a stream of ECI character set selectors and bytes encoded in the
+/// selected encoding. In this stage the algorithm might for example decide to encode ocurrences of
+/// the characters "\u0150\u015C" (O-double-acute, S-circumflex) in UTF-8 by a single ECI or
+/// alternatively by multiple ECIs that switch between IS0-8859-2 and ISO-8859-3 (e.g. in the case
+/// that the input contains many * characters from ISO-8859-2 (Latin 2) and few from ISO-8859-3
+/// (Latin 3)). In a second stage this stream of ECIs and bytes is minimally encoded using the
+/// various Data Matrix encoding modes. While both stages encode mathematically minimally it is not
+/// ensured that the result is mathematically minimal since the size growth for inserting an ECI in
+/// the first stage can only be approximated as the first stage does not know in which mode the ECI
+/// will occur in the second stage (may, or may not require an extra latch to ASCII depending on the
+/// current mode). The reason for this shortcoming are difficulties in implementing it in a
+/// straightforward and readable manner.
+///
+/// GS1 support
+///  FNC1 delimiters can be encoded in the input string by using the FNC1 character specified in the
+/// encoding function. When a FNC1 character is specified then a leading FNC1 will be encoded and
+/// all ocurrences of delimiter characters while result in FNC1 codewords in the symbol.
+///
+/// Author: Alex Geller
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 enum Mode {
@@ -127,29 +125,31 @@ fn isInTextShift2Set(ch: char, fnc1: Option<char>) -> bool {
     isInC40Shift2Set(ch, fnc1)
 }
 
-/**
- * Performs message encoding of a DataMatrix message
- *
- * @param msg the message
- * @return the encoded message (the char values range from 0 to 255)
- */
+/// Performs message encoding of a DataMatrix message
+///
+/// # Arguments
+///
+/// - `msg`: the message
+///
+/// Returns the encoded message (the char values range from 0 to 255).
 pub fn encodeHighLevel(msg: &str) -> Result<String> {
     encodeHighLevelWithDetails(msg, None, None, SymbolShapeHint::FORCE_NONE)
 }
 
-/**
- * Performs message encoding of a DataMatrix message
- *
- * @param msg the message
- * @param priorityCharset The preferred {@link Charset}. When the value of the argument is null, the algorithm
- *   chooses charsets that leads to a minimal representation. Otherwise the algorithm will use the priority
- *   charset to encode any character in the input that can be encoded by it if the charset is among the
- *   supported charsets.
- * @param fnc1 denotes the character in the input that represents the FNC1 character or -1 if this is not a GS1
- *   bar code. If the value is not -1 then a FNC1 is also prepended.
- * @param shape requested shape.
- * @return the encoded message (the char values range from 0 to 255)
- */
+/// Performs message encoding of a DataMatrix message
+///
+/// # Arguments
+///
+/// - `msg`: the message
+/// - `priorityCharset`: The preferred `Charset`. When the value of the argument is null, the
+///   algorithm chooses charsets that leads to a minimal representation. Otherwise the algorithm
+///   will use the priority charset to encode any character in the input that can be encoded by
+///   it if the charset is among the supported charsets.
+/// - `fnc1`: denotes the character in the input that represents the FNC1 character or -1 if
+///   this is not a GS1 bar code. If the value is not -1 then a FNC1 is also prepended.
+/// - `shape`: requested shape.
+///
+/// Returns the encoded message (the char values range from 0 to 255).
 pub fn encodeHighLevelWithDetails(
     msg: &str,
     priorityCharset: Option<CharacterSet>,
@@ -181,20 +181,22 @@ pub fn encodeHighLevelWithDetails(
     // return new String(encode(msg, priorityCharset, fnc1, shape, macroId), StandardCharsets.ISO_8859_1);
 }
 
-/**
- * Encodes input minimally and returns an array of the codewords
- *
- * @param input The string to encode
- * @param priorityCharset The preferred {@link Charset}. When the value of the argument is null, the algorithm
- *   chooses charsets that leads to a minimal representation. Otherwise the algorithm will use the priority
- *   charset to encode any character in the input that can be encoded by it if the charset is among the
- *   supported charsets.
- * @param fnc1 denotes the character in the input that represents the FNC1 character or -1 if this is not a GS1
- *   bar code. If the value is not -1 then a FNC1 is also prepended.
- * @param shape requested shape.
- * @param macroId Prepends the specified macro function in case that a value of 5 or 6 is specified.
- * @return An array of bytes representing the codewords of a minimal encoding.
- */
+/// Encodes input minimally and returns an array of the codewords
+///
+/// # Arguments
+///
+/// - `input`: The string to encode
+/// - `priorityCharset`: The preferred `Charset`. When the value of the argument is null, the
+///   algorithm chooses charsets that leads to a minimal representation. Otherwise the algorithm
+///   will use the priority charset to encode any character in the input that can be encoded by
+///   it if the charset is among the supported charsets.
+/// - `fnc1`: denotes the character in the input that represents the FNC1 character or -1 if
+///   this is not a GS1 bar code. If the value is not -1 then a FNC1 is also prepended.
+/// - `shape`: requested shape.
+/// - `macroId`: Prepends the specified macro function in case that a value of 5 or 6 is
+///   specified.
+///
+/// Returns an array of bytes representing the codewords of a minimal encoding.
 fn encode(
     input: &str,
     priorityCharset: Option<CharacterSet>,
@@ -227,13 +229,12 @@ fn addEdge(edges: &mut [Vec<Option<Arc<Edge>>>], edge: Arc<Edge>) -> Result<()> 
     Ok(())
 }
 
-/** @return the number of words in which the string starting at from can be encoded in c40 or text Mode::
- *  The number of characters encoded is returned in characterLength.
- *  The number of characters encoded is also minimal in the sense that the algorithm stops as soon
- *  as a character encoding fills a C40 word competely (three C40 values). An exception is at the
- *  end of the string where two C40 values are allowed (according to the spec the third c40 value
- *  is filled  with 0 (Shift 1) in this case).
- */
+/// Returns the number of words in which the string starting at from can be encoded in c40 or text
+/// Mode:: The number of characters encoded is returned in characterLength. The number of characters
+/// encoded is also minimal in the sense that the algorithm stops as soon as a character encoding
+/// fills a C40 word competely (three C40 values). An exception is at the end of the string where
+/// two C40 values are allowed (according to the spec the third c40 value is filled  with 0 (Shift
+/// 1) in this case).
 fn getNumberOfC40Words(
     input: Arc<Input>,
     from: u32,
@@ -812,13 +813,13 @@ impl Edge {
         // return  previous == null ? Mode::ASCII : previous.getEndMode();
     }
 
-    /** Returns Mode::ASCII in case that:
-     *  - Mode is EDIFACT and characterLength is less than 4 or the remaining characters can be encoded in at most 2
-     *    ASCII bytes.
-     *  - Mode is C40, TEXT or X12 and the remaining characters can be encoded in at most 1 ASCII byte.
-     *
-     *  Returns mode in all other cases.
-     * */
+    /// Returns `Mode::ASCII` in case that:
+    /// - Mode is EDIFACT and characterLength is less than 4 or the remaining characters can be
+    ///   encoded in at most 2 ASCII bytes.
+    /// - Mode is C40, TEXT or X12 and the remaining characters can be encoded in at most 1 ASCII
+    ///   byte.
+    ///
+    /// Returns mode in all other cases.
     pub fn getEndMode(&self) -> Result<Mode> {
         let mode = self.mode;
         if mode == Mode::Edf {
@@ -852,10 +853,9 @@ impl Edge {
         self.mode
     }
 
-    /** Peeks ahead and returns 1 if the postfix consists of exactly two digits, 2 if the postfix consists of exactly
-     *  two consecutive digits and a non extended character or of 4 digits.
-     *  Returns 0 in any other case
-     **/
+    /// Peeks ahead and returns 1 if the postfix consists of exactly two digits, 2 if the postfix
+    /// consists of exactly two consecutive digits and a non extended character or of 4 digits.
+    /// Returns 0 in any other case
     pub fn getLastASCII(&self) -> Result<u32> {
         let length = self.input.length() as u32;
         let from = self.fromPosition + self.characterLength;
@@ -920,9 +920,8 @@ impl Edge {
         Ok(0)
     }
 
-    /** Returns the capacity in codewords of the smallest symbol that has enough capacity to fit the given minimal
-     * number of codewords.
-     **/
+    /// Returns the capacity in codewords of the smallest symbol that has enough capacity to fit the
+    /// given minimal number of codewords.
     pub fn getMinSymbolSize(&self, minimum: u32) -> u32 {
         match self.input.getShapeHint() {
             SymbolShapeHint::FORCE_SQUARE => {
@@ -953,9 +952,8 @@ impl Edge {
         ALL_CODEWORD_CAPACITIES[ALL_CODEWORD_CAPACITIES.len() - 1]
     }
 
-    /** Returns the remaining capacity in codewords of the smallest symbol that has enough capacity to fit the given
-     * minimal number of codewords.
-     **/
+    /// Returns the remaining capacity in codewords of the smallest symbol that has enough capacity
+    /// to fit the given minimal number of codewords.
     pub fn getCodewordsRemaining(&self, minimum: u32) -> u32 {
         Self::getMinSymbolSize(self, minimum).saturating_sub(minimum)
     }

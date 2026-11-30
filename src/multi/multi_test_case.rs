@@ -23,10 +23,7 @@ use crate::{
 
 use super::{GenericMultipleBarcodeReader, MultipleBarcodeReader};
 
-/**
- * Tests {@link MultipleBarcodeReader}.
- */
-
+/// Tests `MultipleBarcodeReader`.
 #[cfg(feature = "image_formats")]
 #[test]
 fn testMulti() {

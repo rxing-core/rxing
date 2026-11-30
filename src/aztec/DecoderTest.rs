@@ -13,6 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+//! Tests `Decoder`.
+
 // package com.google.zxing.aztec.decoder;
 
 // import com.google.zxing.aztec.encoder.EncoderTest;
@@ -33,10 +36,6 @@ use crate::{
 };
 
 use super::{aztec_detector_result::AztecDetectorRXingResult, decoder};
-
-/**
- * Tests {@link Decoder}.
- */
 
 const NO_POINTS: [Point; 4] = [Point { x: 0.0, y: 0.0 }; 4];
 

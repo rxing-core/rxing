@@ -13,10 +13,9 @@ pub mod coda_bar {
         'C', 'D',
     ];
 
-    /**
-     * These represent the encodings of characters, as patterns of wide and narrow bars. The 7 least-significant bits of
-     * each int correspond to the pattern of wide and narrow, with 1s representing "wide" and 0s representing narrow.
-     */
+    /// These represent the encodings of characters, as patterns of wide and narrow bars. The 7
+    /// least-significant bits of each int correspond to the pattern of wide and narrow, with 1s
+    /// representing "wide" and 0s representing narrow.
     pub const CHARACTER_ENCODINGS: [u32; 20] = [
         0x003, 0x006, 0x009, 0x060, 0x012, 0x042, 0x021, 0x024, 0x030, 0x048, // 0-9
         0x00c, 0x018, 0x045, 0x051, 0x054, 0x015, 0x01A, 0x029, 0x00B, 0x00E, // -$:/.+ABCD
@@ -34,11 +33,9 @@ pub mod coda_bar {
 pub mod code_39 {
     pub const ALPHABET_STRING: &str = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%";
 
-    /**
-     * These represent the encodings of characters, as patterns of wide and narrow bars.
-     * The 9 least-significant bits of each int correspond to the pattern of wide and narrow,
-     * with 1s representing "wide" and 0s representing narrow.
-     */
+    /// These represent the encodings of characters, as patterns of wide and narrow bars.
+    /// The 9 least-significant bits of each int correspond to the pattern of wide and narrow,
+    /// with 1s representing "wide" and 0s representing narrow.
     pub const CHARACTER_ENCODINGS: [u32; 43] = [
         0x034, 0x121, 0x061, 0x160, 0x031, 0x130, 0x070, 0x025, 0x124, 0x064, // 0-9
         0x109, 0x049, 0x148, 0x019, 0x118, 0x058, 0x00D, 0x10C, 0x04C, 0x01C, // A-J
@@ -59,10 +56,8 @@ pub mod code_93 {
         '-', '.', ' ', '$', '/', '+', '%', 'a', 'b', 'c', 'd', '*',
     ];
 
-    /**
-     * These represent the encodings of characters, as patterns of wide and narrow bars.
-     * The 9 least-significant bits of each int correspond to the pattern of wide and narrow.
-     */
+    /// These represent the encodings of characters, as patterns of wide and narrow bars.
+    /// The 9 least-significant bits of each int correspond to the pattern of wide and narrow.
     pub const CHARACTER_ENCODINGS: [u32; 48] = [
         0x114, 0x148, 0x144, 0x142, 0x128, 0x124, 0x122, 0x150, 0x112, 0x10A, // 0-9
         0x1A8, 0x1A4, 0x1A2, 0x194, 0x192, 0x18A, 0x168, 0x164, 0x162, 0x134, // A-J
@@ -223,22 +218,14 @@ pub mod ean_13 {
 }
 
 pub mod upc_ean_shared {
-    /**
-     * Start/end guard pattern.
-     */
+    /// Start/end guard pattern.
     pub const START_END_PATTERN: [u32; 3] = [1, 1, 1];
 
-    /**
-     * Pattern marking the middle of a UPC/EAN pattern, separating the two halves.
-     */
+    /// Pattern marking the middle of a UPC/EAN pattern, separating the two halves.
     pub const MIDDLE_PATTERN: [u32; 5] = [1, 1, 1, 1, 1];
-    /**
-     * end guard pattern.
-     */
+    /// end guard pattern.
     pub const END_PATTERN: [u32; 6] = [1, 1, 1, 1, 1, 1];
-    /**
-     * "Odd", or "L" patterns used to encode UPC/EAN digits.
-     */
+    /// "Odd", or "L" patterns used to encode UPC/EAN digits.
     pub const L_PATTERNS: [[u32; 4]; 10] = [
         [3, 2, 1, 1], // 0
         [2, 2, 2, 1], // 1
@@ -252,9 +239,7 @@ pub mod upc_ean_shared {
         [3, 1, 1, 2], // 9
     ];
 
-    /**
-     * As above but also including the "even", or "G" patterns used to encode UPC/EAN digits.
-     */
+    /// As above but also including the "even", or "G" patterns used to encode UPC/EAN digits.
     pub const L_AND_G_PATTERNS: [[u32; 4]; 20] = {
         let mut new_array = [[0_u32; 4]; 20];
         let mut i = 0;
@@ -282,10 +267,8 @@ pub mod upc_ean_shared {
 }
 
 pub mod upc_e {
-    /**
-     * The pattern that marks the middle, and end, of a UPC-E pattern.
-     * There is no "second half" to a UPC-E barcode.
-     */
+    /// The pattern that marks the middle, and end, of a UPC-E pattern.
+    /// There is no "second half" to a UPC-E barcode.
     pub const MIDDLE_END_PATTERN: [u32; 6] = [1, 1, 1, 1, 1, 1];
 
     // For an UPC-E barcode, the final digit is represented by the parities used
@@ -312,11 +295,9 @@ pub mod upc_e {
     //                0    1    1   0   0    1   == 0x19
     //
 
-    /**
-     * See {@link #L_AND_G_PATTERNS}; these values similarly represent patterns of
-     * even-odd parity encodings of digits that imply both the number system (0 or 1)
-     * used, and the check digit.
-     */
+    /// See `L_AND_G_PATTERNS`; these values similarly represent patterns of
+    /// even-odd parity encodings of digits that imply both the number system (0 or 1)
+    /// used, and the check digit.
     pub const NUMSYS_AND_CHECK_DIGIT_PATTERNS: [[usize; 10]; 2] = [
         [0x38, 0x34, 0x32, 0x31, 0x2C, 0x26, 0x23, 0x2A, 0x29, 0x25],
         [0x07, 0x0B, 0x0D, 0x0E, 0x13, 0x19, 0x1C, 0x15, 0x16, 0x1A],

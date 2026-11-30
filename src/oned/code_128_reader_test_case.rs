@@ -14,12 +14,11 @@
  * limitations under the License.
  */
 
-/**
- * Tests {@link Code128Reader}.
- *
- * Ported from zxing/zxing#2151. rxing does not report reader initialization
- * (FNC3), so the READER_INIT assertions are omitted.
- */
+//! Tests `Code128Reader`.
+//!
+//! Ported from zxing/zxing#2151. rxing does not report reader initialization
+//! (FNC3), so the READER_INIT assertions are omitted.
+
 use crate::{
     BarcodeFormat, DecodeHintValue, DecodeHints, EncodeHintValue, EncodeHints, RXingResult,
     RXingResultMetadataType, RXingResultMetadataValue, Writer,

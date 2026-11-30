@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+//! Authors: Pablo Orduña, University of Deusto (pablo.orduna@deusto.es), Eduardo Castillejo,
+//! University of Deusto (eduardo.castillejo@deusto.es)
+
 /*
  * These authors would like to acknowledge the Spanish Ministry of Industry,
  * Tourism and Trade, for the support in the project TSI020301-2008-2
@@ -27,11 +30,6 @@
 use crate::{common::BitArray, oned::rss::DataCharacterTrait};
 
 use super::ExpandedPair;
-
-/*
- * @author Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
- * @author Eduardo Castillejo, University of Deusto (eduardo.castillejo@deusto.es)
- */
 
 pub fn buildBitArray(pairs: &[ExpandedPair]) -> Option<BitArray> {
     if pairs.is_empty() {
@@ -99,10 +97,8 @@ pub fn buildBitArray(pairs: &[ExpandedPair]) -> Option<BitArray> {
     Some(binary)
 }
 
-/**
- * @author Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
- * @author Eduardo Castillejo, University of Deusto (eduardo.castillejo@deusto.es)
- */
+/// Authors: Pablo Orduña, University of Deusto (pablo.orduna@deusto.es), Eduardo Castillejo,
+/// University of Deusto (eduardo.castillejo@deusto.es)
 #[cfg(test)]
 mod BitArrayBuilderTest {
     use crate::{

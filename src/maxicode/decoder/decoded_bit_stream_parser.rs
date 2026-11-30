@@ -14,6 +14,11 @@
  * limitations under the License.
  */
 
+//! MaxiCodes can encode text or structured information as bits in one of several modes,
+//! with multiple character sets in one code. This class decodes the bits back into text.
+//!
+//! Authors: mike32767, Manuel Kasten
+
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::{
@@ -21,14 +26,6 @@ use crate::{
     common::{DecoderRXingResult, Result},
 };
 use std::sync::LazyLock;
-
-/*
- * <p>MaxiCodes can encode text or structured information as bits in one of several modes,
- * with multiple character sets in one code. This class decodes the bits back into text.</p>
- *
- * @author mike32767
- * @author Manuel Kasten
- */
 
 const SHIFTA: &str = "\u{FFF0}";
 const SHIFTB: &str = "\u{FFF1}";

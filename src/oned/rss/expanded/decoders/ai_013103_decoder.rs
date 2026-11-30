@@ -28,9 +28,7 @@ use crate::common::{BitArray, Result};
 
 use super::{AI01decoder, AI01weightDecoder, AI013x0xDecoder, AbstractExpandedDecoder};
 
-/**
- * @author Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
- */
+/// Author: Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
 pub struct AI013103decoder<'a>(AI013x0xDecoder<'a>);
 
 impl AI01weightDecoder for AI013103decoder<'_> {
@@ -71,9 +69,7 @@ fn checkWeight(weight: u32) -> u32 {
     weight
 }
 
-/**
- * @author Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
- */
+/// Author: Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
 #[cfg(test)]
 mod AI013103DecoderTest {
     use crate::oned::rss::expanded::decoders::abstract_decoder_test_utils::*;

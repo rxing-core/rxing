@@ -23,9 +23,7 @@ use crate::{Exceptions, Point, point};
 
 use super::{BitMatrix, GridSampler, SamplerControl};
 
-/**
- * @author Sean Owen
- */
+/// Author: Sean Owen
 #[derive(Default)]
 pub struct DefaultGridSampler;
 

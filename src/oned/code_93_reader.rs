@@ -28,12 +28,11 @@ use crate::{RXingResultMetadataType, RXingResultMetadataValue};
 
 use crate::oned::oned_constants::code_93::*;
 
-/**
- * <p>Decodes Code 93 barcodes.</p>
- *
- * @author Sean Owen
- * @see Code39Reader
- */
+/// Decodes Code 93 barcodes.
+///
+/// See also: `Code39Reader`
+///
+/// Author: Sean Owen
 #[derive(OneDReader)]
 pub struct Code93Reader {
     decodeRowRXingResult: String,
@@ -335,9 +334,7 @@ impl Code93Reader {
     }
 }
 
-/**
- * @author Daisuke Makiuchi
- */
+/// Author: Daisuke Makiuchi
 #[cfg(test)]
 mod Code93ReaderTestCase {
 

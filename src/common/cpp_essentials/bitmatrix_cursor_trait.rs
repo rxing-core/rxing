@@ -84,13 +84,15 @@ pub trait BitMatrixCursorTrait {
     // 	return res;
     // }
 
-    /**
-     * @brief stepToEdge advances cursor to one step behind the next (or n-th) edge.
-     * @param nth number of edges to pass
-     * @param range max number of steps to take
-     * @param backup whether or not to backup one step so we land in front of the edge
-     * @return number of steps taken or 0 if moved outside of range/image
-     */
+    /// stepToEdge advances cursor to one step behind the next (or n-th) edge.
+    ///
+    /// # Arguments
+    ///
+    /// - `nth`: number of edges to pass
+    /// - `range`: max number of steps to take
+    /// - `backup`: whether or not to backup one step so we land in front of the edge
+    ///
+    /// Returns number of steps taken or 0 if moved outside of range/image.
     fn stepToEdge(&mut self, nth: Option<i32>, range: Option<i32>, backup: Option<bool>) -> i32;
     // fn stepToEdge(&self, int nth = 1, int range = 0, bool backup = false) -> i32
     // {

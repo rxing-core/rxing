@@ -28,11 +28,9 @@ use std::sync::LazyLock;
 static IOQ_MATCHER: LazyLock<Regex> = LazyLock::new(|| Regex::new(IOQ).unwrap());
 static AZ09_MATCHER: LazyLock<Regex> = LazyLock::new(|| Regex::new(AZ09).unwrap());
 
-/**
- * Detects a result that is likely a vehicle identification number.
- *
- * @author Sean Owen
- */
+/// Detects a result that is likely a vehicle identification number.
+///
+/// Author: Sean Owen
 pub fn parse(result: &RXingResult) -> Option<ParsedClientResult> {
     if result.getBarcodeFormat() != &BarcodeFormat::CODE_39 {
         return None;

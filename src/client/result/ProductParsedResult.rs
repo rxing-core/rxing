@@ -18,11 +18,9 @@
 
 use super::{ParsedRXingResult, ParsedRXingResultType};
 
-/**
- * Represents a parsed result that encodes a product by an identifier of some kind.
- *
- * @author dswitkin@google.com (Daniel Switkin)
- */
+/// Represents a parsed result that encodes a product by an identifier of some kind.
+///
+/// Author: dswitkin@google.com (Daniel Switkin)
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct ProductParsedRXingResult {
     product_id: String,

@@ -26,11 +26,9 @@ use super::{
     detector::Detector,
 };
 
-/**
- * This implementation can detect and decode QR Codes in an image.
- *
- * @author Sean Owen
- */
+/// This implementation can detect and decode QR Codes in an image.
+///
+/// Author: Sean Owen
 #[derive(Default)]
 pub struct QRCodeReader;
 // pub struct QRCodeReader;  {
@@ -39,14 +37,15 @@ pub struct QRCodeReader;
 // }
 
 impl Reader for QRCodeReader {
-    /**
-     * Locates and decodes a QR code in an image.
-     *
-     * @return a String representing the content encoded by the QR code
-     * @throws NotFoundException if a QR code cannot be found
-     * @throws FormatException if a QR code cannot be decoded
-     * @throws ChecksumException if error correction fails
-     */
+    /// Locates and decodes a QR code in an image.
+    ///
+    /// Returns a String representing the content encoded by the QR code.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND` if a QR code cannot be found
+    /// - `Exceptions::FORMAT` if a QR code cannot be decoded
+    /// - `Exceptions::CHECKSUM` if error correction fails
     fn decode<B: Binarizer>(&mut self, image: &mut crate::BinaryBitmap<B>) -> Result<RXingResult> {
         self.decode_with_hints(image, &DecodeHints::default())
     }
@@ -75,12 +74,10 @@ impl QRCodeReader {
         Self {}
     }
 
-    /**
-     * This method detects a code in a "pure" image -- that is, pure monochrome image
-     * which contains only an unrotated, unskewed, image of a code, with some white border
-     * around it. This is a specialized method that works exceptionally fast in this special
-     * case.
-     */
+    /// This method detects a code in a "pure" image -- that is, pure monochrome image
+    /// which contains only an unrotated, unskewed, image of a code, with some white border
+    /// around it. This is a specialized method that works exceptionally fast in this special
+    /// case.
     fn extractPureBits(image: &BitMatrix) -> Result<BitMatrix> {
         let leftTopBlack = image.getTopLeftOnBit();
         let rightBottomBlack = image.getBottomRightOnBit();

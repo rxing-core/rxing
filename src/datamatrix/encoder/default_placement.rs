@@ -19,9 +19,7 @@ use crate::common::Result;
 
 const EMPTY_BIT_VAL: u8 = 13;
 
-/**
- * Symbol Character Placement Program. Adapted from Annex M.1 in ISO/IEC 16022:2000(E).
- */
+/// Symbol Character Placement Program. Adapted from Annex M.1 in ISO/IEC 16022:2000(E).
 pub struct DefaultPlacement {
     codewords: String,
     numrows: usize,
@@ -29,13 +27,13 @@ pub struct DefaultPlacement {
     bits: Vec<u8>,
 }
 impl DefaultPlacement {
-    /**
-     * Main constructor
-     *
-     * @param codewords the codewords to place
-     * @param numcols   the number of columns
-     * @param numrows   the number of rows
-     */
+    /// Main constructor
+    ///
+    /// # Arguments
+    ///
+    /// - `codewords`: the codewords to place
+    /// - `numcols`: the number of columns
+    /// - `numrows`: the number of rows
     pub fn new(codewords: String, numcols: usize, numrows: usize) -> Self {
         // this.codewords = codewords;
         // this.numcols = numcols;
@@ -172,13 +170,13 @@ impl DefaultPlacement {
         Ok(())
     }
 
-    /**
-     * Places the 8 bits of a utah-shaped symbol character in ECC200.
-     *
-     * @param row the row
-     * @param col the column
-     * @param pos character position
-     */
+    /// Places the 8 bits of a utah-shaped symbol character in ECC200.
+    ///
+    /// # Arguments
+    ///
+    /// - `row`: the row
+    /// - `col`: the column
+    /// - `pos`: character position
     fn utah(&mut self, row: isize, col: isize, pos: usize) -> Result<()> {
         self.module(row - 2, col - 2, pos, 1)?;
         self.module(row - 2, col - 1, pos, 2)?;

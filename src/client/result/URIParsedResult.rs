@@ -18,11 +18,9 @@
 
 use super::{ParsedRXingResult, ParsedRXingResultType, ResultParser, URIResultParser};
 
-/**
- * A simple result type encapsulating a URI that has no further interpretation.
- *
- * @author Sean Owen
- */
+/// A simple result type encapsulating a URI that has no further interpretation.
+///
+/// Author: Sean Owen
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct URIParsedRXingResult {
     uri: String,
@@ -56,20 +54,17 @@ impl URIParsedRXingResult {
         &self.title
     }
 
-    /**
-     * @return true if the URI contains suspicious patterns that may suggest it intends to
-     *  mislead the user about its true nature
-     * @deprecated see {@link URIRXingResultParser#isPossiblyMaliciousURI(String)}
-     */
+    /// **Deprecated:** see `URIRXingResultParser::isPossiblyMaliciousURI(String)`
+    ///
+    /// Returns true if the URI contains suspicious patterns that may suggest it intends to mislead
+    /// the user about its true nature.
     #[deprecated]
     pub fn is_possibly_malicious_uri(&self) -> bool {
         URIResultParser::is_possibly_malicious_uri(&self.uri)
     }
 
-    /**
-     * Transforms a string that represents a URI into something more proper, by adding or canonicalizing
-     * the protocol.
-     */
+    /// Transforms a string that represents a URI into something more proper, by adding or
+    /// canonicalizing the protocol.
     fn massage_uri(uri: &str) -> String {
         let mut uri = String::from(uri.trim());
         // let protocolEnd = uri.find(':');

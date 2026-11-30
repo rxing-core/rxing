@@ -40,7 +40,7 @@ pub use barcode_format::*;
 #[cfg(feature = "decoders")]
 pub type PointCallback = Arc<dyn Fn(Point) + Send + Sync>;
 
-/** Temporary type to ease refactoring and keep backwards-compatibility */
+/// Temporary type to ease refactoring and keep backwards-compatibility
 #[cfg(feature = "decoders")]
 pub type RXingResultPointCallback = PointCallback;
 

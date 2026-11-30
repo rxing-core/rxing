@@ -57,12 +57,10 @@ fn replace_unescaped_semicolons(input: &str) -> String {
     out
 }
 
-/**
- * Parses contact information formatted according to the VCard (2.1) format. This is not a complete
- * implementation but should parse information as commonly encoded in 2D barcodes.
- *
- * @author Sean Owen
- */
+/// Parses contact information formatted according to the VCard (2.1) format. This is not a complete
+/// implementation but should parse information as commonly encoded in 2D barcodes.
+///
+/// Author: Sean Owen
 pub fn parse(result: &RXingResult) -> Option<ParsedClientResult> {
     // Although we should insist on the raw text ending with "END:VCARD", there's no reason
     // to throw out everything else we parsed just because this was omitted. In fact, Eclair
@@ -413,12 +411,12 @@ fn isLikeVCardDate(value: &str) -> bool {
     value.is_empty() || matches
 }
 
-/**
- * Formats name fields of the form "Public;John;Q.;Reverend;III" into a form like
- * "Reverend John Q. Public III".
- *
- * @param names name values to format, in place
- */
+/// Formats name fields of the form "Public;John;Q.;Reverend;III" into a form like
+/// "Reverend John Q. Public III".
+///
+/// # Arguments
+///
+/// - `names`: name values to format, in place
 fn formatNames(names: &mut Vec<Vec<String>>) {
     for list in names {
         let Some(name_slot) = list.last_mut() else {

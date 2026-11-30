@@ -26,12 +26,10 @@ compile_error!(
     "Either feature 'encoding_rs' or 'legacy_encoding' must be enabled for CharacterSet support. If your intention is to not include CharacterSet support, please enable the 'no_character_set_support' feature."
 );
 
-/**
- * Encapsulates a Character Set ECI, according to "Extended Channel Interpretations" 5.3.1.1
- * of ISO 18004.
- *
- * @author Sean Owen
- */
+/// Encapsulates a Character Set ECI, according to "Extended Channel Interpretations" 5.3.1.1
+/// of ISO 18004.
+///
+/// Author: Sean Owen
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum CharacterSet {
     // Enum name is a Java encoding valid for java.lang and java.io

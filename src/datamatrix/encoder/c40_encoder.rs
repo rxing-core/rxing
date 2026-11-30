@@ -194,12 +194,12 @@ impl C40Encoder {
         Ok(())
     }
 
-    /**
-     * Handle "end of data" situations
-     *
-     * @param context the encoder context
-     * @param buffer  the buffer with the remaining encoded characters
-     */
+    /// Handle "end of data" situations
+    ///
+    /// # Arguments
+    ///
+    /// - `context`: the encoder context
+    /// - `buffer`: the buffer with the remaining encoded characters
     pub fn handleEOD_c40(context: &mut EncoderContext, buffer: &mut String) -> Result<()> {
         let unwritten = (buffer.chars().count() / 3) * 2;
         let rest = buffer.chars().count() % 3;

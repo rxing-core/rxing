@@ -23,12 +23,10 @@ use crate::{
     common::{BitArray, BitMatrix, LineOrientation, Result},
 };
 
-/**
- * This class is the core bitmap class used by ZXing to represent 1 bit data. Reader objects
- * accept a BinaryBitmap and attempt to decode it.
- *
- * @author dswitkin@google.com (Daniel Switkin)
- */
+/// This class is the core bitmap class used by ZXing to represent 1 bit data. Reader objects
+/// accept a BinaryBitmap and attempt to decode it.
+///
+/// Author: dswitkin@google.com (Daniel Switkin)
 pub struct BinaryBitmap<B: Binarizer> {
     binarizer: B,
     pub(crate) matrix: OnceLock<BitMatrix>,
@@ -46,31 +44,32 @@ impl<B: Binarizer> BinaryBitmap<B> {
         }
     }
 
-    /**
-     * @return The width of the bitmap.
-     */
+    /// Returns the width of the bitmap.
     pub fn get_width(&self) -> usize {
         self.binarizer.get_width()
     }
 
-    /**
-     * @return The height of the bitmap.
-     */
+    /// Returns the height of the bitmap.
     pub fn get_height(&self) -> usize {
         self.binarizer.get_height()
     }
 
-    /**
-     * Converts one row of luminance data to 1 bit data. May actually do the conversion, or return
-     * cached data. Callers should assume this method is expensive and call it as seldom as possible.
-     * This method is intended for decoding 1D barcodes and may choose to apply sharpening.
-     *
-     * @param y The row to fetch, which must be in [0, bitmap height)
-     * @param row An optional preallocated array. If null or too small, it will be ignored.
-     *            If used, the Binarizer will call BitArray.clear(). Always use the returned object.
-     * @return The array of bits for this row (true means black).
-     * @throws NotFoundException if row can't be binarized
-     */
+    /// Converts one row of luminance data to 1 bit data. May actually do the conversion, or return
+    /// cached data. Callers should assume this method is expensive and call it as seldom as
+    /// possible. This method is intended for decoding 1D barcodes and may choose to apply
+    /// sharpening.
+    ///
+    /// # Arguments
+    ///
+    /// - `y`: The row to fetch, which must be in \[0, bitmap height)
+    /// - `row`: An optional preallocated array. If null or too small, it will be ignored. If used,
+    ///   the Binarizer will call BitArray.clear(). Always use the returned object.
+    ///
+    /// Returns the array of bits for this row (true means black).
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND` if row can't be binarized
     pub fn get_black_row(&self, y: usize) -> Result<Cow<'_, BitArray>> {
         if self.inverted || self.closed {
             let matrix = self
@@ -112,17 +111,6 @@ impl<B: Binarizer> BinaryBitmap<B> {
         }
     }
 
-    /**
-     * Converts a 2D array of luminance data to 1 bit. As above, assume this method is expensive
-     * and do not call it repeatedly. This method is intended for decoding 2D barcodes and may or
-     * may not apply sharpening. Therefore, a row from this matrix may not be identical to one
-     * fetched using getBlackRow(), so don't mix and match between them.
-     *
-     * Panics if the binarizer cannot be created.
-     *
-     * @return The 2D array of bits for the image (true means black).
-     * @throws NotFoundException if image can't be binarized to make a matrix
-     */
     /// Fallback used when the binarizer cannot produce a matrix at all.
     fn empty_matrix(width: usize, height: usize) -> BitMatrix {
         let w = u32::try_from(width).unwrap_or(0);
@@ -134,11 +122,9 @@ impl<B: Binarizer> BinaryBitmap<B> {
         }
     }
 
-    /**
-     * Mutable access to the black matrix. Copy-on-write: the first call copies
-     * the binarizer's cached matrix into this bitmap so that local mutations
-     * (inversion, morphological closing) never corrupt the binarizer's cache.
-     */
+    /// Mutable access to the black matrix. Copy-on-write: the first call copies
+    /// the binarizer's cached matrix into this bitmap so that local mutations
+    /// (inversion, morphological closing) never corrupt the binarizer's cache.
     pub fn get_black_matrix_mut(&mut self) -> &mut BitMatrix {
         if self.matrix.get().is_none() {
             let built = match self.binarizer.get_black_matrix() {
@@ -150,12 +136,13 @@ impl<B: Binarizer> BinaryBitmap<B> {
         self.matrix.get_mut().expect("populated above")
     }
 
-    /**
-     * Converts a 2D array of luminance data to 1 bit. The matrix is computed
-     * lazily by the binarizer and cached there; this method borrows that cache
-     * directly (no copy) unless this bitmap holds a locally-modified copy
-     * (after `invert()` or `close()`), which then takes precedence.
-     */
+    /// Converts a 2D array of luminance data to 1 bit. The matrix is computed
+    /// lazily by the binarizer and cached there; this method borrows that cache
+    /// directly (no copy) unless this bitmap holds a locally-modified copy
+    /// (after `invert()` or `close()`), which then takes precedence.
+    ///
+    /// This is intended for decoding 2D barcodes and may apply sharpening, so a row of this
+    /// matrix may differ from the one `get_black_row` returns; do not mix the two.
     pub fn get_black_matrix(&self) -> &BitMatrix {
         if let Some(matrix) = self.matrix.get() {
             return matrix;
@@ -179,25 +166,24 @@ impl<B: Binarizer> BinaryBitmap<B> {
         self.inverted = !self.inverted;
     }
 
-    /**
-     * @return Whether this bitmap can be cropped.
-     */
+    /// Returns whether this bitmap can be cropped.
     pub fn is_crop_supported(&self) -> bool {
         self.binarizer.get_luminance_source().is_crop_supported()
     }
 
-    /**
-     * Returns a new object with cropped image data. Implementations may keep a reference to the
-     * original data rather than a copy. Only callable if isCropSupported() is true.
-     *
-     * Panics if the binarizer cannot be created.
-     *
-     * @param left The left coordinate, which must be in [0,getWidth())
-     * @param top The top coordinate, which must be in [0,getHeight())
-     * @param width The width of the rectangle to crop.
-     * @param height The height of the rectangle to crop.
-     * @return A cropped version of this object.
-     */
+    /// Returns a new object with cropped image data. Implementations may keep a reference to the
+    /// original data rather than a copy. Only callable if isCropSupported() is true.
+    ///
+    /// Panics if the binarizer cannot be created.
+    ///
+    /// # Arguments
+    ///
+    /// - `left`: The left coordinate, which must be in \[0,getWidth())
+    /// - `top`: The top coordinate, which must be in \[0,getHeight())
+    /// - `width`: The width of the rectangle to crop.
+    /// - `height`: The height of the rectangle to crop.
+    ///
+    /// Returns a cropped version of this object.
     pub fn crop(&mut self, left: usize, top: usize, width: usize, height: usize) -> Self {
         let newSource = self
             .binarizer
@@ -216,21 +202,17 @@ impl<B: Binarizer> BinaryBitmap<B> {
         cropped
     }
 
-    /**
-     * @return Whether this bitmap supports counter-clockwise rotation.
-     */
+    /// Returns whether this bitmap supports counter-clockwise rotation.
     pub fn is_rotate_supported(&self) -> bool {
         self.binarizer.get_luminance_source().is_rotate_supported()
     }
 
-    /**
-     * Returns a new object with rotated image data by 90 degrees counterclockwise.
-     * Only callable if {@link #isRotateSupported()} is true.
-     *
-     * Panics if the binarizer cannot be created.
-     *
-     * @return A rotated version of this object.
-     */
+    /// Returns a new object with rotated image data by 90 degrees counterclockwise.
+    /// Only callable if `isRotateSupported()` is true.
+    ///
+    /// Panics if the binarizer cannot be created.
+    ///
+    /// Returns a rotated version of this object.
     pub fn rotate_counter_clockwise(&mut self) -> Self {
         let newSource = self
             .binarizer
@@ -249,14 +231,12 @@ impl<B: Binarizer> BinaryBitmap<B> {
         rotated
     }
 
-    /**
-     * Returns a new object with rotated image data by 45 degrees counterclockwise.
-     * Only callable if {@link #isRotateSupported()} is true.
-     *
-     * Panics if the binarizer cannot be created.
-     *
-     * @return A rotated version of this object.
-     */
+    /// Returns a new object with rotated image data by 45 degrees counterclockwise.
+    /// Only callable if `isRotateSupported()` is true.
+    ///
+    /// Panics if the binarizer cannot be created.
+    ///
+    /// Returns a rotated version of this object.
     pub fn rotate_counter_clockwise_45(&self) -> Self {
         let newSource = self
             .binarizer

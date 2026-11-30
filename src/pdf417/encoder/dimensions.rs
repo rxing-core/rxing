@@ -17,11 +17,9 @@
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
-/**
- * Data object to specify the minimum and maximum number of rows and columns for a PDF417 barcode.
- *
- * @author qwandor@google.com (Andrew Walbran)
- */
+/// Data object to specify the minimum and maximum number of rows and columns for a PDF417 barcode.
+///
+/// Author: qwandor@google.com (Andrew Walbran)
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Copy, Clone, Eq, PartialEq, Debug)]
 pub struct Dimensions {

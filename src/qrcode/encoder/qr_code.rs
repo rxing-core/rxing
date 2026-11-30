@@ -20,10 +20,8 @@ use crate::qrcode::common::{ErrorCorrectionLevel, Mode, Version, VersionRef};
 
 use crate::common::cpp_essentials::ByteMatrix;
 
-/**
- * @author satorux@google.com (Satoru Takabayashi) - creator
- * @author dswitkin@google.com (Daniel Switkin) - ported from C++
- */
+/// Authors: satorux@google.com (Satoru Takabayashi) - creator, dswitkin@google.com (Daniel Switkin)
+/// - ported from C++
 #[derive(Debug, Clone)]
 pub struct QRCode {
     // public static final int NUM_MASK_PATTERNS = 8;
@@ -47,9 +45,7 @@ impl QRCode {
         }
     }
 
-    /**
-     * @return the mode. Not relevant if {@link com.google.zxing.EncodeHintType#QR_COMPACT} is selected.
-     */
+    /// Returns the mode. Not relevant if `EncodeHintType::QR_COMPACT` is selected.
     pub fn getMode(&self) -> &Option<Mode> {
         &self.mode
     }

@@ -19,29 +19,32 @@ use crate::{
     common::{BitMatrix, Result},
 };
 
-/**
- * <p>Encapsulates functionality and implementation that is common to one-dimensional barcodes.</p>
- *
- * @author dsbnatut@gmail.com (Kazuki Nishiura)
- */
+/// Encapsulates functionality and implementation that is common to one-dimensional barcodes.
+///
+/// Author: dsbnatut@gmail.com (Kazuki Nishiura)
 pub trait OneDimensionalCodeWriter: Writer {
     // private static final Pattern NUMERIC = Pattern.compile("[0-9]+");
 
-    /**
-     * Encode the contents to boolean array expression of one-dimensional barcode.
-     * Start code and end code should be included in result, and side margins should not be included.
-     *
-     * @param contents barcode contents to encode
-     * @return a {@code boolean[]} of horizontal pixels (false = white, true = black)
-     */
+    /// Encode the contents to boolean array expression of one-dimensional barcode.
+    /// Start code and end code should be included in result, and side margins should not be
+    /// included.
+    ///
+    /// # Arguments
+    ///
+    /// - `contents`: barcode contents to encode
+    ///
+    /// Returns a `boolean[]` of horizontal pixels (false = white, true = black).
     fn encode_oned(&self, contents: &str) -> Result<Vec<bool>>;
 
-    /**
-     * Can be overwritten if the encode requires to read the hints map. Otherwise it defaults to {@code encode}.
-     * @param contents barcode contents to encode
-     * @param hints encoding hints
-     * @return a {@code boolean[]} of horizontal pixels (false = white, true = black)
-     */
+    /// Can be overwritten if the encode requires to read the hints map. Otherwise it defaults to
+    /// `encode`.
+    ///
+    /// # Arguments
+    ///
+    /// - `contents`: barcode contents to encode
+    /// - `hints`: encoding hints
+    ///
+    /// Returns a `boolean[]` of horizontal pixels (false = white, true = black).
     fn encode_oned_with_hints(&self, contents: &str, _hints: &EncodeHints) -> Result<Vec<bool>> {
         self.encode_oned(contents)
     }
@@ -50,9 +53,7 @@ pub trait OneDimensionalCodeWriter: Writer {
         None
     }
 
-    /**
-     * @return a byte array of horizontal pixels (0 = white, 1 = black)
-     */
+    /// Returns a byte array of horizontal pixels (0 = white, 1 = black).
     fn renderRXingResult(
         code: &[bool],
         width: i32,
@@ -93,10 +94,13 @@ pub trait OneDimensionalCodeWriter: Writer {
         Ok(output)
     }
 
-    /**
-     * @param contents string to check for numeric characters
-     * @throws IllegalArgumentException if input contains characters other than digits 0-9.
-     */
+    /// # Arguments
+    ///
+    /// - `contents`: string to check for numeric characters
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::ILLEGAL_ARGUMENT` if input contains characters other than digits 0-9.
     fn checkNumeric(contents: &str) -> Result<()> {
         let is_numeric = contents.chars().all(|c| c.is_ascii_digit());
         if !is_numeric {
@@ -108,13 +112,14 @@ pub trait OneDimensionalCodeWriter: Writer {
         }
     }
 
-    /**
-     * @param target encode black/white pattern into this array
-     * @param pos position to start encoding at in {@code target}
-     * @param pattern lengths of black/white runs to encode
-     * @param startColor starting color - false for white, true for black
-     * @return the number of elements added to target.
-     */
+    /// # Arguments
+    ///
+    /// - `target`: encode black/white pattern into this array
+    /// - `pos`: position to start encoding at in `target`
+    /// - `pattern`: lengths of black/white runs to encode
+    /// - `startColor`: starting color - false for white, true for black
+    ///
+    /// Returns the number of elements added to target.
     fn appendPattern<T: TryInto<usize> + Copy>(
         target: &mut [bool],
         pos: usize,

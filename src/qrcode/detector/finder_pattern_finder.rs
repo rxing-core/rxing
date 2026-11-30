@@ -43,11 +43,11 @@ impl<'a> FinderPatternFinder<'_> {
     pub const MAX_MODULES: u32 = 97; // support up to version 20 for mobile clients
     pub const MAX_SELECTABLE_CENTERS: usize = 64;
 
-    /**
-     * <p>Creates a finder that will search the image for three finder patterns.</p>
-     *
-     * @param image image to search
-     */
+    /// Creates a finder that will search the image for three finder patterns.
+    ///
+    /// # Arguments
+    ///
+    /// - `image`: image to search
     pub fn new(image: &'a BitMatrix) -> FinderPatternFinder<'a> {
         Self::with_callback(image, None)
     }
@@ -192,19 +192,18 @@ impl<'a> FinderPatternFinder<'_> {
         Ok(FinderPatternInfo::new(patternInfo))
     }
 
-    /**
-     * Given a count of black/white/black/white/black pixels just seen and an end position,
-     * figures the location of the center of this run.
-     */
+    /// Given a count of black/white/black/white/black pixels just seen and an end position,
+    /// figures the location of the center of this run.
     fn centerFromEnd(stateCount: &[u32], end: u32) -> f32 {
         (end - stateCount[4] - stateCount[3]) as f32 - ((stateCount[2] as f32) / 2.0)
     }
 
-    /**
-     * @param stateCount count of black/white/black/white/black pixels just read
-     * @return true iff the proportions of the counts is close enough to the 1/1/3/1/1 ratios
-     *         used by finder patterns to be considered a match
-     */
+    /// # Arguments
+    ///
+    /// - `stateCount`: count of black/white/black/white/black pixels just read
+    ///
+    /// Returns true iff the proportions of the counts is close enough to the 1/1/3/1/1 ratios used
+    /// by finder patterns to be considered a match.
     pub fn foundPatternCross(stateCount: &[u32], min_module_size: f64) -> bool {
         let mut totalModuleSize = 0;
         for count in stateCount.iter().take(5) {
@@ -231,11 +230,12 @@ impl<'a> FinderPatternFinder<'_> {
             && (moduleSize - stateCount[4] as f64).abs() < maxVariance
     }
 
-    /**
-     * @param stateCount count of black/white/black/white/black pixels just read
-     * @return true iff the proportions of the counts is close enough to the 1/1/3/1/1 ratios
-     *         used by finder patterns to be considered a match
-     */
+    /// # Arguments
+    ///
+    /// - `stateCount`: count of black/white/black/white/black pixels just read
+    ///
+    /// Returns true iff the proportions of the counts is close enough to the 1/1/3/1/1 ratios used
+    /// by finder patterns to be considered a match.
     pub fn foundPatternDiagonal(stateCount: &[u32], min_module_size: f64) -> bool {
         let mut totalModuleSize = 0;
         for count in stateCount.iter().take(5) {
@@ -282,15 +282,16 @@ impl<'a> FinderPatternFinder<'_> {
         stateCount[4] = 0;
     }
 
-    /**
-     * After a vertical and horizontal scan finds a potential finder pattern, this method
-     * "cross-cross-cross-checks" by scanning down diagonally through the center of the possible
-     * finder pattern to see if the same proportion is detected.
-     *
-     * @param centerI row where a finder pattern was detected
-     * @param centerJ center of the section that appears to cross a finder pattern
-     * @return true if proportions are withing expected limits
-     */
+    /// After a vertical and horizontal scan finds a potential finder pattern, this method
+    /// "cross-cross-cross-checks" by scanning down diagonally through the center of the possible
+    /// finder pattern to see if the same proportion is detected.
+    ///
+    /// # Arguments
+    ///
+    /// - `centerI`: row where a finder pattern was detected
+    /// - `centerJ`: center of the section that appears to cross a finder pattern
+    ///
+    /// Returns true if proportions are withing expected limits.
     fn crossCheckDiagonal(&self, centerI: u32, centerJ: u32) -> bool {
         let mut crossCheckStateCount = [0u32; 5];
 
@@ -352,17 +353,18 @@ impl<'a> FinderPatternFinder<'_> {
         Self::foundPatternDiagonal(&crossCheckStateCount, self.min_module_size)
     }
 
-    /**
-     * <p>After a horizontal scan finds a potential finder pattern, this method
-     * "cross-checks" by scanning down vertically through the center of the possible
-     * finder pattern to see if the same proportion is detected.</p>
-     *
-     * @param startI row where a finder pattern was detected
-     * @param centerJ center of the section that appears to cross a finder pattern
-     * @param maxCount maximum reasonable number of modules that should be
-     * observed in any reading state, based on the results of the horizontal scan
-     * @return vertical center of finder pattern, or {@link Float#NaN} if not found
-     */
+    /// After a horizontal scan finds a potential finder pattern, this method
+    /// "cross-checks" by scanning down vertically through the center of the possible
+    /// finder pattern to see if the same proportion is detected.
+    ///
+    /// # Arguments
+    ///
+    /// - `startI`: row where a finder pattern was detected
+    /// - `centerJ`: center of the section that appears to cross a finder pattern
+    /// - `maxCount`: maximum reasonable number of modules that should be observed in any reading
+    ///   state, based on the results of the horizontal scan
+    ///
+    /// Returns vertical center of finder pattern, or `Float::NaN` if not found.
     fn crossCheckVertical(
         &self,
         startI: u32,
@@ -439,11 +441,9 @@ impl<'a> FinderPatternFinder<'_> {
         }
     }
 
-    /**
-     * <p>Like {@link #crossCheckVertical(int, int, int, int)}, and in fact is basically identical,
-     * except it reads horizontally instead of vertically. This is used to cross-cross
-     * check a vertical cross check and locate the real center of the alignment pattern.</p>
-     */
+    /// Like `crossCheckVertical(int, int, int, int)`, and in fact is basically identical,
+    /// except it reads horizontally instead of vertically. This is used to cross-cross
+    /// check a vertical cross check and locate the real center of the alignment pattern.
     fn crossCheckHorizontal(
         &self,
         startJ: u32,
@@ -527,15 +527,18 @@ impl<'a> FinderPatternFinder<'_> {
         }
     }
 
-    /**
-     * @param stateCount reading state module counts from horizontal scan
-     * @param i row where finder pattern may be found
-     * @param j end of possible finder pattern in row
-     * @param pureBarcode ignored
-     * @return true if a finder pattern candidate was found this time
-     * @deprecated only exists for backwards compatibility
-     * @see #handlePossibleCenter(int[], int, int)
-     */
+    /// **Deprecated:** only exists for backwards compatibility
+    ///
+    /// # Arguments
+    ///
+    /// - `stateCount`: reading state module counts from horizontal scan
+    /// - `i`: row where finder pattern may be found
+    /// - `j`: end of possible finder pattern in row
+    /// - `pureBarcode`: ignored
+    ///
+    /// Returns true if a finder pattern candidate was found this time.
+    ///
+    /// See also: #handlePossibleCenter(int\[\], int, int)
     #[deprecated]
     pub fn handlePossibleCenterWithPureBarcodeFlag(
         &mut self,
@@ -546,24 +549,22 @@ impl<'a> FinderPatternFinder<'_> {
         self.handlePossibleCenter(stateCount, i, j)
     }
 
-    /**
-     * This is called when a horizontal scan finds a possible alignment pattern. It will
-     * cross check with a vertical scan, and if successful, will, ah, cross-cross-check
-     * with another horizontal scan. This is needed primarily to locate the real horizontal
-     * center of the pattern in cases of extreme skew.
-     * And then we cross-cross-cross check with another diagonal scan.
-     *
-     * If that succeeds the finder pattern location is added to a list that tracks
-     * the number of times each location has been nearly-matched as a finder pattern.
-     * Each additional find is more evidence that the location is in fact a finder
-     * pattern center.
-     *
-     * - `stateCount`: module counts from the horizontal scan
-     * - `i`: row where the finder pattern may be found
-     * - `j`: end of the possible finder pattern in the row
-     *
-     * Returns `true` if a finder pattern candidate was found this time.
-     */
+    /// This is called when a horizontal scan finds a possible alignment pattern. It will
+    /// cross check with a vertical scan, and if successful, will, ah, cross-cross-check
+    /// with another horizontal scan. This is needed primarily to locate the real horizontal
+    /// center of the pattern in cases of extreme skew.
+    /// And then we cross-cross-cross check with another diagonal scan.
+    ///
+    /// If that succeeds the finder pattern location is added to a list that tracks
+    /// the number of times each location has been nearly-matched as a finder pattern.
+    /// Each additional find is more evidence that the location is in fact a finder
+    /// pattern center.
+    ///
+    /// - `stateCount`: module counts from the horizontal scan
+    /// - `i`: row where the finder pattern may be found
+    /// - `j`: end of the possible finder pattern in the row
+    ///
+    /// Returns `true` if a finder pattern candidate was found this time.
     pub fn handlePossibleCenter(&mut self, stateCount: &[u32], i: u32, j: u32) -> bool {
         let stateCountTotal =
             stateCount[0] + stateCount[1] + stateCount[2] + stateCount[3] + stateCount[4];
@@ -604,12 +605,9 @@ impl<'a> FinderPatternFinder<'_> {
         false
     }
 
-    /**
-     * @return number of rows we could safely skip during scanning, based on the first
-     *         two finder patterns that have been located. In some cases their position will
-     *         allow us to infer that the third pattern must lie below a certain point farther
-     *         down in the image.
-     */
+    /// Returns number of rows we could safely skip during scanning, based on the first two finder
+    /// patterns that have been located. In some cases their position will allow us to infer that
+    /// the third pattern must lie below a certain point farther down in the image.
     fn findRowSkip(&mut self) -> u32 {
         let max = self.possibleCenters.len();
         if max <= 1 {
@@ -639,11 +637,9 @@ impl<'a> FinderPatternFinder<'_> {
         0
     }
 
-    /**
-     * @return true iff we have found at least 3 finder patterns that have been detected
-     *         at least {@link #CENTER_QUORUM} times each, and, the estimated module size of the
-     *         candidates is "pretty similar"
-     */
+    /// Returns true iff we have found at least 3 finder patterns that have been detected at least
+    /// `CENTER_QUORUM` times each, and, the estimated module size of the candidates is "pretty
+    /// similar".
     fn haveMultiplyConfirmedCenters(&self) -> bool {
         let mut confirmedCount = 0;
         let mut totalModuleSize = 0.0;
@@ -669,18 +665,17 @@ impl<'a> FinderPatternFinder<'_> {
         totalDeviation <= 0.05 * totalModuleSize
     }
 
-    /**
-     * Get square of distance between a and b.
-     */
+    /// Get square of distance between a and b.
     fn squaredDistance(a: &FinderPattern, b: &FinderPattern) -> f64 {
         Point::from(a).squaredDistance(Point::from(b)) as f64
     }
 
-    /**
-     * @return the 3 best {@link FinderPattern}s from our list of candidates. The "best" are
-     *         those have similar module size and form a shape closer to a isosceles right triangle.
-     * @throws NotFoundException if 3 such finder patterns do not exist
-     */
+    /// Returns the 3 best `FinderPattern`s from our list of candidates. The "best" are those have
+    /// similar module size and form a shape closer to a isosceles right triangle.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND` if 3 such finder patterns do not exist
     fn selectBestPatterns(&mut self) -> Result<[FinderPattern; 3]> {
         let startSize = self.possibleCenters.len();
         if startSize < 3 {

@@ -18,12 +18,10 @@
 
 use super::{ParsedRXingResult, ParsedRXingResultType};
 
-/**
- * Represents a parsed result that encodes a geographic coordinate, with latitude,
- * longitude and altitude.
- *
- * @author Sean Owen
- */
+/// Represents a parsed result that encodes a geographic coordinate, with latitude,
+/// longitude and altitude.
+///
+/// Author: Sean Owen
 #[derive(Debug)]
 pub struct GeoParsedRXingResult {
     latitude: f64,
@@ -89,30 +87,22 @@ impl GeoParsedRXingResult {
         result
     }
 
-    /**
-     * @return latitude in degrees
-     */
+    /// Returns latitude in degrees.
     pub fn getLatitude(&self) -> f64 {
         self.latitude
     }
 
-    /**
-     * @return longitude in degrees
-     */
+    /// Returns longitude in degrees.
     pub fn getLongitude(&self) -> f64 {
         self.longitude
     }
 
-    /**
-     * @return altitude in meters. If not specified, in the geo URI, returns 0.0
-     */
+    /// Returns altitude in meters. If not specified, in the geo URI, returns 0.0.
     pub fn getAltitude(&self) -> f64 {
         self.altitude
     }
 
-    /**
-     * @return query string associated with geo URI or null if none exists
-     */
+    /// Returns query string associated with geo URI or null if none exists.
     pub fn getQuery(&self) -> &str {
         &self.query
     }

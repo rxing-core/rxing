@@ -14,6 +14,15 @@
  * limitations under the License.
  */
 
+//! PDF417 error correction implementation.
+//!
+//! This [example](http://en.wikipedia.org/wiki/Reed%E2%80%93Solomon_error_correction#Example)
+//! is quite useful in understanding the algorithm.
+//!
+//! See also: `ReedSolomonDecoder`
+//!
+//! Author: Sean Owen
+
 use crate::{
     Exceptions,
     common::Result,
@@ -26,23 +35,17 @@ use super::ModulusPoly;
 
 const FLD_INTERIOR: ModulusGF<MODULUS> = ModulusGF::new(3);
 
-/*
- * <p>PDF417 error correction implementation.</p>
- *
- * <p>This <a href="http://en.wikipedia.org/wiki/Reed%E2%80%93Solomon_error_correction#Example">example</a>
- * is quite useful in understanding the algorithm.</p>
- *
- * @author Sean Owen
- * @see com.google.zxing.common.reedsolomon.ReedSolomonDecoder
- */
-
-/**
- * @param received received codewords
- * @param numECCodewords number of those codewords used for EC
- * @param erasures location of erasures
- * @return number of errors
- * @throws ChecksumException if errors cannot be corrected, maybe because of too many errors
- */
+/// # Arguments
+///
+/// - `received`: received codewords
+/// - `numECCodewords`: number of those codewords used for EC
+/// - `erasures`: location of erasures
+///
+/// Returns number of errors.
+///
+/// # Errors
+///
+/// - `Exceptions::CHECKSUM` if errors cannot be corrected, maybe because of too many errors
 pub fn decode(received: &mut [u32], numECCodewords: u32, _erasures: &mut [u32]) -> Result<usize> {
     const FIELD: &ModulusGF<MODULUS> = &FLD_INTERIOR;
     let poly = ModulusPoly::new(FIELD, received.to_vec())?;

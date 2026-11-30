@@ -14,16 +14,14 @@
  * limitations under the License.
  */
 
+//! Tests `GenericGFPoly`.
+
 //package com.google.zxing.common.reedsolomon;
 
 //import org.junit.Assert;
 //import org.junit.Test;
 
 use super::{GenericGF, GenericGFPoly};
-
-/**
- * Tests {@link GenericGFPoly}.
- */
 
 //const FIELD: GenericGF = super::QR_CODE_FIELD_256;
 

@@ -22,23 +22,22 @@ use crate::{
 
 use super::{decoder::maxicode_decoder, detector};
 
-/**
- * This implementation can detect and decode a MaxiCode in an image.
- */
+/// This implementation can detect and decode a MaxiCode in an image.
 #[derive(Default)]
 pub struct MaxiCodeReader {
     // private final Decoder decoder = new Decoder();
 }
 
 impl Reader for MaxiCodeReader {
-    /**
-     * Locates and decodes a MaxiCode in an image.
-     *
-     * @return a String representing the content encoded by the MaxiCode
-     * @throws NotFoundException if a MaxiCode cannot be found
-     * @throws FormatException if a MaxiCode cannot be decoded
-     * @throws ChecksumException if error correction fails
-     */
+    /// Locates and decodes a MaxiCode in an image.
+    ///
+    /// Returns a String representing the content encoded by the MaxiCode.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND` if a MaxiCode cannot be found
+    /// - `Exceptions::FORMAT` if a MaxiCode cannot be decoded
+    /// - `Exceptions::CHECKSUM` if error correction fails
     fn decode<B: Binarizer>(
         &mut self,
         image: &mut crate::BinaryBitmap<B>,
@@ -46,14 +45,15 @@ impl Reader for MaxiCodeReader {
         self.decode_with_hints(image, &DecodeHints::default())
     }
 
-    /**
-     * Locates and decodes a MaxiCode in an image.
-     *
-     * @return a String representing the content encoded by the MaxiCode
-     * @throws NotFoundException if a MaxiCode cannot be found
-     * @throws FormatException if a MaxiCode cannot be decoded
-     * @throws ChecksumException if error correction fails
-     */
+    /// Locates and decodes a MaxiCode in an image.
+    ///
+    /// Returns a String representing the content encoded by the MaxiCode.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND` if a MaxiCode cannot be found
+    /// - `Exceptions::FORMAT` if a MaxiCode cannot be decoded
+    /// - `Exceptions::CHECKSUM` if error correction fails
     fn decode_with_hints<B: Binarizer>(
         &mut self,
         image: &mut crate::BinaryBitmap<B>,
@@ -77,12 +77,10 @@ impl MaxiCodeReader {
     pub const MATRIX_WIDTH: u32 = 30;
     pub const MATRIX_HEIGHT: u32 = 33;
 
-    /**
-     * This method detects a code in a "pure" image -- that is, pure monochrome image
-     * which contains only an unrotated, unskewed, image of a code, with some white border
-     * around it. This is a specialized method that works exceptionally fast in this special
-     * case.
-     */
+    /// This method detects a code in a "pure" image -- that is, pure monochrome image
+    /// which contains only an unrotated, unskewed, image of a code, with some white border
+    /// around it. This is a specialized method that works exceptionally fast in this special
+    /// case.
     fn extractPureBits(image: &BitMatrix) -> Result<BitMatrix> {
         let enclosingRectangleOption = image.getEnclosingRectangle();
         if enclosingRectangleOption.is_none() {

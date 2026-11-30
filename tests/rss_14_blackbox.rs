@@ -19,9 +19,7 @@ use rxing::{BarcodeFormat, MultiFormatReader};
 
 mod common;
 
-/**
- * @author Sean Owen
- */
+/// Author: Sean Owen
 #[cfg(feature = "image_formats")]
 #[test]
 fn rss14_black_box1_test_case() {
@@ -38,9 +36,7 @@ fn rss14_black_box1_test_case() {
     tester.test_black_box()
 }
 
-/**
- * @author Sean Owen
- */
+/// Author: Sean Owen
 #[cfg(feature = "image_formats")]
 #[test]
 fn rss14_black_box2_test_case() {

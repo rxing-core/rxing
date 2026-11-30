@@ -25,9 +25,7 @@ use super::{
 
 const ADJUST_ROW_NUMBER_SKIP: u32 = 2;
 
-/**
- * @author Guenther Grau
- */
+/// Author: Guenther Grau
 pub struct DetectionRXingResult {
     barcodeMetadata: BarcodeMetadata,
     detectionRXingResultColumns: Vec<Option<Box<dyn DetectionRXingResultColumnTrait>>>,
@@ -86,10 +84,9 @@ impl DetectionRXingResult {
     // TODO ensure that no detected codewords with unknown row number are left
     // we should be able to estimate the row height and use it as a hint for the row number
     // we should also fill the rows top to bottom and bottom to top
-    /**
-     * @return number of codewords which don't have a valid row number. Note that the count is not accurate as codewords
-     * will be counted several times. It just serves as an indicator to see when we can stop adjusting row numbers
-     */
+    /// Returns number of codewords which don't have a valid row number. Note that the count is not
+    /// accurate as codewords will be counted several times. It just serves as an indicator to see
+    /// when we can stop adjusting row numbers.
     fn adjustRowNumbers(&mut self) -> u32 {
         let unadjustedCount = self.adjustRowNumbersByRow();
         if unadjustedCount == 0 {
@@ -549,9 +546,7 @@ impl DetectionRXingResult {
         // }
     }
 
-    /**
-     * @return true, if row number was adjusted, false otherwise
-     */
+    /// Returns true, if row number was adjusted, false otherwise.
     fn adjustRowNumber(codeword: &mut Codeword, otherCodeword: &Option<Codeword>) -> bool {
         if let Some(otherCodeword) = otherCodeword {
             if otherCodeword.hasValidRowNumber()

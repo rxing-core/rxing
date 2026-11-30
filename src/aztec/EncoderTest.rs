@@ -14,6 +14,10 @@
  * limitations under the License.
  */
 
+//! Aztec 2D generator unit tests.
+//!
+//! Authors: Rustam Abdullaev, Frank Yellin
+
 use crate::{
     BarcodeFormat, EncodeHints, Point,
     aztec::{aztec_detector_result::AztecDetectorRXingResult, decoder, encoder::HighLevelEncoder},
@@ -28,13 +32,6 @@ use super::{AztecWriter, encoder::aztec_encoder};
 use crate::Writer;
 
 use rand::RngExt;
-
-/**
- * Aztec 2D generator unit tests.
- *
- * @author Rustam Abdullaev
- * @author Frank Yellin
- */
 
 const ISO_8859_1: CharacterSet = CharacterSet::ISO8859_1; //StandardCharsets.ISO_8859_1;
 const UTF_8: CharacterSet = CharacterSet::UTF8; //StandardCharsets.UTF_8;

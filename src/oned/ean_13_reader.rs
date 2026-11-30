@@ -26,13 +26,10 @@ use crate::BarcodeFormat;
 use crate::Exceptions;
 use crate::common::Result;
 
-/**
- * <p>Implements decoding of the EAN-13 format.</p>
- *
- * @author dswitkin@google.com (Daniel Switkin)
- * @author Sean Owen
- * @author alasdair@google.com (Alasdair Mackintosh)
- */
+/// Implements decoding of the EAN-13 format.
+///
+/// Authors: dswitkin@google.com (Daniel Switkin), Sean Owen, alasdair@google.com (Alasdair
+/// Mackintosh)
 #[derive(OneDReader, EANReader, Default)]
 pub struct EAN13Reader;
 impl UPCEANReader for EAN13Reader {
@@ -94,16 +91,19 @@ impl UPCEANReader for EAN13Reader {
     }
 }
 impl EAN13Reader {
-    /**
-     * Based on pattern of odd-even ('L' and 'G') patterns used to encoded the explicitly-encoded
-     * digits in a barcode, determines the implicitly encoded first digit and adds it to the
-     * result string.
-     *
-     * @param resultString string to insert decoded first digit into
-     * @param lgPatternFound int whose bits indicates the pattern of odd/even L/G patterns used to
-     *  encode digits
-     * @throws NotFoundException if first digit cannot be determined
-     */
+    /// Based on pattern of odd-even ('L' and 'G') patterns used to encoded the explicitly-encoded
+    /// digits in a barcode, determines the implicitly encoded first digit and adds it to the
+    /// result string.
+    ///
+    /// # Arguments
+    ///
+    /// - `resultString`: string to insert decoded first digit into
+    /// - `lgPatternFound`: int whose bits indicates the pattern of odd/even L/G patterns used to
+    ///   encode digits
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND` if first digit cannot be determined
     fn determineFirstDigit(resultString: &mut String, lgPatternFound: usize) -> Result<()> {
         for (d, &fde) in FIRST_DIGIT_ENCODINGS.iter().enumerate() {
             // for (int d = 0; d < 10; d++) {

@@ -28,11 +28,9 @@ use crate::{BarcodeFormat, point};
 
 use super::OneDReader;
 
-/**
- * <p>Decodes Telepen barcodes.</p>
- *
- * @author Chris Wood
- */
+/// Decodes Telepen barcodes.
+///
+/// Author: Chris Wood
 #[derive(OneDReader)]
 pub struct TelepenReader {
     // Keep some instance variables to avoid reallocations
@@ -265,12 +263,13 @@ impl TelepenReader {
         }
     }
 
-    /**
-     * Records the size of all runs of white and black pixels, starting with white.
-     * This is just like recordPattern, except it records all the counters, and
-     * uses our builtin "counters" member for storage.
-     * @param row row to count from
-     */
+    /// Records the size of all runs of white and black pixels, starting with white.
+    /// This is just like recordPattern, except it records all the counters, and
+    /// uses our builtin "counters" member for storage.
+    ///
+    /// # Arguments
+    ///
+    /// - `row`: row to count from
     fn setCounters(&mut self, row: &BitArray, minToleratedWidth: u32) -> Result<()> {
         self.counterLength = 0;
 

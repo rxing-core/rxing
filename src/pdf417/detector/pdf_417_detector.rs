@@ -14,6 +14,12 @@
  * limitations under the License.
  */
 
+//! Encapsulates logic that can detect a PDF417 Code in an image, even if the
+//! PDF417 Code is rotated or skewed, or partially obscured.
+//!
+//! Authors: SITA Lab (kevin.osullivan@sita.aero), dswitkin@google.com (Daniel Switkin), Guenther
+//! Grau
+
 use crate::{
     Binarizer, BinaryBitmap, DecodeHints, Exceptions, Point,
     common::{BitMatrix, Result},
@@ -23,15 +29,6 @@ use crate::{
 use std::borrow::Cow;
 
 use super::PDF417DetectorRXingResult;
-
-/*
- * <p>Encapsulates logic that can detect a PDF417 Code in an image, even if the
- * PDF417 Code is rotated or skewed, or partially obscured.</p>
- *
- * @author SITA Lab (kevin.osullivan@sita.aero)
- * @author dswitkin@google.com (Daniel Switkin)
- * @author Guenther Grau
- */
 
 const INDEXES_START_PATTERN: [u32; 4] = [0, 4, 1, 5];
 const INDEXES_STOP_PATTERN: [u32; 4] = [6, 2, 7, 3];
@@ -55,16 +52,20 @@ const ROW_STEP: u32 = 5;
 const BARCODE_MIN_HEIGHT: u32 = 10;
 const ROTATIONS: [u32; 4] = [0, 180, 270, 90];
 
-/**
- * <p>Detects a PDF417 Code in an image. Checks 0, 90, 180, and 270 degree rotations.</p>
- *
- * @param image barcode image to decode
- * @param hints optional hints to detector
- * @param multiple if true, then the image is searched for multiple codes. If false, then at most one code will
- * be found and returned
- * @return {@link PDF417DetectorRXingResult} encapsulating results of detecting a PDF417 code
- * @throws NotFoundException if no PDF417 Code can be found
- */
+/// Detects a PDF417 Code in an image. Checks 0, 90, 180, and 270 degree rotations.
+///
+/// # Arguments
+///
+/// - `image`: barcode image to decode
+/// - `hints`: optional hints to detector
+/// - `multiple`: if true, then the image is searched for multiple codes. If false, then at most
+///   one code will be found and returned
+///
+/// Returns `PDF417DetectorRXingResult` encapsulating results of detecting a PDF417 code.
+///
+/// # Errors
+///
+/// - `Exceptions::NOT_FOUND` if no PDF417 Code can be found
 pub fn detect_with_hints<B: Binarizer>(
     image: &mut BinaryBitmap<B>,
     _hints: &DecodeHints,
@@ -95,12 +96,14 @@ pub fn detect_with_hints<B: Binarizer>(
     ))
 }
 
-/**
- * Applies a rotation to the supplied BitMatrix.
- * @param matrix bit matrix to apply rotation to
- * @param rotation the degrees of rotation to apply
- * @return BitMatrix with applied rotation
- */
+/// Applies a rotation to the supplied BitMatrix.
+///
+/// # Arguments
+///
+/// - `matrix`: bit matrix to apply rotation to
+/// - `rotation`: the degrees of rotation to apply
+///
+/// Returns BitMatrix with applied rotation.
 fn applyRotation(matrix: &'_ BitMatrix, rotation: u32) -> Result<Cow<'_, BitMatrix>> {
     if rotation.is_multiple_of(360) {
         Ok(Cow::Borrowed(matrix))
@@ -111,13 +114,15 @@ fn applyRotation(matrix: &'_ BitMatrix, rotation: u32) -> Result<Cow<'_, BitMatr
     }
 }
 
-/**
- * Detects PDF417 codes in an image. Only checks 0 degree rotation
- * @param multiple if true, then the image is searched for multiple codes. If false, then at most one code will
- * be found and returned
- * @param bitMatrix bit matrix to detect barcodes in
- * @return List of Point arrays containing the coordinates of found barcodes
- */
+/// Detects PDF417 codes in an image. Only checks 0 degree rotation
+///
+/// # Arguments
+///
+/// - `multiple`: if true, then the image is searched for multiple codes. If false, then at most
+///   one code will be found and returned
+/// - `bitMatrix`: bit matrix to detect barcodes in
+///
+/// Returns list of Point arrays containing the coordinates of found barcodes.
 pub fn detect(multiple: bool, bitMatrix: &BitMatrix) -> Option<Vec<[Option<Point>; 8]>> {
     let mut barcodeCoordinates: Vec<[Option<Point>; 8]> = Vec::new();
     let mut row = 0;
@@ -164,21 +169,17 @@ pub fn detect(multiple: bool, bitMatrix: &BitMatrix) -> Option<Vec<[Option<Point
     Some(barcodeCoordinates)
 }
 
-/**
- * Locate the vertices and the codewords area of a black blob using the Start
- * and Stop patterns as locators.
- *
- * @param matrix the scanned barcode image.
- * @return an array containing the vertices:
- *           vertices[0] x, y top left barcode
- *           vertices[1] x, y bottom left barcode
- *           vertices[2] x, y top right barcode
- *           vertices[3] x, y bottom right barcode
- *           vertices[4] x, y top left codeword area
- *           vertices[5] x, y bottom left codeword area
- *           vertices[6] x, y top right codeword area
- *           vertices[7] x, y bottom right codeword area
- */
+/// Locate the vertices and the codewords area of a black blob using the Start
+/// and Stop patterns as locators.
+///
+/// # Arguments
+///
+/// - `matrix`: the scanned barcode image.
+///
+/// Returns an array containing the vertices: vertices\[0\] x, y top left barcode vertices\[1\] x, y
+/// bottom left barcode vertices\[2\] x, y top right barcode vertices\[3\] x, y bottom right barcode
+/// vertices\[4\] x, y top left codeword area vertices\[5\] x, y bottom left codeword area
+/// vertices\[6\] x, y top right codeword area vertices\[7\] x, y bottom right codeword area.
 fn findVertices(matrix: &BitMatrix, startRow: u32, startColumn: u32) -> Option<[Option<Point>; 8]> {
     let height = matrix.getHeight();
     let width = matrix.getWidth();
@@ -301,16 +302,17 @@ fn findRowsWithPattern(
     Some(result)
 }
 
-/**
- * @param matrix row of black/white values to search
- * @param column x position to start search
- * @param row y position to start search
- * @param width the number of pixels to search on this row
- * @param pattern pattern of counts of number of black and white pixels that are
- *                 being searched for as a pattern
- * @param counters array of counters, as long as pattern, to re-use
- * @return start/end horizontal offset of guard pattern, as an array of two ints.
- */
+/// # Arguments
+///
+/// - `matrix`: row of black/white values to search
+/// - `column`: x position to start search
+/// - `row`: y position to start search
+/// - `width`: the number of pixels to search on this row
+/// - `pattern`: pattern of counts of number of black and white pixels that are being searched
+///   for as a pattern
+/// - `counters`: array of counters, as long as pattern, to re-use
+///
+/// Returns start/end horizontal offset of guard pattern, as an array of two ints.
 fn findGuardPattern(
     matrix: &BitMatrix,
     column: u32,
@@ -367,16 +369,17 @@ fn findGuardPattern(
     None
 }
 
-/**
- * Determines how closely a set of observed counts of runs of black/white
- * values matches a given target pattern. This is reported as the ratio of
- * the total variance from the expected pattern proportions across all
- * pattern elements, to the length of the pattern.
- *
- * @param counters observed counters
- * @param pattern expected pattern
- * @return ratio of total variance between counters and pattern compared to total pattern size
- */
+/// Determines how closely a set of observed counts of runs of black/white
+/// values matches a given target pattern. This is reported as the ratio of
+/// the total variance from the expected pattern proportions across all
+/// pattern elements, to the length of the pattern.
+///
+/// # Arguments
+///
+/// - `counters`: observed counters
+/// - `pattern`: expected pattern
+///
+/// Returns ratio of total variance between counters and pattern compared to total pattern size.
 fn patternMatchVariance(counters: &[u32], pattern: &[u32]) -> f64 {
     let numCounters = counters.len();
     let total = counters.iter().take(numCounters).sum::<u32>();

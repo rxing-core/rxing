@@ -18,12 +18,10 @@
 
 use super::{ParsedRXingResult, ParsedRXingResultType, ResultParser};
 
-/**
- * Represents a parsed result that encodes an email message including recipients, subject
- * and body text.
- *
- * @author Sean Owen
- */
+/// Represents a parsed result that encodes an email message including recipients, subject
+/// and body text.
+///
+/// Author: Sean Owen
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct EmailAddressParsedRXingResult {
     tos: Vec<String>,
@@ -76,10 +74,9 @@ impl EmailAddressParsedRXingResult {
         }
     }
 
-    /**
-     * @return first elements of {@link #getTos()} or {@code null} if none
-     * @deprecated use {@link #getTos()}
-     */
+    /// **Deprecated:** use `getTos()`
+    ///
+    /// Returns first elements of `getTos()` or `null` if none.
     #[deprecated]
     pub fn getEmailAddress(&self) -> &str {
         if self.tos.is_empty() {
@@ -110,10 +107,9 @@ impl EmailAddressParsedRXingResult {
         &self.body
     }
 
-    /**
-     * @return "mailto:"
-     * @deprecated without replacement
-     */
+    /// **Deprecated:** without replacement
+    ///
+    /// Returns "mailto:".
     #[deprecated]
     pub fn getMailtoURI() -> &'static str {
         "mailto:"

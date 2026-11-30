@@ -25,91 +25,64 @@ use crate::pdf417::PDF417RXingResultMetadata;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
-/**
- * Represents some type of metadata about the result of the decoding that the decoder
- * wishes to communicate back to the caller.
- *
- * @author Sean Owen
- */
+/// Represents some type of metadata about the result of the decoding that the decoder
+/// wishes to communicate back to the caller.
+///
+/// Author: Sean Owen
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Eq, PartialEq, Hash, Debug, Clone)]
 pub enum RXingResultMetadataType {
-    /**
-     * Unspecified, application-specific metadata. Maps to an unspecified {@link Object}.
-     */
+    /// Unspecified, application-specific metadata. Maps to an unspecified `Object`.
     OTHER,
 
-    /**
-     * Denotes the likely approximate orientation of the barcode in the image. This value
-     * is given as degrees rotated clockwise from the normal, upright orientation.
-     * For example a 1D barcode which was found by reading top-to-bottom would be
-     * said to have orientation "90". This key maps to an {@link Integer} whose
-     * value is in the range [0,360).
-     */
+    /// Denotes the likely approximate orientation of the barcode in the image. This value
+    /// is given as degrees rotated clockwise from the normal, upright orientation.
+    /// For example a 1D barcode which was found by reading top-to-bottom would be
+    /// said to have orientation "90". This key maps to an `Integer` whose
+    /// value is in the range \[0,360).
     ORIENTATION,
 
-    /**
-     * <p>2D barcode formats typically encode text, but allow for a sort of 'byte mode'
-     * which is sometimes used to encode binary data. While {@link RXingResult} makes available
-     * the complete raw bytes in the barcode for these formats, it does not offer the bytes
-     * from the byte segments alone.</p>
-     *
-     * <p>This maps to a {@link java.util.List} of byte arrays corresponding to the
-     * raw bytes in the byte segments in the barcode, in order.</p>
-     */
+    /// 2D barcode formats typically encode text, but allow for a sort of 'byte mode'
+    /// which is sometimes used to encode binary data. While `RXingResult` makes available
+    /// the complete raw bytes in the barcode for these formats, it does not offer the bytes
+    /// from the byte segments alone.
+    ///
+    /// This maps to a `List` of byte arrays corresponding to the
+    /// raw bytes in the byte segments in the barcode, in order.
     BYTE_SEGMENTS,
 
-    /**
-     * Error correction level used, if applicable. The value type depends on the
-     * format, but is typically a String.
-     */
+    /// Error correction level used, if applicable. The value type depends on the
+    /// format, but is typically a String.
     ERROR_CORRECTION_LEVEL,
 
-    /**
-     * For some periodicals, indicates the issue number as an {@link Integer}.
-     */
+    /// For some periodicals, indicates the issue number as an `Integer`.
     ISSUE_NUMBER,
 
-    /**
-     * For some products, indicates the suggested retail price in the barcode as a
-     * formatted {@link String}.
-     */
+    /// For some products, indicates the suggested retail price in the barcode as a
+    /// formatted `String`.
     SUGGESTED_PRICE,
 
-    /**
-     * For some products, the possible country of manufacture as a {@link String} denoting the
-     * ISO country code. Some map to multiple possible countries, like "US/CA".
-     */
+    /// For some products, the possible country of manufacture as a `String` denoting the
+    /// ISO country code. Some map to multiple possible countries, like "US/CA".
     POSSIBLE_COUNTRY,
 
-    /**
-     * For some products, the extension text
-     */
+    /// For some products, the extension text
     UPC_EAN_EXTENSION,
 
-    /**
-     * PDF417-specific metadata
-     */
+    /// PDF417-specific metadata
     #[cfg(feature = "pdf417")]
     PDF417_EXTRA_METADATA,
 
-    /**
-     * If the code format supports structured append and the current scanned code is part of one then the
-     * sequence number is given with it.
-     */
+    /// If the code format supports structured append and the current scanned code is part of one
+    /// then the sequence number is given with it.
     STRUCTURED_APPEND_SEQUENCE,
 
-    /**
-     * If the code format supports structured append and the current scanned code is part of one then the
-     * parity is given with it.
-     */
+    /// If the code format supports structured append and the current scanned code is part of one
+    /// then the parity is given with it.
     STRUCTURED_APPEND_PARITY,
 
-    /**
-     * Barcode Symbology Identifier.
-     * Note: According to the GS1 specification the identifier may have to replace a leading FNC1/GS character
-     * when prepending to the barcode content.
-     */
+    /// Barcode Symbology Identifier. Note: According to the GS1 specification the identifier may
+    /// have to replace a leading FNC1/GS character when prepending to the barcode content.
     SYMBOLOGY_IDENTIFIER,
 
     IS_MIRRORED,
@@ -124,10 +97,8 @@ pub enum RXingResultMetadataType {
     // In a filtered context, what was the final read resolution
     FILTERED_RESOLUTION,
 
-    /**
-     * The symbol is a reader initialization (programming) symbol, meant to configure the
-     * reader rather than carry data for the application. Maps to a bool.
-     */
+    /// The symbol is a reader initialization (programming) symbol, meant to configure the
+    /// reader rather than carry data for the application. Maps to a bool.
     READER_INIT,
 }
 
@@ -171,82 +142,57 @@ impl From<String> for RXingResultMetadataType {
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum RXingResultMetadataValue {
-    /**
-     * Unspecified, application-specific metadata. Maps to an unspecified {@link Object}.
-     */
+    /// Unspecified, application-specific metadata. Maps to an unspecified `Object`.
     OTHER(String),
 
-    /**
-     * Denotes the likely approximate orientation of the barcode in the image. This value
-     * is given as degrees rotated clockwise from the normal, upright orientation.
-     * For example a 1D barcode which was found by reading top-to-bottom would be
-     * said to have orientation "90". This key maps to an {@link Integer} whose
-     * value is in the range [0,360).
-     */
+    /// Denotes the likely approximate orientation of the barcode in the image. This value
+    /// is given as degrees rotated clockwise from the normal, upright orientation.
+    /// For example a 1D barcode which was found by reading top-to-bottom would be
+    /// said to have orientation "90". This key maps to an `Integer` whose
+    /// value is in the range \[0,360).
     Orientation(i32),
 
-    /**
-     * <p>2D barcode formats typically encode text, but allow for a sort of 'byte mode'
-     * which is sometimes used to encode binary data. While {@link RXingResult} makes available
-     * the complete raw bytes in the barcode for these formats, it does not offer the bytes
-     * from the byte segments alone.</p>
-     *
-     * <p>This maps to a {@link java.util.List} of byte arrays corresponding to the
-     * raw bytes in the byte segments in the barcode, in order.</p>
-     */
+    /// 2D barcode formats typically encode text, but allow for a sort of 'byte mode'
+    /// which is sometimes used to encode binary data. While `RXingResult` makes available
+    /// the complete raw bytes in the barcode for these formats, it does not offer the bytes
+    /// from the byte segments alone.
+    ///
+    /// This maps to a `List` of byte arrays corresponding to the
+    /// raw bytes in the byte segments in the barcode, in order.
     ByteSegments(Vec<Vec<u8>>),
 
-    /**
-     * Error correction level used, if applicable. The value type depends on the
-     * format, but is typically a String.
-     */
+    /// Error correction level used, if applicable. The value type depends on the
+    /// format, but is typically a String.
     ErrorCorrectionLevel(String),
 
-    /**
-     * For some periodicals, indicates the issue number as an {@link Integer}.
-     */
+    /// For some periodicals, indicates the issue number as an `Integer`.
     IssueNumber(i32),
 
-    /**
-     * For some products, indicates the suggested retail price in the barcode as a
-     * formatted {@link String}.
-     */
+    /// For some products, indicates the suggested retail price in the barcode as a
+    /// formatted `String`.
     SuggestedPrice(String),
 
-    /**
-     * For some products, the possible country of manufacture as a {@link String} denoting the
-     * ISO country code. Some map to multiple possible countries, like "US/CA".
-     */
+    /// For some products, the possible country of manufacture as a `String` denoting the
+    /// ISO country code. Some map to multiple possible countries, like "US/CA".
     PossibleCountry(String),
 
-    /**
-     * For some products, the extension text
-     */
+    /// For some products, the extension text
     UpcEanExtension(String),
 
-    /**
-     * PDF417-specific metadata
-     */
+    /// PDF417-specific metadata
     #[cfg(feature = "pdf417")]
     Pdf417ExtraMetadata(Arc<PDF417RXingResultMetadata>),
 
-    /**
-     * If the code format supports structured append and the current scanned code is part of one then the
-     * sequence number is given with it.
-     */
+    /// If the code format supports structured append and the current scanned code is part of one
+    /// then the sequence number is given with it.
     StructuredAppendSequence(i32),
 
-    /**
-     * If the code format supports structured append and the current scanned code is part of one then the
-     * parity is given with it.
-     */
+    /// If the code format supports structured append and the current scanned code is part of one
+    /// then the parity is given with it.
     StructuredAppendParity(i32),
 
-    /**
-     * Barcode Symbology Identifier.
-     * Note: According to the GS1 specification the identifier may have to replace a leading FNC1/GS character
-     * when prepending to the barcode content.
-     */
+    /// Barcode Symbology Identifier. Note: According to the GS1 specification the identifier may
+    /// have to replace a leading FNC1/GS character when prepending to the barcode content.
     SymbologyIdentifier(String),
 
     IsMirrored(bool),

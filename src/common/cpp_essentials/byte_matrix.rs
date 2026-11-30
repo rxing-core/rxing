@@ -18,12 +18,10 @@ use std::fmt;
 
 use crate::{Exceptions, common::BitMatrix};
 
-/**
- * JAVAPORT: The original code was a 2D array of ints, but since it only ever gets assigned
- * -1, 0, and 1, I'm going to use less memory and go with bytes.
- *
- * @author dswitkin@google.com (Daniel Switkin)
- */
+/// JAVAPORT: The original code was a 2D array of ints, but since it only ever gets assigned
+/// -1, 0, and 1, I'm going to use less memory and go with bytes.
+///
+/// Author: dswitkin@google.com (Daniel Switkin)
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub struct ByteMatrix {
     bytes: Vec<Vec<u8>>,

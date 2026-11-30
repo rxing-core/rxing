@@ -26,9 +26,7 @@
 
 use super::AI01decoder;
 
-/**
- * @author Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
- */
+/// Author: Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
 pub trait AI01weightDecoder: AI01decoder {
     fn encodeCompressedWeight(&self, buf: &mut String, currentPos: usize, weightSize: u32) {
         let originalWeightNumeric = self

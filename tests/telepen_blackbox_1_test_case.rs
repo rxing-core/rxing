@@ -19,9 +19,7 @@ use rxing::{BarcodeFormat, oned::TelepenReader};
 
 mod common;
 
-/**
- * @author Chris Wood
- */
+/// Author: Chris Wood
 #[cfg(feature = "image_formats")]
 #[test]
 fn telepen_alpha_test_case() {

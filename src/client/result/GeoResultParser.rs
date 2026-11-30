@@ -30,14 +30,11 @@ static GEO_URL: LazyLock<regex::Regex> =
 
 const GEO_URL_PATTERN: &str = "(?i)^geo:([\\-0-9.]+),([\\-0-9.]+)(?:,([\\-0-9.]+))?(?:\\?(.*))?$";
 
-/**
- * Parses a "geo:" URI result, which specifies a location on the surface of
- * the Earth as well as an optional altitude above the surface. See
- * <a href="http://tools.ietf.org/html/draft-mayrhofer-geo-uri-00">
- * http://tools.ietf.org/html/draft-mayrhofer-geo-uri-00</a>.
- *
- * @author Sean Owen
- */
+/// Parses a "geo:" URI result, which specifies a location on the surface of
+/// the Earth as well as an optional altitude above the surface. See
+/// <http://tools.ietf.org/html/draft-mayrhofer-geo-uri-00>.
+///
+/// Author: Sean Owen
 pub fn parse(theRXingResult: &crate::RXingResult) -> Option<super::ParsedClientResult> {
     let rawText = ResultParser::getMassagedText(theRXingResult);
 

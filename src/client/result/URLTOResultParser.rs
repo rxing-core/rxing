@@ -22,13 +22,11 @@ use crate::RXingResult;
 
 use super::{ParsedClientResult, ResultParser, URIParsedRXingResult};
 
-/**
- * Parses the "URLTO" result format, which is of the form "URLTO:[title]:[url]".
- * This seems to be used sometimes, but I am not able to find documentation
- * on its origin or official format?
- *
- * @author Sean Owen
- */
+/// Parses the "URLTO" result format, which is of the form "URLTO:\[title\]:\[url\]".
+/// This seems to be used sometimes, but I am not able to find documentation
+/// on its origin or official format?
+///
+/// Author: Sean Owen
 pub fn parse(result: &RXingResult) -> Option<ParsedClientResult> {
     let rawText = ResultParser::getMassagedText(result);
     if !rawText.starts_with("urlto:") && !rawText.starts_with("URLTO:") {

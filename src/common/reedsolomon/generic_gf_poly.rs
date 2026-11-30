@@ -23,15 +23,13 @@ use crate::common::Result;
 
 use super::{GenericGF, GenericGFRef};
 
-/**
- * <p>Represents a polynomial whose coefficients are elements of a GF.
- * Instances of this class are immutable.</p>
- *
- * <p>Much credit is due to William Rucklidge since portions of this code are an indirect
- * port of his C++ Reed-Solomon implementation.</p>
- *
- * @author Sean Owen
- */
+/// Represents a polynomial whose coefficients are elements of a GF.
+/// Instances of this class are immutable.
+///
+/// Much credit is due to William Rucklidge since portions of this code are an indirect
+/// port of his C++ Reed-Solomon implementation.
+///
+/// Author: Sean Owen
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GenericGFPoly {
     field: GenericGFRef,
@@ -39,15 +37,16 @@ pub struct GenericGFPoly {
 }
 
 impl GenericGFPoly {
-    /**
-     * @param field the {@link GenericGF} instance representing the field to use
-     * to perform computations
-     * @param coefficients coefficients as ints representing elements of GF(size), arranged
-     * from most significant (highest-power term) coefficient to least significant
-     * @throws IllegalArgumentException if argument is null or empty,
-     * or if leading coefficient is 0 and this is not a
-     * constant polynomial (that is, it is not the monomial "0")
-     */
+    /// # Arguments
+    ///
+    /// - `field`: the `GenericGF` instance representing the field to use to perform computations
+    /// - `coefficients`: coefficients as ints representing elements of GF(size), arranged from most
+    ///   significant (highest-power term) coefficient to least significant
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::ILLEGAL_ARGUMENT` if argument is null or empty, or if leading coefficient is
+    ///   0 and this is not a constant polynomial (that is, it is not the monomial "0")
     pub fn new<T: Copy>(field: GenericGFRef, coefficients: &[T]) -> Result<Self>
     where
         i32: From<T>,
@@ -92,30 +91,22 @@ impl GenericGFPoly {
         &self.coefficients
     }
 
-    /**
-     * @return degree of this polynomial
-     */
+    /// Returns degree of this polynomial.
     pub fn getDegree(&self) -> usize {
         self.coefficients.len() - 1
     }
 
-    /**
-     * @return true iff this polynomial is the monomial "0"
-     */
+    /// Returns true iff this polynomial is the monomial "0".
     pub fn isZero(&self) -> bool {
         self.coefficients[0] == 0
     }
 
-    /**
-     * @return coefficient of x^degree term in this polynomial
-     */
+    /// Returns coefficient of x^degree term in this polynomial.
     pub fn getCoefficient(&self, degree: usize) -> i32 {
         self.coefficients[self.coefficients.len() - 1 - degree]
     }
 
-    /**
-     * @return evaluation of this polynomial at a given point
-     */
+    /// Returns evaluation of this polynomial at a given point.
     pub fn evaluateAt(&self, a: usize) -> i32 {
         if a == 0 {
             // Just return the x^0 coefficient

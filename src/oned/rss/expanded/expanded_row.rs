@@ -18,9 +18,7 @@ use std::{fmt::Display, hash::Hash};
 
 use super::ExpandedPair;
 
-/**
- * One row of an RSS Expanded Stacked symbol, consisting of 1+ expanded pairs.
- */
+/// One row of an RSS Expanded Stacked symbol, consisting of 1+ expanded pairs.
 #[derive(Clone)]
 pub struct ExpandedRow {
     pairs: Vec<ExpandedPair>,
@@ -50,9 +48,7 @@ impl ExpandedRow {
 }
 
 impl PartialEq for ExpandedRow {
-    /**
-     * Two rows are equal if they contain the same pairs in the same order.
-     */
+    /// Two rows are equal if they contain the same pairs in the same order.
     fn eq(&self, other: &Self) -> bool {
         self.pairs == other.pairs
     }

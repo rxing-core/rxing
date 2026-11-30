@@ -28,9 +28,7 @@ use crate::common::{BitArray, Result};
 
 use super::{AI01decoder, AbstractExpandedDecoder, GeneralAppIdDecoder};
 
-/**
- * @author Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
- */
+/// Author: Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
 pub struct AI01393xDecoder<'a> {
     information: &'a BitArray,
     general_decoder: GeneralAppIdDecoder<'a>,

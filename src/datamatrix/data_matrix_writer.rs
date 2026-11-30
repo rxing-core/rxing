@@ -31,12 +31,9 @@ use super::encoder::error_correction;
 // make default 0 to match previous behavior
 const MARGINS_SIZE: u32 = 0;
 
-/**
- * This object renders a Data Matrix code as a BitMatrix 2D array of greyscale values.
- *
- * @author dswitkin@google.com (Daniel Switkin)
- * @author Guillaume Le Biller Added to zxing lib.
- */
+/// This object renders a Data Matrix code as a BitMatrix 2D array of greyscale values.
+///
+/// Authors: dswitkin@google.com (Daniel Switkin), Guillaume Le Biller Added to zxing lib.
 #[derive(Default)]
 pub struct DataMatrixWriter;
 
@@ -149,13 +146,14 @@ impl Writer for DataMatrixWriter {
 }
 
 impl DataMatrixWriter {
-    /**
-     * Encode the given symbol info to a bit matrix.
-     *
-     * @param placement  The DataMatrix placement.
-     * @param symbolInfo The symbol info to encode.
-     * @return The bit matrix generated.
-     */
+    /// Encode the given symbol info to a bit matrix.
+    ///
+    /// # Arguments
+    ///
+    /// - `placement`: The DataMatrix placement.
+    /// - `symbolInfo`: The symbol info to encode.
+    ///
+    /// Returns the bit matrix generated.
     fn encodeLowLevel(
         placement: &DefaultPlacement,
         symbolInfo: &SymbolInfo,
@@ -216,14 +214,15 @@ impl DataMatrixWriter {
         Self::convertByteMatrixToBitMatrix(&matrix, width, height, margins)
     }
 
-    /**
-     * Convert the ByteMatrix to BitMatrix.
-     *
-     * @param reqHeight The requested height of the image (in pixels) with the Datamatrix code
-     * @param reqWidth The requested width of the image (in pixels) with the Datamatrix code
-     * @param matrix The input matrix.
-     * @return The output matrix.
-     */
+    /// Convert the ByteMatrix to BitMatrix.
+    ///
+    /// # Arguments
+    ///
+    /// - `reqHeight`: The requested height of the image (in pixels) with the Datamatrix code
+    /// - `reqWidth`: The requested width of the image (in pixels) with the Datamatrix code
+    /// - `matrix`: The input matrix.
+    ///
+    /// Returns the output matrix.
     fn convertByteMatrixToBitMatrix(
         matrix: &ByteMatrix,
         reqWidth: u32,

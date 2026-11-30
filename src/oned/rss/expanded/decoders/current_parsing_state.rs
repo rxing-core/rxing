@@ -30,9 +30,7 @@ enum State {
     IsoIec646,
 }
 
-/**
- * @author Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
- */
+/// Author: Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
 pub struct CurrentParsingState {
     position: usize,
     encoding: State,

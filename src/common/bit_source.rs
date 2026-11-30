@@ -22,15 +22,13 @@ use std::io::{ErrorKind, Read};
 use crate::Exceptions;
 use crate::common::Result;
 
-/**
- * <p>This provides an easy abstraction to read bits at a time from a sequence of bytes, where the
- * number of bits read is not often a multiple of 8.</p>
- *
- * <p>This class is thread-safe but not reentrant -- unless the caller modifies the bytes array
- * it passed in, in which case all bets are off.</p>
- *
- * @author Sean Owen
- */
+/// This provides an easy abstraction to read bits at a time from a sequence of bytes, where the
+/// number of bits read is not often a multiple of 8.
+///
+/// This class is thread-safe but not reentrant -- unless the caller modifies the bytes array
+/// it passed in, in which case all bets are off.
+///
+/// Author: Sean Owen
 pub struct BitSource<'a> {
     bytes: &'a [u8],
     byte_offset: usize,
@@ -38,10 +36,10 @@ pub struct BitSource<'a> {
 }
 
 impl<'a> BitSource<'a> {
-    /**
-     * @param bytes bytes from which this will read bits. Bits will be read from the first byte first.
-     * Bits are read within a byte from most-significant to least-significant bit.
-     */
+    /// # Arguments
+    ///
+    /// - `bytes`: bytes from which this will read bits. Bits will be read from the first byte
+    ///   first. Bits are read within a byte from most-significant to least-significant bit.
     pub const fn new(bytes: &'a [u8]) -> Self {
         BitSource {
             bytes,
@@ -50,23 +48,22 @@ impl<'a> BitSource<'a> {
         }
     }
 
-    /**
-     * @return index of next bit in current byte which would be read by the next call to {@link #readBits(int)}.
-     */
+    /// Returns index of next bit in current byte which would be read by the next call to
+    /// `readBits(int)`.
     pub const fn getBitOffset(&self) -> usize {
         self.bit_offset
     }
 
-    /**
-     * @return index of next byte in input byte array which would be read by the next call to {@link #readBits(int)}.
-     */
+    /// Returns index of next byte in input byte array which would be read by the next call to
+    /// `readBits(int)`.
     pub const fn getByteOffset(&self) -> usize {
         self.byte_offset
     }
 
     /// Reads `numBits` bits and returns them as the least-significant bits of the result.
     ///
-    /// Returns an error if `numBits` is not in `1..=32` or is more than [`available`](Self::available).
+    /// Returns an error if `numBits` is not in `1..=32` or is more than
+    /// [`available`](Self::available).
     pub fn readBits(&mut self, numBits: usize) -> Result<u32> {
         if !(1..=32).contains(&numBits) || numBits > self.available() {
             return Err(Exceptions::illegal_argument_with(numBits.to_string()));
@@ -164,9 +161,7 @@ impl<'a> BitSource<'a> {
         Ok(result)
     }
 
-    /**
-     * @return number of bits that can be read successfully
-     */
+    /// Returns number of bits that can be read successfully.
     pub fn available(&self) -> usize {
         8 * (self.bytes.len() - self.byte_offset) - self.bit_offset
     }

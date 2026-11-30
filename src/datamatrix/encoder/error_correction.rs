@@ -25,16 +25,12 @@ use super::SymbolInfo;
 
 const FACTOR_SIZE: usize = 16;
 
-/**
- * Lookup table which factors to use for which number of error correction codewords.
- * See FACTORS.
- */
+/// Lookup table which factors to use for which number of error correction codewords.
+/// See FACTORS.
 const FACTOR_SETS: [u32; FACTOR_SIZE] =
     [5, 7, 10, 11, 12, 14, 18, 20, 24, 28, 36, 42, 48, 56, 62, 68];
 
-/**
- * Precomputed polynomial factors for ECC 200.
- */
+/// Precomputed polynomial factors for ECC 200.
 const FACTORS: [&[u32]; FACTOR_SIZE] = [
     &[228, 48, 15, 111, 62],
     &[23, 68, 144, 134, 240, 92, 254],
@@ -143,13 +139,14 @@ const ALOG: [u32; 255] = {
 //   }
 // }
 
-/**
- * Creates the ECC200 error correction for an encoded message.
- *
- * @param codewords  the codewords
- * @param symbolInfo information about the symbol to be encoded
- * @return the codewords with interleaved error correction.
- */
+/// Creates the ECC200 error correction for an encoded message.
+///
+/// # Arguments
+///
+/// - `codewords`: the codewords
+/// - `symbolInfo`: information about the symbol to be encoded
+///
+/// Returns the codewords with interleaved error correction.
 pub fn encodeECC200(codewords: &str, symbolInfo: &SymbolInfo) -> Result<String> {
     let codewords: Vec<u8> = codewords.chars().map(|c| c as u8).collect();
 

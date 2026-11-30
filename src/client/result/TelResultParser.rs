@@ -20,11 +20,9 @@
 
 use super::{ParsedClientResult, ResultParser, TelParsedRXingResult};
 
-/**
- * Parses a "tel:" URI result, which specifies a phone number.
- *
- * @author Sean Owen
- */
+/// Parses a "tel:" URI result, which specifies a phone number.
+///
+/// Author: Sean Owen
 pub fn parse(theRXingResult: &crate::RXingResult) -> Option<ParsedClientResult> {
     let rawText = ResultParser::getMassagedText(theRXingResult);
     if !rawText.starts_with("tel:") && !rawText.starts_with("TEL:") {

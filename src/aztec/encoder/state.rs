@@ -23,10 +23,8 @@ use crate::{
 
 use super::{HighLevelEncoder, Token};
 
-/**
- * State represents all information about a sequence necessary to generate the current output.
- * Note that a state is immutable.
- */
+/// State represents all information about a sequence necessary to generate the current output.
+/// Note that a state is immutable.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct State {
     // static final State INITIAL_STATE = new State(Token.EMPTY, HighLevelEncoder.MODE_UPPER, 0, 0);

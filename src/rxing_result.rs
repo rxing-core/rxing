@@ -26,11 +26,9 @@ pub type RXingResultMetaDataDictionary = HashMap<RXingResultMetadataType, RXingR
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
-/**
- * <p>Encapsulates the result of decoding a barcode within an image.</p>
- *
- * @author Sean Owen
- */
+/// Encapsulates the result of decoding a barcode within an image.
+///
+/// Author: Sean Owen
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RXingResult {
@@ -166,33 +164,26 @@ impl RXingResult {
         new_res
     }
 
-    /**
-     * @return raw text encoded by the barcode
-     */
+    /// Returns raw text encoded by the barcode.
     pub fn getText(&self) -> &str {
         &self.text
     }
 
-    /**
-     * @return raw bytes encoded by the barcode, if applicable, otherwise {@code null}
-     */
+    /// Returns raw bytes encoded by the barcode, if applicable, otherwise `null`.
     pub fn getRawBytes(&self) -> &[u8] {
         &self.rawBytes
     }
 
-    /**
-     * @return how many bits of {@link #getRawBytes()} are valid; typically 8 times its length
-     * @since 3.3.0
-     */
+    /// Since: 3.3.0
+    ///
+    /// Returns how many bits of `getRawBytes()` are valid; typically 8 times its length.
     pub fn getNumBits(&self) -> usize {
         self.numBits
     }
 
-    /**
-     * @return points related to the barcode in the image. These are typically points
-     *         identifying finder patterns or the corners of the barcode. The exact meaning is
-     *         specific to the type of barcode that was decoded.
-     */
+    /// Returns points related to the barcode in the image. These are typically points identifying
+    /// finder patterns or the corners of the barcode. The exact meaning is specific to the type of
+    /// barcode that was decoded.
     pub fn getPoints(&self) -> &[Point] {
         &self.resultPoints
     }
@@ -201,28 +192,23 @@ impl RXingResult {
         &mut self.resultPoints
     }
 
-    /** Currently necessary because the external OneDReader proc macro uses it. */
+    /// Currently necessary because the external OneDReader proc macro uses it.
     pub fn getRXingResultPoints(&self) -> &[Point] {
         &self.resultPoints
     }
 
-    /** Currently necessary because the external OneDReader proc macro uses it. */
+    /// Currently necessary because the external OneDReader proc macro uses it.
     pub fn getRXingResultPointsMut(&mut self) -> &mut [Point] {
         &mut self.resultPoints
     }
 
-    /**
-     * @return {@link BarcodeFormat} representing the format of the barcode that was decoded
-     */
+    /// Returns `BarcodeFormat` representing the format of the barcode that was decoded.
     pub fn getBarcodeFormat(&self) -> &BarcodeFormat {
         &self.format
     }
 
-    /**
-     * @return {@link Map} mapping {@link RXingResultMetadataType} keys to values. May be
-     *   {@code null}. This contains optional metadata about what was detected about the barcode,
-     *   like orientation.
-     */
+    /// Returns `Map` mapping `RXingResultMetadataType` keys to values. May be `null`. This contains
+    /// optional metadata about what was detected about the barcode, like orientation.
     pub fn getRXingResultMetadata(&self) -> &RXingResultMetaDataDictionary {
         &self.resultMetadata
     }

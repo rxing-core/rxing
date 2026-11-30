@@ -18,11 +18,9 @@
 
 use super::{ParsedRXingResult, ParsedRXingResultType};
 
-/**
- * Represents a parsed result that encodes a telephone number.
- *
- * @author Sean Owen
- */
+/// Represents a parsed result that encodes a telephone number.
+///
+/// Author: Sean Owen
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct TelParsedRXingResult {
     number: String,

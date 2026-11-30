@@ -25,9 +25,7 @@ use super::encoder::{AztecCode, aztec_encoder};
 // make default 0 to match previous behavior
 const MARGINS_SIZE: u32 = 0;
 
-/**
- * Renders an Aztec code as a {@link BitMatrix}.
- */
+/// Renders an Aztec code as a `BitMatrix`.
 #[derive(Default)]
 pub struct AztecWriter;
 

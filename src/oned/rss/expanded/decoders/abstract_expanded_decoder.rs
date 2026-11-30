@@ -34,11 +34,8 @@ use super::{
     AI013103decoder, AnyAIDecoder, GeneralAppIdDecoder,
 };
 
-/*
- * @author Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
- * @author Eduardo Castillejo, University of Deusto (eduardo.castillejo@deusto.es)
- */
-
+/// Authors: Pablo Orduña, University of Deusto (pablo.orduna@deusto.es), Eduardo Castillejo,
+/// University of Deusto (eduardo.castillejo@deusto.es)
 pub trait AbstractExpandedDecoder {
     // private final BitArray information;
     // private final GeneralAppIdDecoder generalDecoder;

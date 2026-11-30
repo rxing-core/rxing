@@ -61,12 +61,12 @@ impl EdifactEncoder {
     pub fn new() -> Self {
         Self
     }
-    /**
-     * Handle "end of data" situations
-     *
-     * @param context the encoder context
-     * @param buffer  the buffer with the remaining encoded characters
-     */
+    /// Handle "end of data" situations
+    ///
+    /// # Arguments
+    ///
+    /// - `context`: the encoder context
+    /// - `buffer`: the buffer with the remaining encoded characters
     fn handleEOD(context: &mut EncoderContext, buffer: &mut str) -> Result<()> {
         let mut runner = || -> Result<()> {
             let count = buffer.chars().count();

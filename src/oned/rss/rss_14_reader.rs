@@ -26,9 +26,7 @@ use super::{
     AbstractRSSReaderTrait, DataCharacter, DataCharacterTrait, FinderPattern, Pair, rss_utils,
 };
 
-/**
- * Decodes RSS-14, including truncated and stacked variants. See ISO/IEC 24724:2006.
- */
+/// Decodes RSS-14, including truncated and stacked variants. See ISO/IEC 24724:2006.
 #[derive(Default)]
 pub struct RSS14Reader {
     possibleLeftPairs: Vec<Pair>,

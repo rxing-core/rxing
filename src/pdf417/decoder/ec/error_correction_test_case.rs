@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+//! Author: Sean Owen
+
 use rand::RngExt;
 
 use crate::common::Result;
@@ -22,10 +24,6 @@ use super::{
     abstract_error_correction_test_case::{corrupt, getRandom},
     error_correction::decode,
 };
-
-/**
- * @author Sean Owen
- */
 
 const PDF417_TEST: [u32; 48] = [
     48, 901, 56, 141, 627, 856, 330, 69, 244, 900, 852, 169, 843, 895, 852, 895, 913, 154, 845,

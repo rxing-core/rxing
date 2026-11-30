@@ -33,13 +33,10 @@ use std::collections::HashMap;
 
 use super::{ParsedRXingResult, ParsedRXingResultType};
 
-/**
- * Represents a parsed result that encodes extended product information as encoded
- * by the RSS format, like weight, price, dates, etc.
- *
- * @author Antonio Manuel Benjumea Conde, Servinform, S.A.
- * @author Agustín Delgado, Servinform, S.A.
- */
+/// Represents a parsed result that encodes extended product information as encoded
+/// by the RSS format, like weight, price, dates, etc.
+///
+/// Authors: Antonio Manuel Benjumea Conde, Servinform, S.A., Agustín Delgado, Servinform, S.A.
 #[derive(PartialEq, Eq, Debug)]
 pub struct ExpandedProductParsedRXingResult {
     rawText: String,

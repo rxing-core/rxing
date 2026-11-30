@@ -21,12 +21,10 @@ use crate::exceptions::Exceptions;
 
 use super::{ParsedRXingResult, ParsedRXingResultType, ResultParser};
 
-/**
- * Represents a parsed result that encodes contact information, like that in an address book
- * entry.
- *
- * @author Sean Owen
- */
+/// Represents a parsed result that encodes contact information, like that in an address book
+/// entry.
+///
+/// Author: Sean Owen
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct AddressBookParsedRXingResult {
     names: Vec<String>,
@@ -163,12 +161,10 @@ impl AddressBookParsedRXingResult {
         &self.nicknames
     }
 
-    /**
-     * In Japanese, the name is written in kanji, which can have multiple readings. Therefore a hint
-     * is often provided, called furigana, which spells the name phonetically.
-     *
-     * @return The pronunciation of the getNames() field, often in hiragana or katakana.
-     */
+    /// In Japanese, the name is written in kanji, which can have multiple readings. Therefore a
+    /// hint is often provided, called furigana, which spells the name phonetically.
+    ///
+    /// Returns the pronunciation of the getNames() field, often in hiragana or katakana.
     pub fn getPronunciation(&self) -> &str {
         &self.pronunciation
     }
@@ -177,10 +173,8 @@ impl AddressBookParsedRXingResult {
         &self.phone_numbers
     }
 
-    /**
-     * @return optional descriptions of the type of each phone number. It could be like "HOME", but,
-     *  there is no guaranteed or standard format.
-     */
+    /// Returns optional descriptions of the type of each phone number. It could be like "HOME",
+    /// but, there is no guaranteed or standard format.
     pub fn getPhoneTypes(&self) -> &Vec<String> {
         &self.phone_types
     }
@@ -189,10 +183,8 @@ impl AddressBookParsedRXingResult {
         &self.emails
     }
 
-    /**
-     * @return optional descriptions of the type of each e-mail. It could be like "WORK", but,
-     *  there is no guaranteed or standard format.
-     */
+    /// Returns optional descriptions of the type of each e-mail. It could be like "WORK", but,
+    /// there is no guaranteed or standard format.
     pub fn getEmailTypes(&self) -> &Vec<String> {
         &self.email_types
     }
@@ -209,10 +201,8 @@ impl AddressBookParsedRXingResult {
         &self.addresses
     }
 
-    /**
-     * @return optional descriptions of the type of each e-mail. It could be like "WORK", but,
-     *  there is no guaranteed or standard format.
-     */
+    /// Returns optional descriptions of the type of each e-mail. It could be like "WORK", but,
+    /// there is no guaranteed or standard format.
     pub fn getAddressTypes(&self) -> &Vec<String> {
         &self.address_types
     }
@@ -229,16 +219,12 @@ impl AddressBookParsedRXingResult {
         &self.urls
     }
 
-    /**
-     * @return birthday formatted as yyyyMMdd (e.g. 19780917)
-     */
+    /// Returns birthday formatted as yyyyMMdd (e.g. 19780917).
     pub fn getBirthday(&self) -> &str {
         &self.birthday
     }
 
-    /**
-     * @return a location as a latitude/longitude pair
-     */
+    /// Returns a location as a latitude/longitude pair.
     pub fn getGeo(&self) -> &Vec<String> {
         &self.geo
     }

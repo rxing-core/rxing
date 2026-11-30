@@ -30,11 +30,9 @@ use crate::DecodeHints;
 
 use super::{CharacterSet, Eci, string_utils};
 
-/**
- * Class that converts a sequence of ECIs and bytes into a string
- *
- * @author Alex Geller
- */
+/// Class that converts a sequence of ECIs and bytes into a string
+///
+/// Author: Alex Geller
 #[derive(Default, PartialEq, Eq, Debug, Clone)]
 pub struct ECIStringBuilder {
     pub has_eci: bool,
@@ -65,21 +63,21 @@ impl ECIStringBuilder {
         &self.bytes
     }
 
-    /**
-     * Appends {@code value} as a byte value
-     *
-     * @param value character whose lowest byte is to be appended
-     */
+    /// Appends `value` as a byte value
+    ///
+    /// # Arguments
+    ///
+    /// - `value`: character whose lowest byte is to be appended
     pub fn append_char(&mut self, value: char) {
         self.eci_result = None;
         self.bytes.push(value as u8);
     }
 
-    /**
-     * Appends {@code value} as a byte value
-     *
-     * @param value byte to append
-     */
+    /// Appends `value` as a byte value
+    ///
+    /// # Arguments
+    ///
+    /// - `value`: byte to append
     pub fn append_byte(&mut self, value: u8) {
         self.eci_result = None;
         self.bytes.push(value)
@@ -90,11 +88,11 @@ impl ECIStringBuilder {
         self.bytes.extend_from_slice(value)
     }
 
-    /**
-     * Appends the characters in {@code value} as bytes values
-     *
-     * @param value string to append
-     */
+    /// Appends the characters in `value` as bytes values
+    ///
+    /// # Arguments
+    ///
+    /// - `value`: string to append
     pub fn append_string(&mut self, value: &str) {
         if !value.is_ascii() {
             self.append_eci(Eci::UTF8);
@@ -103,21 +101,24 @@ impl ECIStringBuilder {
         self.bytes.extend_from_slice(value.as_bytes());
     }
 
-    /**
-     * Append the string repesentation of {@code value} (short for {@code append(String.valueOf(value))})
-     *
-     * @param value int to append as a string
-     */
+    /// Append the string repesentation of `value` (short for `append(String.valueOf(value))`)
+    ///
+    /// # Arguments
+    ///
+    /// - `value`: int to append as a string
     pub fn append(&mut self, value: i32) {
         self.append_string(&format!("{value}"));
     }
 
-    /**
-     * Appends ECI value to output.
-     *
-     * @param value ECI value to append, as an int
-     * @throws FormatException on invalid ECI value
-     */
+    /// Appends ECI value to output.
+    ///
+    /// # Arguments
+    ///
+    /// - `value`: ECI value to append, as an int
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::FORMAT` on invalid ECI value
     pub fn append_eci(&mut self, eci: Eci) {
         self.eci_result = None;
 
@@ -292,20 +293,19 @@ impl ECIStringBuilder {
         }
     }
 
-    /**
-     * Appends the characters from {@code value} (unlike all other append methods of this class who append bytes)
-     *
-     * @param value characters to append
-     */
+    /// Appends the characters from `value` (unlike all other append methods of this class who
+    /// append bytes)
+    ///
+    /// # Arguments
+    ///
+    /// - `value`: characters to append
     pub fn appendCharacters(&mut self, value: &str) {
         self.append_string(value);
     }
 
-    /**
-     * Short for {@code toString().length()} (if possible, use {@link #isEmpty()} instead)
-     *
-     * @return length of string representation in characters
-     */
+    /// Short for `toString().length()` (if possible, use `isEmpty()` instead)
+    ///
+    /// Returns length of string representation in characters.
     pub fn len(&mut self) -> usize {
         self.bytes.len()
     }
@@ -315,9 +315,7 @@ impl ECIStringBuilder {
         self.bytes.reserve(additional);
     }
 
-    /**
-     * @return true iff nothing has been appended
-     */
+    /// Returns true iff nothing has been appended.
     pub fn is_empty(&mut self) -> bool {
         self.bytes.is_empty()
     }

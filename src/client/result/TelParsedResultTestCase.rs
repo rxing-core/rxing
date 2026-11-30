@@ -14,6 +14,10 @@
  * limitations under the License.
  */
 
+//! Tests `TelParsedRXingResult`.
+//!
+//! Author: Sean Owen
+
 // package com.google.zxing.client.result;
 
 // import com.google.zxing.BarcodeFormat;
@@ -21,11 +25,6 @@
 // import org.junit.Assert;
 // import org.junit.Test;
 
-/**
- * Tests {@link TelParsedRXingResult}.
- *
- * @author Sean Owen
- */
 // public final class TelParsedRXingResultTestCase extends Assert {
 use crate::{
     BarcodeFormat, RXingResult,

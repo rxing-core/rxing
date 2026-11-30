@@ -28,13 +28,11 @@ use super::UPCAReader;
 use super::UPCEReader;
 use super::{OneDReader, UPCEANReader};
 
-/**
- * <p>A reader that can read all available UPC/EAN formats. If a caller wants to try to
- * read all such formats, it is most efficient to use this implementation rather than invoke
- * individual readers.</p>
- *
- * @author Sean Owen
- */
+/// A reader that can read all available UPC/EAN formats. If a caller wants to try to
+/// read all such formats, it is most efficient to use this implementation rather than invoke
+/// individual readers.
+///
+/// Author: Sean Owen
 #[derive(Default)]
 pub struct MultiFormatUPCEANReader {
     possible_formats: HashSet<BarcodeFormat>,

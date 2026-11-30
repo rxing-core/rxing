@@ -18,9 +18,7 @@ use std::hash::Hash;
 
 use crate::{Point, point};
 
-/**
- * Encapsulates an RSS barcode finder pattern, including its start/end position and row.
- */
+/// Encapsulates an RSS barcode finder pattern, including its start/end position and row.
 #[derive(Clone)]
 pub struct FinderPattern {
     value: u32,

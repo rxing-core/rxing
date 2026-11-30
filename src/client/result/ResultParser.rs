@@ -14,6 +14,16 @@
  * limitations under the License.
  */
 
+//! Abstract class representing the result of decoding a barcode, as more than
+//! a String -- as some type of structured data. This might be a subclass which represents
+//! a URL, or an e-mail address. `parseRXingResult(RXingResult)` will turn a raw
+//! decoded string into the most appropriate type of structured representation.
+//!
+//! Thanks to Jeff Griffin for proposing rewrite of these classes that relies less
+//! on exception-based mechanisms during parsing.
+//!
+//! Author: Sean Owen
+
 // package com.google.zxing.client.result;
 
 // import com.google.zxing.RXingResult;
@@ -44,17 +54,6 @@ use super::{
 #[cfg(feature = "oned")]
 use super::ProductResultParser;
 
-/*
- * <p>Abstract class representing the result of decoding a barcode, as more than
- * a String -- as some type of structured data. This might be a subclass which represents
- * a URL, or an e-mail address. {@link #parseRXingResult(RXingResult)} will turn a raw
- * decoded string into the most appropriate type of structured representation.</p>
- *
- * <p>Thanks to Jeff Griffin for proposing rewrite of these classes that relies less
- * on exception-based mechanisms during parsing.</p>
- *
- * @author Sean Owen
- */
 // pub trait RXingResultParser {
 //     // const PARSERS: [&'static str; 20] = [
 //     //     "BookmarkDoCoMoRXingResultParser",

@@ -34,12 +34,10 @@ use crate::pdf417::PDF417Writer;
 #[cfg(feature = "qrcode")]
 use crate::qrcode::QRCodeWriter;
 
-/**
- * This is a factory class which finds the appropriate Writer subclass for the BarcodeFormat
- * requested and encodes the barcode with the supplied contents.
- *
- * @author dswitkin@google.com (Daniel Switkin)
- */
+/// This is a factory class which finds the appropriate Writer subclass for the BarcodeFormat
+/// requested and encodes the barcode with the supplied contents.
+///
+/// Author: dswitkin@google.com (Daniel Switkin)
 #[derive(Default)]
 pub struct MultiFormatWriter;
 

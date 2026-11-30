@@ -14,9 +14,8 @@
  * limitations under the License.
  */
 
-/**
- * Tests {@link VINParsedRXingResult}.
- */
+//! Tests `VINParsedRXingResult`.
+
 // public final class VINParsedRXingResultTestCase extends Assert {
 use crate::{
     BarcodeFormat, RXingResult,

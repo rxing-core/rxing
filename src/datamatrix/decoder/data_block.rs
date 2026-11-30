@@ -19,13 +19,11 @@ use crate::common::Result;
 
 use super::Version;
 
-/**
- * <p>Encapsulates a block of data within a Data Matrix Code. Data Matrix Codes may split their data into
- * multiple blocks, each of which is a unit of data and error-correction codewords. Each
- * is represented by an instance of this class.</p>
- *
- * @author bbrown@google.com (Brian Brown)
- */
+/// Encapsulates a block of data within a Data Matrix Code. Data Matrix Codes may split their data
+/// into multiple blocks, each of which is a unit of data and error-correction codewords. Each is
+/// represented by an instance of this class.
+///
+/// Author: bbrown@google.com (Brian Brown)
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DataBlock {
     numDataCodewords: u32,
@@ -40,16 +38,17 @@ impl DataBlock {
         }
     }
 
-    /**
-     * <p>When Data Matrix Codes use multiple data blocks, they actually interleave the bytes of each of them.
-     * That is, the first byte of data block 1 to n is written, then the second bytes, and so on. This
-     * method will separate the data into original blocks.</p>
-     *
-     * @param rawCodewords bytes as read directly from the Data Matrix Code
-     * @param version version of the Data Matrix Code
-     * @return DataBlocks containing original bytes, "de-interleaved" from representation in the
-     *         Data Matrix Code
-     */
+    /// When Data Matrix Codes use multiple data blocks, they actually interleave the bytes of each
+    /// of them. That is, the first byte of data block 1 to n is written, then the second bytes, and
+    /// so on. This method will separate the data into original blocks.
+    ///
+    /// # Arguments
+    ///
+    /// - `rawCodewords`: bytes as read directly from the Data Matrix Code
+    /// - `version`: version of the Data Matrix Code
+    ///
+    /// Returns dataBlocks containing original bytes, "de-interleaved" from representation in the
+    /// Data Matrix Code.
     pub fn getDataBlocks(
         rawCodewords: &[u8],
         version: &Version,

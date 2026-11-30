@@ -31,11 +31,9 @@ const SHIFT_BITS: usize = super::BIT_FIELD_SHIFT_BITS;
 const LF_NUM: usize = 3; // numerator of load‐factor
 const LF_DEN: usize = 4; // denominator
 
-/**
- * <p>A simple, fast array of bits, represented compactly by an array of ints internally.</p>
- *
- * @author Sean Owen
- */
+/// A simple, fast array of bits, represented compactly by an array of ints internally.
+///
+/// Author: Sean Owen
 #[derive(Debug, Clone)]
 pub struct BitArray {
     bits: Vec<BaseType>,
@@ -131,10 +129,11 @@ impl BitArray {
         }
     }
 
-    /**
-     * @param i bit to get
-     * @return true iff bit i is set
-     */
+    /// # Arguments
+    ///
+    /// - `i`: bit to get
+    ///
+    /// Returns true iff bit i is set.
     pub fn get(&self, i: usize) -> bool {
         (self.bits[i / BASE_BITS] & (1 << (i & SHIFT_BITS))) != 0
     }
@@ -147,43 +146,45 @@ impl BitArray {
         }
     }
 
-    /**
-     * Sets bit i.
-     *
-     * @param i bit to set
-     */
+    /// Sets bit i.
+    ///
+    /// # Arguments
+    ///
+    /// - `i`: bit to set
     pub fn set(&mut self, i: usize) {
         self.reversed = None;
         self.bits[i / BASE_BITS] |= 1 << (i & SHIFT_BITS);
     }
 
-    /**
-     * Sets bit i.
-     *
-     * @param i bit to set
-     */
+    /// Sets bit i.
+    ///
+    /// # Arguments
+    ///
+    /// - `i`: bit to set
     pub fn unset(&mut self, i: usize) {
         self.reversed = None;
         // self.bits[i / BASE_BITS] |= 0 << (i & SHIFT_BITS);
         self.bits[i / BASE_BITS] &= !(1 << (i & SHIFT_BITS));
     }
 
-    /**
-     * Flips bit i.
-     *
-     * @param i bit to set
-     */
+    /// Flips bit i.
+    ///
+    /// # Arguments
+    ///
+    /// - `i`: bit to set
     pub fn flip(&mut self, i: usize) {
         self.reversed = None;
         self.bits[i / BASE_BITS] ^= 1 << (i & SHIFT_BITS);
     }
 
-    /**
-     * @param from first bit to check
-     * @return index of first bit that is set, starting from the given index, or size if none are set
-     *  at or beyond this given index
-     * @see #getNextUnset(int)
-     */
+    /// # Arguments
+    ///
+    /// - `from`: first bit to check
+    ///
+    /// Returns index of first bit that is set, starting from the given index, or size if none are
+    /// set at or beyond this given index.
+    ///
+    /// See also: `#getNextUnset(int)`
     pub fn getNextSet(&self, from: usize) -> usize {
         if from >= self.size {
             return self.size;
@@ -203,11 +204,13 @@ impl BitArray {
         cmp::min(result, self.size)
     }
 
-    /**
-     * @param from index to start looking for unset bit
-     * @return index of next unset bit, or {@code size} if none are unset until the end
-     * @see #getNextSet(int)
-     */
+    /// # Arguments
+    ///
+    /// - `from`: index to start looking for unset bit
+    ///
+    /// Returns index of next unset bit, or `size` if none are unset until the end.
+    ///
+    /// See also: `#getNextSet(int)`
     pub fn getNextUnset(&self, from: usize) -> usize {
         if from >= self.size {
             return self.size;
@@ -227,13 +230,13 @@ impl BitArray {
         cmp::min(result, self.size)
     }
 
-    /**
-     * Sets a block of 32 bits, starting at bit i.
-     *
-     * @param i first bit to set
-     * @param newBits the new value of the next 32 bits. Note again that the least-significant bit
-     * corresponds to bit i, the next-least-significant to i+1, and so on.
-     */
+    /// Sets a block of 32 bits, starting at bit i.
+    ///
+    /// # Arguments
+    ///
+    /// - `i`: first bit to set
+    /// - `newBits`: the new value of the next 32 bits. Note again that the least-significant bit
+    ///   corresponds to bit i, the next-least-significant to i+1, and so on.
     pub fn setBulk(&mut self, i: usize, newBits: BaseType) {
         self.reversed = None;
         let shift = i & SHIFT_BITS;
@@ -245,12 +248,12 @@ impl BitArray {
         self.bits[i / BASE_BITS] = bits;
     }
 
-    /**
-     * Sets a range of bits.
-     *
-     * @param start start of range, inclusive.
-     * @param end end of range, exclusive
-     */
+    /// Sets a range of bits.
+    ///
+    /// # Arguments
+    ///
+    /// - `start`: start of range, inclusive.
+    /// - `end`: end of range, exclusive
     pub fn setRange(&mut self, start: usize, end: usize) -> Result<()> {
         self.reversed = None;
         let mut end = end;
@@ -278,24 +281,28 @@ impl BitArray {
         Ok(())
     }
 
-    /**
-     * Clears all bits (sets to false).
-     */
+    /// Clears all bits (sets to false).
     #[inline]
     pub fn clear(&mut self) {
         self.reversed = None;
         self.bits.fill(0);
     }
 
-    /**
-     * Efficient method to check if a range of bits is set, or not set.
-     *
-     * @param start start of range, inclusive.
-     * @param end end of range, exclusive
-     * @param value if true, checks that bits in range are set, otherwise checks that they are not set
-     * @return true iff all bits are set or not set in range, according to value argument
-     * @throws IllegalArgumentException if end is less than start or the range is not contained in the array
-     */
+    /// Efficient method to check if a range of bits is set, or not set.
+    ///
+    /// # Arguments
+    ///
+    /// - `start`: start of range, inclusive.
+    /// - `end`: end of range, exclusive
+    /// - `value`: if true, checks that bits in range are set, otherwise checks that they are not
+    ///   set
+    ///
+    /// Returns true iff all bits are set or not set in range, according to value argument.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::ILLEGAL_ARGUMENT` if end is less than start or the range is not contained in
+    ///   the array
     pub fn isRange(&self, start: usize, end: usize, value: bool) -> Result<bool> {
         let mut end = end;
         if end < start || end > self.size {
@@ -337,14 +344,14 @@ impl BitArray {
         self.size += 1;
     }
 
-    /**
-     * Appends the least-significant bits, from value, in order from most-significant to
-     * least-significant. For example, appending 6 bits from 0x000001E will append the bits
-     * 0, 1, 1, 1, 1, 0 in that order.
-     *
-     * @param value {@code int} containing bits to append
-     * @param numBits bits from value to append
-     */
+    /// Appends the least-significant bits, from value, in order from most-significant to
+    /// least-significant. For example, appending 6 bits from 0x000001E will append the bits
+    /// 0, 1, 1, 1, 1, 0 in that order.
+    ///
+    /// # Arguments
+    ///
+    /// - `value`: `int` containing bits to append
+    /// - `numBits`: bits from value to append
     pub fn appendBits(&mut self, value: BaseType, num_bits: usize) -> Result<()> {
         self.reversed = None;
         if num_bits > BASE_BITS {
@@ -397,14 +404,13 @@ impl BitArray {
         Ok(())
     }
 
-    /**
-     *
-     * @param bitOffset first bit to start writing
-     * @param array array to write into. Bytes are written most-significant byte first. This is the opposite
-     *  of the internal representation, which is exposed by {@link #getBitArray()}
-     * @param offset position in array to start writing
-     * @param numBytes how many bytes to write
-     */
+    /// # Arguments
+    ///
+    /// - `bitOffset`: first bit to start writing
+    /// - `array`: array to write into. Bytes are written most-significant byte first. This is the
+    ///   opposite of the internal representation, which is exposed by `getBitArray()`
+    /// - `offset`: position in array to start writing
+    /// - `numBytes`: how many bytes to write
     pub fn toBytes(&self, bitOffset: usize, array: &mut [u8], offset: usize, numBytes: usize) {
         let mut bitOffset = bitOffset;
         for i in 0..numBytes {
@@ -420,17 +426,13 @@ impl BitArray {
         }
     }
 
-    /**
-     * @return underlying array of ints. The first element holds the first 32 bits, and the least
-     *         significant bit is bit 0.
-     */
+    /// Returns underlying array of ints. The first element holds the first 32 bits, and the least
+    /// significant bit is bit 0.
     pub fn getBitArray(&self) -> &[BaseType] {
         &self.bits
     }
 
-    /**
-     * Reverses all bits in the array.
-     */
+    /// Reverses all bits in the array.
     pub fn reverse(&mut self) {
         if self.size == 0 {
             return;

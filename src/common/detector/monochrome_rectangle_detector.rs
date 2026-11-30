@@ -23,14 +23,13 @@ use crate::{
     point,
 };
 
-/**
- * <p>A somewhat generic detector that looks for a barcode-like rectangular region within an image.
- * It looks within a mostly white region of an image for a region of black and white, but mostly
- * black. It returns the four corners of the region, as best it can determine.</p>
- *
- * @author Sean Owen
- * @deprecated without replacement since 3.3.0
- */
+/// A somewhat generic detector that looks for a barcode-like rectangular region within an image.
+/// It looks within a mostly white region of an image for a region of black and white, but mostly
+/// black. It returns the four corners of the region, as best it can determine.
+///
+/// **Deprecated:** without replacement since 3.3.0
+///
+/// Author: Sean Owen
 const MAX_MODULES: i32 = 32;
 #[deprecated]
 pub struct MonochromeRectangleDetector<'a> {
@@ -42,16 +41,17 @@ impl<'a> MonochromeRectangleDetector<'_> {
         MonochromeRectangleDetector { image }
     }
 
-    /**
-     * <p>Detects a rectangular region of black and white -- mostly black -- with a region of mostly
-     * white, in an image.</p>
-     *
-     * @return {@link Point}[] describing the corners of the rectangular region. The first and
-     *  last points are opposed on the diagonal, as are the second and third. The first point will be
-     *  the topmost point and the last, the bottommost. The second point will be leftmost and the
-     *  third, the rightmost
-     * @throws NotFoundException if no Data Matrix Code can be found
-     */
+    /// Detects a rectangular region of black and white -- mostly black -- with a region of mostly
+    /// white, in an image.
+    ///
+    /// Returns `Point`\[\] describing the corners of the rectangular region. The first and last
+    /// points are opposed on the diagonal, as are the second and third. The first point will be the
+    /// topmost point and the last, the bottommost. The second point will be leftmost and the third,
+    /// the rightmost.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND` if no Data Matrix Code can be found
     pub fn detect(&self) -> Result<[Point; 4]> {
         let height = self.image.getHeight() as i32;
         let width = self.image.getWidth() as i32;
@@ -129,24 +129,28 @@ impl<'a> MonochromeRectangleDetector<'_> {
         Ok([pointA, pointB, pointC, pointD])
     }
 
-    /**
-     * Attempts to locate a corner of the barcode by scanning up, down, left or right from a center
-     * point which should be within the barcode.
-     *
-     * @param centerX center's x component (horizontal)
-     * @param deltaX same as deltaY but change in x per step instead
-     * @param left minimum value of x
-     * @param right maximum value of x
-     * @param centerY center's y component (vertical)
-     * @param deltaY change in y per step. If scanning up this is negative; down, positive;
-     *  left or right, 0
-     * @param top minimum value of y to search through (meaningless when di == 0)
-     * @param bottom maximum value of y
-     * @param maxWhiteRun maximum run of white pixels that can still be considered to be within
-     *  the barcode
-     * @return a {@link Point} encapsulating the corner that was found
-     * @throws NotFoundException if such a point cannot be found
-     */
+    /// Attempts to locate a corner of the barcode by scanning up, down, left or right from a center
+    /// point which should be within the barcode.
+    ///
+    /// # Arguments
+    ///
+    /// - `centerX`: center's x component (horizontal)
+    /// - `deltaX`: same as deltaY but change in x per step instead
+    /// - `left`: minimum value of x
+    /// - `right`: maximum value of x
+    /// - `centerY`: center's y component (vertical)
+    /// - `deltaY`: change in y per step. If scanning up this is negative; down, positive; left or
+    ///   right, 0
+    /// - `top`: minimum value of y to search through (meaningless when di == 0)
+    /// - `bottom`: maximum value of y
+    /// - `maxWhiteRun`: maximum run of white pixels that can still be considered to be within the
+    ///   barcode
+    ///
+    /// Returns a `Point` encapsulating the corner that was found.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND` if such a point cannot be found
     #[allow(clippy::too_many_arguments)]
     fn findCornerFromCenter(
         &self,
@@ -213,20 +217,22 @@ impl<'a> MonochromeRectangleDetector<'_> {
         Err(Exceptions::NOT_FOUND)
     }
 
-    /**
-     * Computes the start and end of a region of pixels, either horizontally or vertically, that could
-     * be part of a Data Matrix barcode.
-     *
-     * @param fixedDimension if scanning horizontally, this is the row (the fixed vertical location)
-     *  where we are scanning. If scanning vertically it's the column, the fixed horizontal location
-     * @param maxWhiteRun largest run of white pixels that can still be considered part of the
-     *  barcode region
-     * @param minDim minimum pixel location, horizontally or vertically, to consider
-     * @param maxDim maximum pixel location, horizontally or vertically, to consider
-     * @param horizontal if true, we're scanning left-right, instead of up-down
-     * @return int[] with start and end of found range, or null if no such range is found
-     *  (e.g. only white was found)
-     */
+    /// Computes the start and end of a region of pixels, either horizontally or vertically, that
+    /// could be part of a Data Matrix barcode.
+    ///
+    /// # Arguments
+    ///
+    /// - `fixedDimension`: if scanning horizontally, this is the row (the fixed vertical location)
+    ///   where we are scanning. If scanning vertically it's the column, the fixed horizontal
+    ///   location
+    /// - `maxWhiteRun`: largest run of white pixels that can still be considered part of the
+    ///   barcode region
+    /// - `minDim`: minimum pixel location, horizontally or vertically, to consider
+    /// - `maxDim`: maximum pixel location, horizontally or vertically, to consider
+    /// - `horizontal`: if true, we're scanning left-right, instead of up-down
+    ///
+    /// Returns int\[\] with start and end of found range, or null if no such range is found (e.g.
+    /// only white was found).
     fn blackWhiteRange(
         &self,
         fixedDimension: i32,

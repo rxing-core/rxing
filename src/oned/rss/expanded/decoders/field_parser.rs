@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+//! Authors: Pablo Orduña, University of Deusto (pablo.orduna@deusto.es), Eduardo Castillejo,
+//! University of Deusto (eduardo.castillejo@deusto.es)
+
 /*
  * These authors would like to acknowledge the Spanish Ministry of Industry,
  * Tourism and Trade, for the support in the project TSI020301-2008-2
@@ -22,10 +25,6 @@
  * ( http://www.treelogic.com/ ):
  *
  *   http://www.piramidepse.com/
- */
-/**
- * @author Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
- * @author Eduardo Castillejo, University of Deusto (eduardo.castillejo@deusto.es)
  */
 use std::collections::HashMap;
 
@@ -331,10 +330,8 @@ impl DataLength {
     }
 }
 
-/**
- * @author Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
- * @author Eduardo Castillejo, University of Deusto (eduardo.castillejo@deusto.es)
- */
+/// Authors: Pablo Orduña, University of Deusto (pablo.orduna@deusto.es), Eduardo Castillejo,
+/// University of Deusto (eduardo.castillejo@deusto.es)
 #[cfg(test)]
 mod FieldParserTest {
 

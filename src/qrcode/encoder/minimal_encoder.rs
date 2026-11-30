@@ -56,33 +56,32 @@ impl fmt::Display for VersionSize {
     }
 }
 
-/**
- * Encoder that encodes minimally
- *
- * Algorithm:
- *
- * The eleventh commandment was "Thou Shalt Compute" or "Thou Shalt Not Compute" - I forget which (Alan Perilis).
- *
- * This implementation computes. As an alternative, the QR-Code specification suggests heuristics like this one:
- *
- * If initial input data is in the exclusive subset of the Alphanumeric character set AND if there are less than
- * \[6,7,8\] characters followed by data from the remainder of the 8-bit byte character set, THEN select the 8-
- * bit byte mode ELSE select Alphanumeric mode;
- *
- * This is probably right for 99.99% of cases but there is at least this one counter example: The string "AAAAAAa"
- * encodes 2 bits smaller as ALPHANUMERIC(AAAAAA), BYTE(a) than by encoding it as BYTE(AAAAAAa).
- * Perhaps that is the only counter example but without having proof, it remains unclear.
- *
- * ECI switching:
- *
- * In multi language content the algorithm selects the most compact representation using ECI modes.
- * For example the most compact representation of the string "\u0150\u015C" (O-double-acute, S-circumflex) is
- * ECI(UTF-8), BYTE(\u0150\u015C) while prepending one or more times the same leading character as in
- * "\u0150\u0150\u015C", the most compact representation uses two ECIs so that the string is encoded as
- * ECI(ISO-8859-2), BYTE(\u0150\u0150), ECI(ISO-8859-3), BYTE(\u015C).
- *
- * @author Alex Geller
- */
+/// Encoder that encodes minimally
+///
+/// Algorithm:
+///
+/// The eleventh commandment was "Thou Shalt Compute" or "Thou Shalt Not Compute" - I forget which
+/// (Alan Perilis).
+///
+/// This implementation computes. As an alternative, the QR-Code specification suggests heuristics
+/// like this one:
+///  If initial input data is in the exclusive subset of the Alphanumeric character set AND if there
+/// are less than \[6,7,8\] characters followed by data from the remainder of the 8-bit byte
+/// character set, THEN select the 8- bit byte mode ELSE select Alphanumeric mode;
+///  This is probably right for 99.99% of cases but there is at least this one counter example: The
+/// string "AAAAAAa" encodes 2 bits smaller as ALPHANUMERIC(AAAAAA), BYTE(a) than by encoding it as
+/// BYTE(AAAAAAa). Perhaps that is the only counter example but without having proof, it remains
+/// unclear.
+///
+/// ECI switching:
+///  In multi language content the algorithm selects the most compact representation using ECI
+/// modes. For example the most compact representation of the string "\u0150\u015C" (O-double-acute,
+/// S-circumflex) is ECI(UTF-8), BYTE(\u0150\u015C) while prepending one or more times the same
+/// leading character as in "\u0150\u0150\u015C", the most compact representation uses two ECIs so
+/// that the string is encoded as ECI(ISO-8859-2), BYTE(\u0150\u0150), ECI(ISO-8859-3),
+/// BYTE(\u015C).
+///
+/// Author: Alex Geller
 pub struct MinimalEncoder {
     stringToEncode: Vec<String>,
     isGS1: bool,
@@ -91,18 +90,19 @@ pub struct MinimalEncoder {
 }
 
 impl MinimalEncoder {
-    /**
-     * Creates a MinimalEncoder
-     *
-     * @param stringToEncode The string to encode
-     * @param priorityCharset The preferred {@link Charset}. When the value of the argument is null, the algorithm
-     *   chooses charsets that leads to a minimal representation. Otherwise the algorithm will use the priority
-     *   charset to encode any character in the input that can be encoded by it if the charset is among the
-     *   supported charsets.
-     * @param isGS1 {@code true} if a FNC1 is to be prepended; {@code false} otherwise
-     * @param ecLevel The error correction level.
-     * @see RXingResultList#getVersion
-     */
+    /// Creates a MinimalEncoder
+    ///
+    /// # Arguments
+    ///
+    /// - `stringToEncode`: The string to encode
+    /// - `priorityCharset`: The preferred `Charset`. When the value of the argument is null, the
+    ///   algorithm chooses charsets that leads to a minimal representation. Otherwise the algorithm
+    ///   will use the priority charset to encode any character in the input that can be encoded by
+    ///   it if the charset is among the supported charsets.
+    /// - `isGS1`: `true` if a FNC1 is to be prepended; `false` otherwise
+    /// - `ecLevel`: The error correction level.
+    ///
+    /// See also: `RXingResultList#getVersion`
     pub fn new(
         stringToEncode: &str,
         priorityCharset: Option<CharacterSet>,
@@ -120,23 +120,23 @@ impl MinimalEncoder {
         }
     }
 
-    /**
-     * Encodes the string minimally
-     *
-     * @param stringToEncode The string to encode
-     * @param version The preferred {@link Version}. A minimal version is computed (see
-     *   {@link RXingResultList#getVersion method} when the value of the argument is null
-     * @param priorityCharset The preferred {@link Charset}. When the value of the argument is null, the algorithm
-     *   chooses charsets that leads to a minimal representation. Otherwise the algorithm will use the priority
-     *   charset to encode any character in the input that can be encoded by it if the charset is among the
-     *   supported charsets.
-     * @param isGS1 {@code true} if a FNC1 is to be prepended; {@code false} otherwise
-     * @param ecLevel The error correction level.
-     * @return An instance of {@code RXingResultList} representing the minimal solution.
-     * @see RXingResultList#getBits
-     * @see RXingResultList#getVersion
-     * @see RXingResultList#getSize
-     */
+    /// Encodes the string minimally
+    ///
+    /// # Arguments
+    ///
+    /// - `stringToEncode`: The string to encode
+    /// - `version`: The preferred `Version`. A minimal version is computed (see `method` when the
+    ///   value of the argument is null
+    /// - `priorityCharset`: The preferred `Charset`. When the value of the argument is null, the
+    ///   algorithm chooses charsets that leads to a minimal representation. Otherwise the algorithm
+    ///   will use the priority charset to encode any character in the input that can be encoded by
+    ///   it if the charset is among the supported charsets.
+    /// - `isGS1`: `true` if a FNC1 is to be prepended; `false` otherwise
+    /// - `ecLevel`: The error correction level.
+    ///
+    /// Returns an instance of `RXingResultList` representing the minimal solution.
+    ///
+    /// See also: `RXingResultList#getBits`, `RXingResultList#getVersion`, `RXingResultList#getSize`
     pub fn encode_with_details(
         stringToEncode: &str,
         version: Option<VersionRef>,
@@ -828,9 +828,7 @@ impl RXingResultList {
         Some(Self { list, version })
     }
 
-    /**
-     * returns the size in bits
-     */
+    /// returns the size in bits
     pub fn getSize(&self) -> u32 {
         self.getSizeLocal(self.version)
     }
@@ -845,9 +843,7 @@ impl RXingResultList {
         list.iter().fold(0, |acc, node| acc + node.getSize(version))
     }
 
-    /**
-     * appends the bits
-     */
+    /// appends the bits
     pub fn getBits(&self, bits: &mut BitArray) -> Result<()> {
         for resultNode in &self.list {
             resultNode.getBits(bits)?;
@@ -908,9 +904,7 @@ impl RXingResultNode {
         }
     }
 
-    /**
-     * returns the size in bits
-     */
+    /// returns the size in bits
     fn getSize(&self, version: &Version) -> u32 {
         let mut size = 4 + self.mode.getCharacterCountBits(version) as u32;
         match self.mode {
@@ -960,10 +954,8 @@ impl RXingResultNode {
         size
     }
 
-    /**
-     * returns the length in characters according to the specification (differs from getCharacterLength() in BYTE mode
-     * for multi byte encoded characters)
-     */
+    /// returns the length in characters according to the specification (differs from
+    /// getCharacterLength() in BYTE mode for multi byte encoded characters)
     fn getCharacterCountIndicator(&self) -> u32 {
         if self.mode == Mode::BYTE {
             self.encoders
@@ -984,9 +976,7 @@ impl RXingResultNode {
         }
     }
 
-    /**
-     * appends the bits
-     */
+    /// appends the bits
     fn getBits(&self, bits: &mut BitArray) -> Result<()> {
         bits.appendBits(self.mode.getBits() as BitFieldBaseType, 4)?;
         if self.characterLength > 0 {

@@ -24,9 +24,7 @@
  *   http://www.piramidepse.com/
  */
 
-/**
- * @author Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
- */
+/// Author: Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
 pub trait DecodedObject {
     fn getNewPosition(&self) -> usize;
 }

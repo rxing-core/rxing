@@ -27,22 +27,21 @@ use super::{
     pdf_417_common,
 };
 
-/**
- * This implementation can detect and decode PDF417 codes in an image.
- *
- * @author Guenther Grau
- */
+/// This implementation can detect and decode PDF417 codes in an image.
+///
+/// Author: Guenther Grau
 #[derive(Default)]
 pub struct PDF417Reader;
 
 impl Reader for PDF417Reader {
-    /**
-     * Locates and decodes a PDF417 code in an image.
-     *
-     * @return a String representing the content encoded by the PDF417 code
-     * @throws NotFoundException if a PDF417 code cannot be found,
-     * @throws FormatException if a PDF417 cannot be decoded
-     */
+    /// Locates and decodes a PDF417 code in an image.
+    ///
+    /// Returns a String representing the content encoded by the PDF417 code.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND` if a PDF417 code cannot be found,
+    /// - `Exceptions::FORMAT` if a PDF417 cannot be decoded
     fn decode<B: Binarizer>(&mut self, image: &mut BinaryBitmap<B>) -> Result<RXingResult> {
         self.decode_with_hints(image, &DecodeHints::default())
     }

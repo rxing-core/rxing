@@ -18,12 +18,10 @@
 
 use super::{ParsedRXingResult, ParsedRXingResultType};
 
-/**
- * A simple result type encapsulating a string that has no further
- * interpretation.
- *
- * @author Sean Owen
- */
+/// A simple result type encapsulating a string that has no further
+/// interpretation.
+///
+/// Author: Sean Owen
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct TextParsedRXingResult {
     text: String,

@@ -21,17 +21,16 @@ use crate::{BarcodeFormat, Exceptions};
 
 use super::{OneDimensionalCodeWriter, oned_constants::code_93};
 
-/**
- * This object renders a CODE93 code as a BitMatrix
- */
+/// This object renders a CODE93 code as a BitMatrix
 #[derive(OneDWriter, Default)]
 pub struct Code93Writer;
 
 impl OneDimensionalCodeWriter for Code93Writer {
-    /**
-     * @param contents barcode contents to encode. It should not be encoded for extended characters.
-     * @return a {@code boolean[]} of horizontal pixels (false = white, true = black)
-     */
+    /// # Arguments
+    ///
+    /// - `contents`: barcode contents to encode. It should not be encoded for extended characters.
+    ///
+    /// Returns a `boolean[]` of horizontal pixels (false = white, true = black).
     fn encode_oned(&self, contents: &str) -> Result<Vec<bool>> {
         let mut contents = Self::convertToExtended(contents)?;
         let length = contents.chars().count();
@@ -96,14 +95,16 @@ impl OneDimensionalCodeWriter for Code93Writer {
 }
 
 impl Code93Writer {
-    /**
-     * @param target output to append to
-     * @param pos start position
-     * @param pattern pattern to append
-     * @param startColor unused
-     * @return 9
-     * @deprecated without replacement; intended as an internal-only method
-     */
+    /// **Deprecated:** without replacement; intended as an internal-only method
+    ///
+    /// # Arguments
+    ///
+    /// - `target`: output to append to
+    /// - `pos`: start position
+    /// - `pattern`: pattern to append
+    /// - `startColor`: unused
+    ///
+    /// Returns 9.
     #[allow(dead_code)]
     #[deprecated]
     fn appendPatternWithPatternStart(
@@ -237,9 +238,7 @@ impl Code93Writer {
     }
 }
 
-/**
- * Tests {@link Code93Writer}.
- */
+/// Tests `Code93Writer`.
 #[cfg(test)]
 mod Code93WriterTestCase {
     use crate::{BarcodeFormat, Writer, common::bit_matrix_test_case, oned::Code93Writer};

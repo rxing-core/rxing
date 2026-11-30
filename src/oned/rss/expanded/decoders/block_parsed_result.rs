@@ -26,10 +26,8 @@
 
 use super::DecodedInformation;
 
-/**
- * @author Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
- * @author Eduardo Castillejo, University of Deusto (eduardo.castillejo@deusto.es)
- */
+/// Authors: Pablo Orduña, University of Deusto (pablo.orduna@deusto.es), Eduardo Castillejo,
+/// University of Deusto (eduardo.castillejo@deusto.es)
 pub struct BlockParsedRXingResult {
     decodedInformation: Option<DecodedInformation>,
     finished: bool,

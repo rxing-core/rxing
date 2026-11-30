@@ -18,12 +18,10 @@
 
 use super::{ParsedRXingResult, ParsedRXingResultType, ResultParser};
 
-/**
- * Represents a parsed result that encodes an SMS message, including recipients, subject
- * and body text.
- *
- * @author Sean Owen
- */
+/// Represents a parsed result that encodes an SMS message, including recipients, subject
+/// and body text.
+///
+/// Author: Sean Owen
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct SMSParsedRXingResult {
     numbers: Vec<String>,

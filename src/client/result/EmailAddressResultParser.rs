@@ -33,12 +33,10 @@ use super::{
     EmailAddressParsedRXingResult, EmailDoCoMoResultParser, ParsedClientResult, ResultParser,
 };
 
-/**
- * Represents a result that encodes an e-mail address, either as a plain address
- * like "joe@example.org" or a mailto: URL like "mailto:joe@example.org".
- *
- * @author Sean Owen
- */
+/// Represents a result that encodes an e-mail address, either as a plain address
+/// like "joe@example.org" or a mailto: URL like "mailto:joe@example.org".
+///
+/// Author: Sean Owen
 pub fn parse(result: &RXingResult) -> Option<ParsedClientResult> {
     let rawText = ResultParser::getMassagedText(result);
     if rawText.starts_with("mailto:") || rawText.starts_with("MAILTO:") {

@@ -22,20 +22,18 @@ use crate::{
 
 use super::MultipleBarcodeReader;
 
-/**
- * <p>Attempts to locate multiple barcodes in an image by repeatedly decoding portion of the image.
- * After one barcode is found, the areas left, above, right and below the barcode's
- * {@link Point}s are scanned, recursively.</p>
- *
- * <p>A caller may want to also employ {@link ByQuadrantReader} when attempting to find multiple
- * 2D barcodes, like QR Codes, in an image, where the presence of multiple barcodes might prevent
- * detecting any one of them.</p>
- *
- * <p>That is, instead of passing a {@link Reader} a caller might pass
- * {@code new ByQuadrantReader(reader)}.</p>
- *
- * @author Sean Owen
- */
+/// Attempts to locate multiple barcodes in an image by repeatedly decoding portion of the image.
+/// After one barcode is found, the areas left, above, right and below the barcode's
+/// `Point`s are scanned, recursively.
+///
+/// A caller may want to also employ `ByQuadrantReader` when attempting to find multiple
+/// 2D barcodes, like QR Codes, in an image, where the presence of multiple barcodes might prevent
+/// detecting any one of them.
+///
+/// That is, instead of passing a `Reader` a caller might pass
+/// `new ByQuadrantReader(reader)`.
+///
+/// Author: Sean Owen
 #[derive(Default)]
 pub struct GenericMultipleBarcodeReader<T: Reader>(T);
 

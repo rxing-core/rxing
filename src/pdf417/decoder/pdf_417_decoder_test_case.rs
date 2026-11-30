@@ -15,6 +15,8 @@
  * limitations under the License.
  */
 
+//! Tests `DecodedBitStreamParser`.
+
 use java_rand;
 
 use std::sync::Arc;
@@ -25,13 +27,7 @@ use crate::pdf417::PDF417RXingResultMetadata;
 use crate::pdf417::decoder::decoded_bit_stream_parser;
 use crate::pdf417::encoder::{Compaction, pdf_417_high_level_encoder_test_adapter};
 
-/**
- * Tests {@link DecodedBitStreamParser}.
- */
-
-/**
- * Tests the first sample given in ISO/IEC 15438:2015(E) - Annex H.4
- */
+/// Tests the first sample given in ISO/IEC 15438:2015(E) - Annex H.4
 #[test]
 fn testStandardSample1() {
     let mut resultMetadata = PDF417RXingResultMetadata::default();
@@ -63,9 +59,7 @@ fn testStandardSample1() {
     );
 }
 
-/**
- * Tests the second given in ISO/IEC 15438:2015(E) - Annex H.4
- */
+/// Tests the second given in ISO/IEC 15438:2015(E) - Annex H.4
 #[test]
 fn testStandardSample2() {
     let mut resultMetadata = PDF417RXingResultMetadata::default();
@@ -96,9 +90,7 @@ fn testStandardSample2() {
     );
 }
 
-/**
- * Tests the example given in ISO/IEC 15438:2015(E) - Annex H.6
- */
+/// Tests the example given in ISO/IEC 15438:2015(E) - Annex H.6
 #[test]
 fn testStandardSample3() {
     let mut resultMetadata = PDF417RXingResultMetadata::default();

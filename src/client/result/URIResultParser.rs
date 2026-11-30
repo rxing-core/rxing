@@ -14,6 +14,10 @@
  * limitations under the License.
  */
 
+//! Tries to parse results that are a URI of some kind.
+//!
+//! Author: Sean Owen
+
 // package com.google.zxing.client.result;
 
 // import com.google.zxing.RXingResult;
@@ -21,11 +25,6 @@
 // import java.util.regex.Matcher;
 // import java.util.regex.Pattern;
 
-/**
- * Tries to parse results that are a URI of some kind.
- *
- * @author Sean Owen
- */
 // public final class URIRXingResultParser extends RXingResultParser {
 use regex::Regex;
 use std::sync::LazyLock;
@@ -73,14 +72,11 @@ pub fn parse(result: &RXingResult) -> Option<ParsedClientResult> {
     )))
 }
 
-/**
- * @return true if the URI contains suspicious patterns that may suggest it intends to
- *  mislead the user about its true nature. At the moment this looks for the presence
- *  of user/password syntax in the host/authority portion of a URI which may be used
- *  in attempts to make the URI's host appear to be other than it is. Example:
- *  http://yourbank.com@phisher.com  This URI connects to phisher.com but may appear
- *  to connect to yourbank.com at first glance.
- */
+/// Returns true if the URI contains suspicious patterns that may suggest it intends to mislead the
+/// user about its true nature. At the moment this looks for the presence of user/password syntax in
+/// the host/authority portion of a URI which may be used in attempts to make the URI's host appear
+/// to be other than it is. Example: http://yourbank.com@phisher.com  This URI connects to
+/// phisher.com but may appear to connect to yourbank.com at first glance.
 pub fn is_possibly_malicious_uri(uri: &str) -> bool {
     let allowed = if let Some(fnd) = ALLOWED_URI_CHARS.find(uri) {
         fnd.start() == 0 && fnd.end() == uri.len()

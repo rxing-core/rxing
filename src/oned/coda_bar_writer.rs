@@ -26,11 +26,9 @@ const ALT_START_END_CHARS: [char; 4] = ['T', 'N', '*', 'E'];
 const CHARS_WHICH_ARE_TEN_LENGTH_EACH_AFTER_DECODED: [char; 4] = ['/', ':', '+', '.'];
 const DEFAULT_GUARD: char = START_END_CHARS[0];
 
-/**
- * This class renders CodaBar as {@code boolean[]}.
- *
- * @author dsbnatut@gmail.com (Kazuki Nishiura)
- */
+/// This class renders CodaBar as `boolean[]`.
+///
+/// Author: dsbnatut@gmail.com (Kazuki Nishiura)
 #[derive(OneDWriter, Default)]
 pub struct CodaBarWriter;
 
@@ -155,10 +153,7 @@ impl OneDimensionalCodeWriter for CodaBarWriter {
     }
 }
 
-/**
- * @author dsbnatut@gmail.com (Kazuki Nishiura)
- * @author Sean Owen
- */
+/// Authors: dsbnatut@gmail.com (Kazuki Nishiura), Sean Owen
 #[cfg(test)]
 mod CodaBarWriterTestCase {
     use crate::{

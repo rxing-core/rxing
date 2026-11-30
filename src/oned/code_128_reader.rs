@@ -26,11 +26,9 @@ use crate::{RXingResultMetadataType, RXingResultMetadataValue};
 
 use super::{OneDReader, one_d_reader, oned_constants::code_128::CODE_PATTERNS};
 
-/**
- * <p>Decodes Code 128 barcodes.</p>
- *
- * @author Sean Owen
- */
+/// Decodes Code 128 barcodes.
+///
+/// Author: Sean Owen
 #[derive(OneDReader, Default)]
 pub struct Code128Reader;
 

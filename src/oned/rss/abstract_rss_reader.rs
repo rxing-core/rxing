@@ -20,10 +20,8 @@ use crate::{
     oned::{OneDReader, one_d_reader},
 };
 
-/**
- * Superclass of {@link OneDReader} implementations that read barcodes in the RSS family
- * of formats.
- */
+/// Superclass of `OneDReader` implementations that read barcodes in the RSS family
+/// of formats.
 pub trait AbstractRSSReaderTrait: OneDReader {
     const MAX_AVG_VARIANCE: f32 = 0.2;
     const MAX_INDIVIDUAL_VARIANCE: f32 = 0.45;

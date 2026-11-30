@@ -21,11 +21,9 @@ use crate::{BarcodeFormat, Exceptions};
 
 use super::OneDimensionalCodeWriter;
 
-/**
- * This object renders a ITF code as a {@link BitMatrix}.
- *
- * @author erik.barbara@gmail.com (Erik Barbara)
- */
+/// This object renders a ITF code as a `BitMatrix`.
+///
+/// Author: erik.barbara@gmail.com (Erik Barbara)
 #[derive(OneDWriter, Default)]
 pub struct ITFWriter;
 
@@ -90,9 +88,7 @@ const PATTERNS: [[usize; 5]; 10] = [
     [N, W, N, W, N], // 9
 ];
 
-/**
- * Tests {@link ITFWriter}.
- */
+/// Tests `ITFWriter`.
 #[cfg(test)]
 mod ITFWriterTestCase {
     use crate::{BarcodeFormat, Writer, common::bit_matrix_test_case};

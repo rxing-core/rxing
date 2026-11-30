@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+//! Authors: satorux@google.com (Satoru Takabayashi) - creator, dswitkin@google.com (Daniel Switkin)
+//! - ported from C++
+
 use crate::{
     Exceptions,
     common::{BitArray, BitFieldBaseType, Result},
@@ -22,10 +25,6 @@ use crate::{
 
 use super::{QRCode, mask_util};
 use crate::common::cpp_essentials::ByteMatrix;
-/*
- * @author satorux@google.com (Satoru Takabayashi) - creator
- * @author dswitkin@google.com (Daniel Switkin) - ported from C++
- */
 
 const POSITION_DETECTION_PATTERN: [[u8; 7]; 7] = [
     [1, 1, 1, 1, 1, 1, 1],

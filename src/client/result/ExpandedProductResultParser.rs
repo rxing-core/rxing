@@ -38,12 +38,9 @@ use crate::BarcodeFormat;
 
 use super::{ExpandedProductParsedRXingResult, ParsedClientResult, ResultParser};
 
-/**
- * Parses strings of digits that represent a RSS Extended code.
- *
- * @author Antonio Manuel Benjumea Conde, Servinform, S.A.
- * @author Agustín Delgado, Servinform, S.A.
- */
+/// Parses strings of digits that represent a RSS Extended code.
+///
+/// Authors: Antonio Manuel Benjumea Conde, Servinform, S.A., Agustín Delgado, Servinform, S.A.
 pub fn parse(result: &crate::RXingResult) -> Option<super::ParsedClientResult> {
     let barcode_format = result.getBarcodeFormat();
     if barcode_format != &BarcodeFormat::RSS_EXPANDED {

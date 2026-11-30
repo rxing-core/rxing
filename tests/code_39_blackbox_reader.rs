@@ -1,19 +1,18 @@
 #![cfg(all(feature = "image", feature = "oned", feature = "decoders"))]
 
-/**
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
+/*
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 use rxing::{BarcodeFormat, MultiFormatReader, oned::Code39Reader};
 
 mod common;
 
-/**
- * @author Sean Owen
- */
+/// Author: Sean Owen
 #[cfg(feature = "image_formats")]
 #[test]
 fn code39_black_box1_test_case() {
@@ -32,9 +31,7 @@ fn code39_black_box1_test_case() {
     tester.test_black_box();
 }
 
-/**
- * @author dswitkin@google.com (Daniel Switkin)
- */
+/// Author: dswitkin@google.com (Daniel Switkin)
 #[cfg(feature = "image_formats")]
 #[test]
 fn code39_black_box3_test_case() {
@@ -51,9 +48,7 @@ fn code39_black_box3_test_case() {
     tester.test_black_box();
 }
 
-/**
- * @author Sean Owen
- */
+/// Author: Sean Owen
 #[cfg(feature = "image_formats")]
 #[test]
 fn code39_extended_black_box2_test_case() {

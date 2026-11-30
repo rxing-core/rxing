@@ -14,6 +14,10 @@
  * limitations under the License.
  */
 
+//! Tests `ParsedRXingResult`.
+//!
+//! Authors: Sean Owen, dswitkin@google.com (Daniel Switkin)
+
 // package com.google.zxing.client.result;
 
 // import com.google.zxing.BarcodeFormat;
@@ -32,13 +36,6 @@ use chrono::{LocalResult, TimeZone, Utc};
 use crate::{BarcodeFormat, RXingResult, client::result::ParsedRXingResult};
 
 use super::{ParsedRXingResultType, ResultParser};
-
-/**
- * Tests {@link ParsedRXingResult}.
- *
- * @author Sean Owen
- * @author dswitkin@google.com (Daniel Switkin)
- */
 
 // fn setUp() {
 //     Locale.setDefault(Locale.ENGLISH);

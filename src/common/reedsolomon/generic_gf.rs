@@ -5,17 +5,13 @@ use crate::common::Result;
 
 use super::{GenericGFPoly, GenericGFRef};
 
-/**
- * <p>This class contains utility methods for performing mathematical operations over
- * the Galois Fields. Operations use a given primitive polynomial in calculations.</p>
- *
- * <p>Throughout this package, elements of the GF are represented as an {@code int}
- * for convenience and speed (but at the cost of memory).
- * </p>
- *
- * @author Sean Owen
- * @author David Olivier
- */
+/// This class contains utility methods for performing mathematical operations over
+/// the Galois Fields. Operations use a given primitive polynomial in calculations.
+///
+/// Throughout this package, elements of the GF are represented as an `int`
+/// for convenience and speed (but at the cost of memory).
+///
+/// Authors: Sean Owen, David Olivier
 /// Largest field size among the predefined [`super::PredefinedGenericGF`] variants
 /// (`AztecData12`, GF(4096)). `expTable`/`logTable` are allocated at this fixed size so
 /// `GenericGF::new` can be a `const fn`; fields smaller than this (e.g. `AztecParam`,
@@ -23,7 +19,8 @@ use super::{GenericGFPoly, GenericGFRef};
 /// larger size is ever added.
 pub(crate) const MAX_GF_SIZE: usize = 4096;
 
-/// `u16` is sufficient for all predefined fields (max size 4096) and halves the footprint of the tables versus `i32`
+/// `u16` is sufficient for all predefined fields (max size 4096) and halves the footprint of the
+/// tables versus `i32`
 type InternalTableType = u16;
 
 #[derive(Debug)]
@@ -51,17 +48,16 @@ impl PartialEq for GenericGF {
 impl Eq for GenericGF {}
 
 impl GenericGF {
-    /**
-     * Create a representation of GF(size) using the given primitive polynomial.
-     *
-     * @param primitive irreducible polynomial whose coefficients are represented by
-     *  the bits of an int, where the least-significant bit represents the constant
-     *  coefficient
-     * @param size the size of the field
-     * @param b the factor b in the generator polynomial can be 0- or 1-based
-     *  (g(x) = (x+a^b)(x+a^(b+1))...(x+a^(b+2t-1))).
-     *  In most cases it should be 1, but for QR code it is 0.
-     */
+    /// Create a representation of GF(size) using the given primitive polynomial.
+    ///
+    /// # Arguments
+    ///
+    /// - `primitive`: irreducible polynomial whose coefficients are represented by the bits of an
+    ///   int, where the least-significant bit represents the constant coefficient
+    /// - `size`: the size of the field
+    /// - `b`: the factor b in the generator polynomial can be 0- or 1-based (g(x) =
+    ///   (x+a^b)(x+a^(b+1))...(x+a^(b+2t-1))). In most cases it should be 1, but for QR code it is
+    ///   0.
     pub const fn new(primitive: i32, size: usize, b: i32) -> Self {
         assert!(
             size >= 2 && size <= MAX_GF_SIZE,
@@ -100,9 +96,7 @@ impl GenericGF {
         }
     }
 
-    /**
-     * @return the monomial representing coefficient * x^degree
-     */
+    /// Returns the monomial representing coefficient * x^degree.
     pub fn buildMonomial(source: GenericGFRef, degree: usize, coefficient: i32) -> GenericGFPoly {
         if coefficient == 0 {
             return GenericGFPoly::from_coefficients(source, vec![0]).unwrap();
@@ -112,26 +106,20 @@ impl GenericGF {
         GenericGFPoly::from_coefficients(source, coefficients).unwrap()
     }
 
-    /**
-     * Implements both addition and subtraction -- they are the same in GF(size).
-     *
-     * @return sum/difference of a and b
-     */
+    /// Implements both addition and subtraction -- they are the same in GF(size).
+    ///
+    /// Returns sum/difference of a and b.
     pub const fn addOrSubtract(a: i32, b: i32) -> i32 {
         a ^ b
     }
 
-    /**
-     * @return 2 to the power of a in GF(size)
-     */
+    /// Returns 2 to the power of a in GF(size).
     pub const fn exp(&self, a: i32) -> i32 {
         debug_assert!((a as usize) < self.size, "GF element out of range");
         self.expTable[a as usize] as i32
     }
 
-    /**
-     * @return base 2 log of a in GF(size)
-     */
+    /// Returns base 2 log of a in GF(size).
     pub const fn log(&self, a: i32) -> Result<i32> {
         if a == 0 {
             return Err(Exceptions::ILLEGAL_ARGUMENT);
@@ -142,9 +130,7 @@ impl GenericGF {
         Ok(self.logTable[a as usize] as i32)
     }
 
-    /**
-     * @return multiplicative inverse of a
-     */
+    /// Returns multiplicative inverse of a.
     pub const fn inverse(&self, a: i32) -> Result<i32> {
         if a == 0 {
             return Err(Exceptions::ARITHMETIC);
@@ -157,9 +143,7 @@ impl GenericGF {
         Ok(self.expTable[loc] as i32)
     }
 
-    /**
-     * @return product of a and b in GF(size)
-     */
+    /// Returns product of a and b in GF(size).
     pub const fn multiply(&self, a: i32, b: i32) -> i32 {
         if a == 0 || b == 0 {
             return 0;

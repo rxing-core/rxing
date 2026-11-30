@@ -28,9 +28,7 @@ use crate::common::{BitArray, Result};
 
 use super::{AI01decoder, AI01weightDecoder, AI013x0xDecoder, AbstractExpandedDecoder};
 
-/**
- * @author Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
- */
+/// Author: Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
 pub struct AI01320xDecoder<'a>(AI013x0xDecoder<'a>);
 
 impl AI01weightDecoder for AI01320xDecoder<'_> {

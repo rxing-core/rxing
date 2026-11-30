@@ -25,13 +25,12 @@ use rxing_one_d_proc_derive::{EANReader, OneDReader};
 use super::oned_constants::upc_e::*;
 use super::oned_constants::upc_ean_shared::L_AND_G_PATTERNS;
 
-/**
- * <p>Implements decoding of the UPC-E format.</p>
- * <p><a href="http://www.barcodeisland.com/upce.phtml">This</a> is a great reference for
- * UPC-E information.</p>
- *
- * @author Sean Owen
- */
+/// Implements decoding of the UPC-E format.
+///
+/// [This](http://www.barcodeisland.com/upce.phtml) is a great reference for
+/// UPC-E information.
+///
+/// Author: Sean Owen
 #[derive(OneDReader, EANReader, Default)]
 pub struct UPCEReader;
 

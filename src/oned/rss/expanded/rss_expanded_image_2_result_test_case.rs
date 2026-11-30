@@ -39,10 +39,8 @@ use crate::{
     oned::{OneDReader, rss::expanded::RSSExpandedReader},
 };
 
-/**
- * @author Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
- * @author Eduardo Castillejo, University of Deusto (eduardo.castillejo@deusto.es)
- */
+/// Authors: Pablo Orduña, University of Deusto (pablo.orduna@deusto.es), Eduardo Castillejo,
+/// University of Deusto (eduardo.castillejo@deusto.es)
 #[cfg(feature = "client_support")]
 #[test]
 fn testDecodeRow2result2() {

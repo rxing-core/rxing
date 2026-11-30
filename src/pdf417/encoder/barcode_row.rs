@@ -14,9 +14,7 @@
  * limitations under the License.
  */
 
-/**
- * @author Jacob Haynes
- */
+/// Author: Jacob Haynes
 pub struct BarcodeRow {
     row: Vec<u8>,
     //A tacker for position in the bar
@@ -24,9 +22,7 @@ pub struct BarcodeRow {
 }
 
 impl BarcodeRow {
-    /**
-     * Creates a Barcode row of the width
-     */
+    /// Creates a Barcode row of the width
     pub fn new(width: usize) -> Self {
         Self {
             row: vec![0; width],
@@ -34,20 +30,20 @@ impl BarcodeRow {
         }
     }
 
-    /**
-     * Sets a specific location in the bar
-     *
-     * @param x The location in the bar
-     * @param value Black if true, white if false;
-     */
+    /// Sets a specific location in the bar
+    ///
+    /// # Arguments
+    ///
+    /// - `x`: The location in the bar
+    /// - `value`: Black if true, white if false;
     pub fn set<T: Into<u8>>(&mut self, x: usize, value: T) {
         self.row[x] = value.into()
     }
 
-    /**
-     * @param black A boolean which is true if the bar black false if it is white
-     * @param width How many spots wide the bar is.
-     */
+    /// # Arguments
+    ///
+    /// - `black`: A boolean which is true if the bar black false if it is white
+    /// - `width`: How many spots wide the bar is.
     pub fn addBar(&mut self, black: bool, width: usize) {
         for _ii in 0..width {
             // for (int ii = 0; ii < width; ii++) {
@@ -56,12 +52,13 @@ impl BarcodeRow {
         }
     }
 
-    /**
-     * This function scales the row
-     *
-     * @param scale How much you want the image to be scaled, must be greater than or equal to 1.
-     * @return the scaled row
-     */
+    /// This function scales the row
+    ///
+    /// # Arguments
+    ///
+    /// - `scale`: How much you want the image to be scaled, must be greater than or equal to 1.
+    ///
+    /// Returns the scaled row.
     pub fn getScaledRow(&self, scale: usize) -> Vec<u8> {
         let mut output = vec![0; self.row.len() * scale];
         for (i, row) in output.iter_mut().enumerate() {

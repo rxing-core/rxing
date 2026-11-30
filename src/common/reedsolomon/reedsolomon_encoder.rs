@@ -24,12 +24,9 @@ use crate::common::Result;
 
 use super::{GenericGFPoly, GenericGFRef};
 
-/**
- * <p>Implements Reed-Solomon encoding, as the name implies.</p>
- *
- * @author Sean Owen
- * @author William Rucklidge
- */
+/// Implements Reed-Solomon encoding, as the name implies.
+///
+/// Authors: Sean Owen, William Rucklidge
 pub struct ReedSolomonEncoder {
     field: GenericGFRef,
     cachedGenerators: Vec<GenericGFPoly>,

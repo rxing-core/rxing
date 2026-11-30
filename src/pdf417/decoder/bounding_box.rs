@@ -22,9 +22,7 @@ use crate::{
     point,
 };
 
-/**
- * @author Guenther Grau
- */
+/// Author: Guenther Grau
 #[derive(Clone)]
 pub struct BoundingBox {
     image: Arc<BitMatrix>,

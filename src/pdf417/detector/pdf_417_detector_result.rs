@@ -16,9 +16,7 @@
 
 use crate::{Point, common::BitMatrix};
 
-/**
- * @author Guenther Grau
- */
+/// Author: Guenther Grau
 pub struct PDF417DetectorRXingResult {
     bits: BitMatrix,
     points: Vec<[Option<Point>; 8]>,

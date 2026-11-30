@@ -18,11 +18,9 @@
 
 use super::{ParsedRXingResult, ParsedRXingResultType, ResultParser};
 
-/**
- * Represents a parsed result that encodes wifi network information, like SSID and password.
- *
- * @author Vikram Aggarwal
- */
+/// Represents a parsed result that encodes wifi network information, like SSID and password.
+///
+/// Author: Vikram Aggarwal
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct WifiParsedRXingResult {
     ssid: String,

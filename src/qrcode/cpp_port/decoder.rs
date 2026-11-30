@@ -16,14 +16,15 @@ use crate::qrcode::cpp_port::bitmatrix_parser::{
 use crate::qrcode::decoder::DataBlock;
 use crate::{DecodeHints, Exceptions};
 
-/**
-* <p>Given data and error-correction codewords received, possibly corrupted by errors, attempts to
-* correct the errors in-place using Reed-Solomon error correction.</p>
-*
-* @param codewordBytes data and error correction codewords
-* @param numDataCodewords number of codewords that are data bytes
-* @return false if error correction fails
-*/
+/// Given data and error-correction codewords received, possibly corrupted by errors, attempts to
+/// correct the errors in-place using Reed-Solomon error correction.
+///
+/// # Arguments
+///
+/// - `codewordBytes`: data and error correction codewords
+/// - `numDataCodewords`: number of codewords that are data bytes
+///
+/// Returns false if error correction fails.
 pub fn CorrectErrors(codewordBytes: &mut [u8], numDataCodewords: u32) -> Result<bool> {
     let numECCodewords = ((codewordBytes.len() as u32) - numDataCodewords) as i32;
     let rs = ReedSolomonDecoder::new(PredefinedGenericGF::QrCodeField256.into());
@@ -33,9 +34,7 @@ pub fn CorrectErrors(codewordBytes: &mut [u8], numDataCodewords: u32) -> Result<
     Ok(true)
 }
 
-/**
-* See specification GBT 18284-2000
-*/
+/// See specification GBT 18284-2000
 pub fn DecodeHanziSegment(
     bits: &mut BitSource,
     count: u32,
@@ -158,9 +157,7 @@ fn decode_byte_segment(
 
 pub fn ToAlphaNumericChar(value: u32) -> Result<char> {
     let value = value as usize;
-    /**
-     * See ISO 18004:2006, 6.4.4 Table 5
-     */
+    /// See ISO 18004:2006, 6.4.4 Table 5
     const ALPHANUMERIC_CHARS: [char; 45] = [
         '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H',
         'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z',
@@ -273,35 +270,30 @@ pub fn ParseECIValue(bits: &mut BitSource) -> Result<Eci> {
     Err(Exceptions::format_with("ParseECIValue: invalid value"))
 }
 
-/**
- * QR codes encode mode indicators and terminator codes into a constant bit length of 4.
- * Micro QR codes have terminator codes that vary in bit length but are always longer than
- * the mode indicators.
- * M1 - 0 length mode code, 3 bits terminator code
- * M2 - 1 bit mode code, 5 bits terminator code
- * M3 - 2 bit mode code, 7 bits terminator code
- * M4 - 3 bit mode code, 9 bits terminator code
- * IsTerminator peaks into the bit stream to see if the current position is at the start of
- * a terminator code.  If true, then the decoding can finish. If false, then the decoding
- * can read off the next mode code.
- *
- * See ISO 18004:2015, 7.4.1 Table 2
- *
- * @param bits the stream of bits that might have a terminator code
- * @param version the QR or micro QR code version
- */
+/// QR codes encode mode indicators and terminator codes into a constant bit length of 4. Micro QR
+/// codes have terminator codes that vary in bit length but are always longer than the mode
+/// indicators. M1 - 0 length mode code, 3 bits terminator code M2 - 1 bit mode code, 5 bits
+/// terminator code M3 - 2 bit mode code, 7 bits terminator code M4 - 3 bit mode code, 9 bits
+/// terminator code IsTerminator peaks into the bit stream to see if the current position is at the
+/// start of a terminator code.  If true, then the decoding can finish. If false, then the decoding
+/// can read off the next mode code.
+///
+/// See ISO 18004:2015, 7.4.1 Table 2
+///
+/// # Arguments
+///
+/// - `bits`: the stream of bits that might have a terminator code
+/// - `version`: the QR or micro QR code version
 pub fn IsEndOfStream(bits: &mut BitSource, version: &Version) -> Result<bool> {
     let bitsRequired = Mode::get_terminator_bit_length(version); //super::qr_codec_mode::TerminatorBitsLength(version);
     let bitsAvailable = std::cmp::min(bits.available(), bitsRequired as usize);
     Ok(bitsAvailable == 0 || bits.peak_bits(bitsAvailable)? == 0)
 }
 
-/**
-* <p>QR Codes can encode text as bits in one of several modes, and can use multiple modes
-* in one QR Code. This method decodes the bits back into text.</p>
-*
-* <p>See ISO 18004:2006, 6.4.3 - 6.4.7</p>
-*/
+/// QR Codes can encode text as bits in one of several modes, and can use multiple modes
+/// in one QR Code. This method decodes the bits back into text.
+///
+/// See ISO 18004:2006, 6.4.3 - 6.4.7
 // ZXING_EXPORT_TEST_ONLY
 pub fn DecodeBitStream(
     bytes: &[u8],

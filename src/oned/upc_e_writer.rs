@@ -28,11 +28,9 @@ const CODE_WIDTH: usize = 3 + // start guard
       (7 * 6) + // bars
       6; // end guard
 
-/**
- * This object renders an UPC-E code as a {@link BitMatrix}.
- *
- * @author 0979097955s@gmail.com (RX)
- */
+/// This object renders an UPC-E code as a `BitMatrix`.
+///
+/// Author: 0979097955s@gmail.com (RX)
 #[derive(OneDWriter, Default)]
 pub struct UPCEWriter;
 
@@ -129,9 +127,7 @@ impl OneDimensionalCodeWriter for UPCEWriter {
     }
 }
 
-/**
- * Tests {@link UPCEWriter}.
- */
+/// Tests `UPCEWriter`.
 #[cfg(test)]
 mod UPCEWriterTestCase {
     use crate::{BarcodeFormat, Writer, common::bit_matrix_test_case};

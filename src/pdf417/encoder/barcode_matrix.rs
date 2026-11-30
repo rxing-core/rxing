@@ -16,22 +16,20 @@
 
 use super::BarcodeRow;
 
-/**
- * Holds all of the information for a barcode in a format where it can be easily accessible
- *
- * @author Jacob Haynes
- */
+/// Holds all of the information for a barcode in a format where it can be easily accessible
+///
+/// Author: Jacob Haynes
 pub struct BarcodeMatrix {
     matrix: Vec<BarcodeRow>,
     currentRow: isize,
     height: usize,
 }
 impl BarcodeMatrix {
-    /**
-     * @param height the height of the matrix (Rows)
-     * @param width  the width of the matrix (Cols)
-     * @param compact if true, enables compaction
-     */
+    /// # Arguments
+    ///
+    /// - `height`: the height of the matrix (Rows)
+    /// - `width`: the width of the matrix (Cols)
+    /// - `compact`: if true, enables compaction
     pub fn new(height: usize, width: usize, compact: bool) -> Self {
         //Initializes the array to the correct width
         let mut matrix = Vec::with_capacity(height);

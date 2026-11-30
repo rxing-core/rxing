@@ -29,10 +29,7 @@ use crate::Exceptions;
 use crate::common::Result;
 use crate::{BarcodeFormat, Binarizer, RXingResult};
 
-/**
- * @author dswitkin@google.com (Daniel Switkin)
- * @author Sean Owen
- */
+/// Authors: dswitkin@google.com (Daniel Switkin), Sean Owen
 #[derive(Default)]
 pub struct MultiFormatOneDReader {
     possible_formats: HashSet<BarcodeFormat>,

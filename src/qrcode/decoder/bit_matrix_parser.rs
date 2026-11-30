@@ -22,9 +22,7 @@ use crate::{
 use super::DataMask;
 use crate::qrcode::common::{FormatInformation, Version, VersionRef};
 
-/**
- * @author Sean Owen
- */
+/// Author: Sean Owen
 pub struct BitMatrixParser {
     bitMatrix: BitMatrix,
     parsedVersion: Option<VersionRef>,
@@ -33,10 +31,13 @@ pub struct BitMatrixParser {
 }
 
 impl BitMatrixParser {
-    /**
-     * @param bitMatrix {@link BitMatrix} to parse
-     * @throws FormatException if dimension is not >= 21 and 1 mod 4
-     */
+    /// # Arguments
+    ///
+    /// - `bitMatrix`: `BitMatrix` to parse
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::FORMAT` if dimension is not >= 21 and 1 mod 4
     pub fn new(bit_matrix: BitMatrix) -> Result<Self> {
         let dimension = bit_matrix.getHeight();
         if dimension < 21 || (dimension & 0x03) != 1 {
@@ -53,13 +54,14 @@ impl BitMatrixParser {
         }
     }
 
-    /**
-     * <p>Reads format information from one of its two locations within the QR Code.</p>
-     *
-     * @return {@link FormatInformation} encapsulating the QR Code's format info
-     * @throws FormatException if both format information locations cannot be parsed as
-     * the valid encoding of format information
-     */
+    /// Reads format information from one of its two locations within the QR Code.
+    ///
+    /// Returns `FormatInformation` encapsulating the QR Code's format info.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::FORMAT` if both format information locations cannot be parsed as the valid
+    ///   encoding of format information
     pub fn readFormatInformation(&mut self) -> Result<&FormatInformation> {
         if self.parsedFormatInfo.is_some() {
             return self.parsedFormatInfo.as_ref().ok_or(Exceptions::PARSE);
@@ -96,13 +98,14 @@ impl BitMatrixParser {
         self.parsedFormatInfo.as_ref().ok_or(Exceptions::FORMAT)
     }
 
-    /**
-     * <p>Reads version information from one of its two locations within the QR Code.</p>
-     *
-     * @return {@link Version} encapsulating the QR Code's version
-     * @throws FormatException if both version information locations cannot be parsed as
-     * the valid encoding of version information
-     */
+    /// Reads version information from one of its two locations within the QR Code.
+    ///
+    /// Returns `Version` encapsulating the QR Code's version.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::FORMAT` if both version information locations cannot be parsed as the valid
+    ///   encoding of version information
     pub fn readVersion(&mut self) -> Result<VersionRef> {
         if let Some(pv) = self.parsedVersion {
             return Ok(pv);
@@ -162,14 +165,15 @@ impl BitMatrixParser {
         }
     }
 
-    /**
-     * <p>Reads the bits in the {@link BitMatrix} representing the finder pattern in the
-     * correct order in order to reconstruct the codewords bytes contained within the
-     * QR Code.</p>
-     *
-     * @return bytes encoded within the QR Code
-     * @throws FormatException if the exact number of bytes expected is not read
-     */
+    /// Reads the bits in the `BitMatrix` representing the finder pattern in the
+    /// correct order in order to reconstruct the codewords bytes contained within the
+    /// QR Code.
+    ///
+    /// Returns bytes encoded within the QR Code.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::FORMAT` if the exact number of bytes expected is not read
     pub fn readCodewords(&mut self) -> Result<Vec<u8>> {
         let version = self.readVersion()?;
 
@@ -231,9 +235,8 @@ impl BitMatrixParser {
         Ok(result)
     }
 
-    /**
-     * Revert the mask removal done while reading the code words. The bit matrix should revert to its original state.
-     */
+    /// Revert the mask removal done while reading the code words. The bit matrix should revert to
+    /// its original state.
     pub fn remask(&mut self) -> Result<()> {
         if let Some(pfi) = &self.parsedFormatInfo {
             let dataMask: DataMask = pfi.getDataMask().try_into()?;
@@ -245,21 +248,21 @@ impl BitMatrixParser {
         Ok(())
     }
 
-    /**
-     * Prepare the parser for a mirrored operation.
-     * This flag has effect only on the {@link #readFormatInformation()} and the
-     * {@link #readVersion()}. Before proceeding with {@link #readCodewords()} the
-     * {@link #mirror()} method should be called.
-     *
-     * @param mirror Whether to read version and format information mirrored.
-     */
+    /// Prepare the parser for a mirrored operation.
+    /// This flag has effect only on the `readFormatInformation()` and the
+    /// `readVersion()`. Before proceeding with `readCodewords()` the
+    /// `mirror()` method should be called.
+    ///
+    /// # Arguments
+    ///
+    /// - `mirror`: Whether to read version and format information mirrored.
     pub fn setMirror(&mut self, mirror: bool) {
         self.parsedVersion = None;
         self.parsedFormatInfo = None;
         self.mirror = mirror;
     }
 
-    /** Mirror the bit matrix in order to attempt a second reading. */
+    /// Mirror the bit matrix in order to attempt a second reading.
     pub fn mirror(&mut self) {
         for x in 0..self.bitMatrix.getWidth() {
             for y in (x + 1)..self.bitMatrix.getHeight() {

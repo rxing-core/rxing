@@ -28,10 +28,7 @@ use crate::Reader;
 
 use super::{RSSExpandedReader, test_case_util};
 
-/**
- * Tests {@link RSSExpandedReader} handling of stacked RSS barcodes.
- */
-
+/// Tests `RSSExpandedReader` handling of stacked RSS barcodes.
 #[cfg(feature = "image_formats")]
 #[test]
 fn testDecodingRowByRow() {

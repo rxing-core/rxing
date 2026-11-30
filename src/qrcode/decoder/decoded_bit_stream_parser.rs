@@ -14,6 +14,13 @@
  * limitations under the License.
  */
 
+//! QR Codes can encode text as bits in one of several modes, and can use multiple modes
+//! in one QR Code. This class decodes the bits back into text.
+//!
+//! See ISO 18004:2006, 6.4.3 - 6.4.7
+//!
+//! Author: Sean Owen
+
 use std::sync::LazyLock;
 
 use crate::{
@@ -25,18 +32,7 @@ use crate::{
 
 use crate::qrcode::common::{ErrorCorrectionLevel, Mode, VersionRef};
 
-/*
- * <p>QR Codes can encode text as bits in one of several modes, and can use multiple modes
- * in one QR Code. This class decodes the bits back into text.</p>
- *
- * <p>See ISO 18004:2006, 6.4.3 - 6.4.7</p>
- *
- * @author Sean Owen
- */
-
-/**
- * See ISO 18004:2006, 6.4.4 Table 5
- */
+/// See ISO 18004:2006, 6.4.4 Table 5
 const ALPHANUMERIC_CHARS: &str = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:";
 const GB2312_SUBSET: u32 = 1;
 
@@ -184,9 +180,7 @@ fn get_symbology_identifier(has_charset: bool, hasFNC1first: bool, hasFNC1second
     }
 }
 
-/**
- * See specification GBT 18284-2000
- */
+/// See specification GBT 18284-2000
 fn decodeHanziSegment(
     bits: &mut BitSource,
     result: &mut ECIStringBuilder,

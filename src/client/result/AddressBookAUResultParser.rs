@@ -25,14 +25,11 @@ use crate::RXingResult;
 
 use super::{AddressBookParsedRXingResult, ParsedClientResult, ResultParser};
 
-/**
- * Implements KDDI AU's address book format. See
- * <a href="http://www.au.kddi.com/ezfactory/tec/two_dimensions/index.html">
- * http://www.au.kddi.com/ezfactory/tec/two_dimensions/index.html</a>.
- * (Thanks to Yuzo for translating!)
- *
- * @author Sean Owen
- */
+/// Implements KDDI AU's address book format. See
+/// <http://www.au.kddi.com/ezfactory/tec/two_dimensions/index.html>.
+/// (Thanks to Yuzo for translating!)
+///
+/// Author: Sean Owen
 pub fn parse(result: &RXingResult) -> Option<ParsedClientResult> {
     let rawText = ResultParser::getMassagedText(result);
     // MEMORY is mandatory; seems like a decent indicator, as does end-of-record separator CR/LF

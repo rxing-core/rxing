@@ -50,11 +50,9 @@ enum CType {
     Fnc1,
 }
 
-/**
- * This object renders a CODE128 code as a {@link BitMatrix}.
- *
- * @author erik.barbara@gmail.com (Erik Barbara)
- */
+/// This object renders a CODE128 code as a `BitMatrix`.
+///
+/// Author: erik.barbara@gmail.com (Erik Barbara)
 #[derive(OneDWriter, Default)]
 pub struct Code128Writer;
 
@@ -416,9 +414,7 @@ fn chooseCode(value: &str, start: usize, oldCode: usize) -> Option<usize> {
     Some(CODE_CODE_B)
 }
 
-/**
- * Encodes minimally using Divide-And-Conquer with Memoization
- **/
+/// Encodes minimally using Divide-And-Conquer with Memoization
 // struct MinimalEncoder {
 //    memoizedCost:Vec<Vec<u32>>,
 //    minPath:Vec<Vec<Latch>>,
@@ -629,7 +625,8 @@ stuvwxyz{|}~\u{007F}\u{00FF}";
         }
     }
 
-    /// Iterative bottom-up DP computing minimal encoding costs and latches for arbitrarily long inputs.
+    /// Iterative bottom-up DP computing minimal encoding costs and latches for arbitrarily long
+    /// inputs.
     fn compute_min_paths(
         chars: &[char],
         memoizedCost: &mut [Vec<u32>],

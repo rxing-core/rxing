@@ -151,16 +151,13 @@ const BITNR: [[i16; 30]; 33] = [
     ],
 ];
 
-/**
- * @author mike32767
- * @author Manuel Kasten
- */
+/// Authors: mike32767, Manuel Kasten
 pub struct BitMatrixParser<'a>(&'a BitMatrix);
 
 impl<'a> BitMatrixParser<'_> {
-    /**
-     * @param bitMatrix {@link BitMatrix} to parse
-     */
+    /// # Arguments
+    ///
+    /// - `bitMatrix`: `BitMatrix` to parse
     pub fn new(bitMatrix: &'a BitMatrix) -> BitMatrixParser<'a> {
         BitMatrixParser(bitMatrix)
     }

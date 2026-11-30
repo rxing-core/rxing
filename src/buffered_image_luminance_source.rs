@@ -25,17 +25,13 @@ use crate::{Luma8LuminanceSource, LuminanceSource};
 // const MINUS_45_IN_RADIANS: f32 = -0.7853981633974483; // Math.toRadians(-45.0)
 const MINUS_45_IN_RADIANS: f32 = std::f32::consts::FRAC_PI_4;
 
-/**
- * This LuminanceSource implementation is meant for J2SE clients and our blackbox unit tests.
- *
- * The image is converted to greyscale once at construction; everything else
- * delegates to [`Luma8LuminanceSource`], inheriting its zero-copy cropping and
- * shared buffers.
- *
- * @author dswitkin@google.com (Daniel Switkin)
- * @author Sean Owen
- * @author code@elektrowolle.de (Wolfgang Jung)
- */
+/// This LuminanceSource implementation is meant for J2SE clients and our blackbox unit tests.
+///
+/// The image is converted to greyscale once at construction; everything else
+/// delegates to \[`Luma8LuminanceSource`\], inheriting its zero-copy cropping and
+/// shared buffers.
+///
+/// Authors: dswitkin@google.com (Daniel Switkin), Sean Owen, code@elektrowolle.de (Wolfgang Jung)
 #[derive(Debug, Clone)]
 pub struct BufferedImageLuminanceSource {
     source: Luma8LuminanceSource,

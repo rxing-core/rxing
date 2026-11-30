@@ -28,18 +28,14 @@ const MAX_MODULE_COUNT_PER_EDGE: f32 = 180_f32;
 // min. legal count per modules per QR code edge (11)
 const MIN_MODULE_COUNT_PER_EDGE: f32 = 9_f32;
 
-/**
- * More or less arbitrary cutoff point for determining if two finder patterns might belong
- * to the same code if they differ less than DIFF_MODSIZE_CUTOFF_PERCENT percent in their
- * estimated modules sizes.
- */
+/// More or less arbitrary cutoff point for determining if two finder patterns might belong
+/// to the same code if they differ less than DIFF_MODSIZE_CUTOFF_PERCENT percent in their
+/// estimated modules sizes.
 const DIFF_MODSIZE_CUTOFF_PERCENT: f32 = 0.05_f32;
 
-/**
- * More or less arbitrary cutoff point for determining if two finder patterns might belong
- * to the same code if they differ less than DIFF_MODSIZE_CUTOFF pixels/module in their
- * estimated modules sizes.
- */
+/// More or less arbitrary cutoff point for determining if two finder patterns might belong
+/// to the same code if they differ less than DIFF_MODSIZE_CUTOFF pixels/module in their
+/// estimated modules sizes.
 const DIFF_MODSIZE_CUTOFF: f32 = 0.5_f32;
 
 /// Finds finder patterns in a QR Code: the square markers at three of its corners.
@@ -70,12 +66,13 @@ impl<'a> MultiFinderPatternFinder<'_> {
         ))
     }
 
-    /**
-     * @return the 3 best {@link FinderPattern}s from our list of candidates. The "best" are
-     *         those that have been detected at least 2 times, and whose module
-     *         size differs from the average among those patterns the least
-     * @throws NotFoundException if 3 such finder patterns do not exist
-     */
+    /// Returns the 3 best `FinderPattern`s from our list of candidates. The "best" are those that
+    /// have been detected at least 2 times, and whose module size differs from the average among
+    /// those patterns the least.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND` if 3 such finder patterns do not exist
     fn selectMultipleBestPatterns(&self) -> Result<Vec<[FinderPattern; 3]>> {
         let mut possibleCenters = Vec::new();
         for fp in self.0.getPossibleCenters() {
@@ -305,9 +302,7 @@ impl<'a> MultiFinderPatternFinder<'_> {
     }
 }
 
-/**
- * A comparator that orders FinderPatterns by their estimated module size.
- */
+/// A comparator that orders FinderPatterns by their estimated module size.
 // private static final class ModuleSizeComparator implements Comparator<FinderPattern>, Serializable {
 // @Override
 fn compare_finder_patterns(center1: &FinderPattern, center2: &FinderPattern) -> Ordering {

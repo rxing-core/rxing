@@ -31,13 +31,11 @@ use std::sync::LazyLock;
 static ATEXT_ALPHANUMERIC: LazyLock<Regex> =
     LazyLock::new(|| Regex::new("[a-zA-Z0-9@.!#$%&'*+\\-/=?^_`{|}~]+").unwrap());
 
-/**
- * Implements the "MATMSG" email message entry format.
- *
- * Supported keys: TO, SUB, BODY
- *
- * @author Sean Owen
- */
+/// Implements the "MATMSG" email message entry format.
+///
+/// Supported keys: TO, SUB, BODY
+///
+/// Author: Sean Owen
 pub fn parse(result: &RXingResult) -> Option<ParsedClientResult> {
     let rawText = ResultParser::getMassagedText(result);
     if !rawText.starts_with("MATMSG:") {
@@ -59,12 +57,10 @@ pub fn parse(result: &RXingResult) -> Option<ParsedClientResult> {
     ))
 }
 
-/**
- * This implements only the most basic checking for an email address's validity -- that it contains
- * an '@' and contains no characters disallowed by RFC 2822. This is an overly lenient definition of
- * validity. We want to generally be lenient here since this class is only intended to encapsulate what's
- * in a barcode, not "judge" it.
- */
+/// This implements only the most basic checking for an email address's validity -- that it contains
+/// an '@' and contains no characters disallowed by RFC 2822. This is an overly lenient definition
+/// of validity. We want to generally be lenient here since this class is only intended to
+/// encapsulate what's in a barcode, not "judge" it.
 pub fn isBasicallyValidEmailAddress(email: &str, regex: &Regex) -> bool {
     let email_exists = !email.is_empty();
     let email_has_at = email.find('@').is_some();

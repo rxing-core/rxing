@@ -19,12 +19,11 @@
 use crate::Exceptions;
 use crate::common::Result;
 
-/**
- * <p>A field based on powers of a generator integer, modulo some modulus.</p>
- *
- * @author Sean Owen
- * @see com.google.zxing.common.reedsolomon.GenericGF
- */
+/// A field based on powers of a generator integer, modulo some modulus.
+///
+/// See also: `GenericGF`
+///
+/// Author: Sean Owen
 #[derive(Debug, Clone)]
 pub struct ModulusGF<const MODULUS: usize> {
     expTable: [u32; MODULUS],

@@ -36,13 +36,10 @@ const EXPECTED_CORNER_BITS: [u32; 4] = [
     0x707, // 03407 .XX X.. ... XXX
 ];
 
-/**
- * Encapsulates logic that can detect an Aztec Code in an image, even if the Aztec Code
- * is rotated or skewed, or partially obscured.
- *
- * @author David Olivier
- * @author Frank Yellin
- */
+/// Encapsulates logic that can detect an Aztec Code in an image, even if the Aztec Code
+/// is rotated or skewed, or partially obscured.
+///
+/// Authors: David Olivier, Frank Yellin
 pub struct Detector<'a> {
     image: &'a BitMatrix,
 
@@ -71,13 +68,17 @@ impl<'a> Detector<'_> {
         self.detect(false)
     }
 
-    /**
-     * Detects an Aztec Code in an image.
-     *
-     * @param isMirror if true, image is a mirror-image of original
-     * @return {@link AztecDetectorRXingResult} encapsulating results of detecting an Aztec Code
-     * @throws NotFoundException if no Aztec Code can be found
-     */
+    /// Detects an Aztec Code in an image.
+    ///
+    /// # Arguments
+    ///
+    /// - `isMirror`: if true, image is a mirror-image of original
+    ///
+    /// Returns `AztecDetectorRXingResult` encapsulating results of detecting an Aztec Code.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND` if no Aztec Code can be found
     pub fn detect(&mut self, is_mirror: bool) -> Result<AztecDetectorRXingResult> {
         // 1. Get the center of the aztec matrix
         let p_center = self.get_matrix_center();
@@ -166,12 +167,15 @@ impl<'a> Detector<'_> {
         ))
     }
 
-    /**
-     * Extracts the number of data layers and data blocks from the layer around the bull's eye.
-     *
-     * @param bullsEyeCorners the array of bull's eye corners
-     * @throws NotFoundException in case of too many errors or invalid parameters
-     */
+    /// Extracts the number of data layers and data blocks from the layer around the bull's eye.
+    ///
+    /// # Arguments
+    ///
+    /// - `bullsEyeCorners`: the array of bull's eye corners
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND` in case of too many errors or invalid parameters
     fn extractParameters(&mut self, bulls_eye_corners: &[Point]) -> Result<()> {
         if !self.is_valid(bulls_eye_corners[0])
             || !self.is_valid(bulls_eye_corners[1])
@@ -275,13 +279,16 @@ impl<'a> Detector<'_> {
         Err(Exceptions::not_found_with("rotation failure"))
     }
 
-    /**
-     * Corrects the parameter bits using Reed-Solomon algorithm.
-     *
-     * @param parameterData parameter bits
-     * @param compact true if this is a compact Aztec code
-     * @throws NotFoundException if the array contains too many errors
-     */
+    /// Corrects the parameter bits using Reed-Solomon algorithm.
+    ///
+    /// # Arguments
+    ///
+    /// - `parameterData`: parameter bits
+    /// - `compact`: true if this is a compact Aztec code
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND` if the array contains too many errors
     fn get_corrected_parameter_data(parameterData: u64, compact: bool) -> Result<u32> {
         let mut parameter_data = parameterData;
 
@@ -315,15 +322,19 @@ impl<'a> Detector<'_> {
         Ok(result)
     }
 
-    /**
-     * Finds the corners of a bull-eye centered on the passed point.
-     * This returns the centers of the diagonal points just outside the bull's eye
-     * Returns [topRight, bottomRight, bottomLeft, topLeft]
-     *
-     * @param pCenter Center point
-     * @return The corners of the bull-eye
-     * @throws NotFoundException If no valid bull-eye can be found
-     */
+    /// Finds the corners of a bull-eye centered on the passed point.
+    /// This returns the centers of the diagonal points just outside the bull's eye
+    /// Returns \[topRight, bottomRight, bottomLeft, topLeft\]
+    ///
+    /// # Arguments
+    ///
+    /// - `pCenter`: Center point
+    ///
+    /// Returns the corners of the bull-eye.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND` If no valid bull-eye can be found
     fn get_bulls_eye_corners(&mut self, pCenter: Point) -> Result<[Point; 4]> {
         let mut pina = pCenter;
         let mut pinb = pCenter;
@@ -397,11 +408,9 @@ impl<'a> Detector<'_> {
         ))
     }
 
-    /**
-     * Finds a candidate center point of an Aztec code from an image
-     *
-     * @return the center point
-     */
+    /// Finds a candidate center point of an Aztec code from an image
+    ///
+    /// Returns the center point.
     fn get_matrix_center(&self) -> Point {
         let mut point_a = Point::default();
         let mut point_b = Point::default();
@@ -499,12 +508,13 @@ impl<'a> Detector<'_> {
         Point::from((cx, cy))
     }
 
-    /**
-     * Gets the Aztec code corners from the bull's eye corners and the parameters.
-     *
-     * @param bullsEyeCorners the array of bull's eye corners
-     * @return the array of aztec code corners
-     */
+    /// Gets the Aztec code corners from the bull's eye corners and the parameters.
+    ///
+    /// # Arguments
+    ///
+    /// - `bullsEyeCorners`: the array of bull's eye corners
+    ///
+    /// Returns the array of aztec code corners.
     fn get_matrix_corner_points(&self, bulls_eye_corners: &[Point]) -> [Point; 4] {
         Self::expand_square(
             bulls_eye_corners,
@@ -513,11 +523,9 @@ impl<'a> Detector<'_> {
         )
     }
 
-    /**
-     * Creates a BitMatrix by sampling the provided image.
-     * topLeft, topRight, bottomRight, and bottomLeft are the centers of the squares on the
-     * diagonal just outside the bull's eye.
-     */
+    /// Creates a BitMatrix by sampling the provided image.
+    /// topLeft, topRight, bottomRight, and bottomLeft are the centers of the squares on the
+    /// diagonal just outside the bull's eye.
     fn sample_grid(&self, image: &BitMatrix, quad: Quadrilateral) -> Result<BitMatrix> {
         let sampler = DefaultGridSampler;
         let dimension = self.get_dimension();
@@ -537,14 +545,15 @@ impl<'a> Detector<'_> {
         Ok(res)
     }
 
-    /**
-     * Samples a line.
-     *
-     * @param p1   start point (inclusive)
-     * @param p2   end point (exclusive)
-     * @param size number of bits
-     * @return the array of bits as an int (first bit is high-order bit of result)
-     */
+    /// Samples a line.
+    ///
+    /// # Arguments
+    ///
+    /// - `p1`: start point (inclusive)
+    /// - `p2`: end point (exclusive)
+    /// - `size`: number of bits
+    ///
+    /// Returns the array of bits as an int (first bit is high-order bit of result).
     fn sample_line(&self, p1: Point, p2: Point, size: u32) -> u32 {
         let mut result = 0;
 
@@ -568,10 +577,8 @@ impl<'a> Detector<'_> {
         result
     }
 
-    /**
-     * @return true if the border of the rectangle passed in parameter is compound of white points only
-     *         or black points only
-     */
+    /// Returns true if the border of the rectangle passed in parameter is compound of white points
+    /// only or black points only.
     fn is_white_or_black_rectangle(&self, p1: &Point, p2: &Point, p3: &Point, p4: &Point) -> bool {
         let corr = 3.0;
         let max_x = (self.image.getWidth() as f32 - 1.0).max(0.0);
@@ -617,11 +624,9 @@ impl<'a> Detector<'_> {
         c == c_init
     }
 
-    /**
-     * Gets the color of a segment
-     *
-     * @return 1 if segment more than 90% black, -1 if segment is more than 90% white, 0 else
-     */
+    /// Gets the color of a segment
+    ///
+    /// Returns 1 if segment more than 90% black, -1 if segment is more than 90% white, 0 else.
     fn get_color(&self, p1: Point, p2: Point) -> i32 {
         let d = Self::distance_points(p1, p2);
         if d == 0.0 {
@@ -660,9 +665,7 @@ impl<'a> Detector<'_> {
         }
     }
 
-    /**
-     * Gets the coordinate of the first point with a different color in the given direction
-     */
+    /// Gets the coordinate of the first point with a different color in the given direction
     fn get_first_different(&self, init: Point, color: bool, dx: i32, dy: i32) -> Point {
         let mut point = init + Point::from((dx, dy));
 
@@ -688,14 +691,15 @@ impl<'a> Detector<'_> {
         point
     }
 
-    /**
-     * Expand the square represented by the corner points by pushing out equally in all directions
-     *
-     * @param cornerPoints the corners of the square, which has the bull's eye at its center
-     * @param oldSide the original length of the side of the square in the target bit matrix
-     * @param newSide the new length of the size of the square in the target bit matrix
-     * @return the corners of the expanded square
-     */
+    /// Expand the square represented by the corner points by pushing out equally in all directions
+    ///
+    /// # Arguments
+    ///
+    /// - `cornerPoints`: the corners of the square, which has the bull's eye at its center
+    /// - `oldSide`: the original length of the side of the square in the target bit matrix
+    /// - `newSide`: the new length of the size of the square in the target bit matrix
+    ///
+    /// Returns the corners of the expanded square.
     fn expand_square(corner_points: &[Point], old_side: u32, new_side: u32) -> [Point; 4] {
         let ratio = new_side as f32 / (2.0 * old_side as f32);
 

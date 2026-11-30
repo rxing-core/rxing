@@ -20,12 +20,10 @@ use crate::qrcode::cpp_port::Type;
 
 use super::Version;
 
-/**
- * <p>See ISO 18004:2006, 6.4.1, Tables 2 and 3. This enum encapsulates the various modes in which
- * data can be encoded to bits in the QR code standard.</p>
- *
- * @author Sean Owen
- */
+/// See ISO 18004:2006, 6.4.1, Tables 2 and 3. This enum encapsulates the various modes in which
+/// data can be encoded to bits in the QR code standard.
+///
+/// Author: Sean Owen
 #[derive(Debug, PartialEq, Eq, Copy, Clone)]
 pub enum Mode {
     TERMINATOR,           //(new int[]{0, 0, 0}, 0x00), // Not really a mode...
@@ -37,7 +35,7 @@ pub enum Mode {
     KANJI,                //(new int[]{8, 10, 12}, 0x08),
     FNC1_FIRST_POSITION,  //(new int[]{0, 0, 0}, 0x05),
     FNC1_SECOND_POSITION, //(new int[]{0, 0, 0}, 0x09),
-    /** See GBT 18284-2000; "Hanzi" is a transliteration of this mode name. */
+    /// See GBT 18284-2000; "Hanzi" is a transliteration of this mode name.
     HANZI, //(new int[]{8, 10, 12}, 0x0D);
 }
 // private final int[] characterCountBitsForVersions;
@@ -49,11 +47,15 @@ pub enum Mode {
 // }
 
 impl Mode {
-    /**
-     * @param bits four bits encoding a QR Code data mode
-     * @return Mode encoded by these bits
-     * @throws IllegalArgumentException if bits do not correspond to a known mode
-     */
+    /// # Arguments
+    ///
+    /// - `bits`: four bits encoding a QR Code data mode
+    ///
+    /// Returns mode encoded by these bits.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::ILLEGAL_ARGUMENT` if bits do not correspond to a known mode
     pub fn forBits(bits: u8) -> Result<Self> {
         match bits {
             0x0 => Ok(Self::TERMINATOR),
@@ -76,11 +78,12 @@ impl Mode {
         }
     }
 
-    /**
-     * @param version version in question
-     * @return number of bits used, in this QR Code symbol {@link Version}, to encode the
-     *         count of characters that will follow encoded in this Mode
-     */
+    /// # Arguments
+    ///
+    /// - `version`: version in question
+    ///
+    /// Returns number of bits used, in this QR Code symbol `Version`, to encode the count of
+    /// characters that will follow encoded in this Mode.
     pub fn getCharacterCountBits(&self, version: &Version) -> u8 {
         let number = version.getVersionNumber();
 
@@ -139,12 +142,16 @@ impl Mode {
             4 - u32::from(version.isRMQR())
         }) as u8
     }
-    /**
-     * @param bits variable number of bits encoding a QR Code data mode
-     * @param isMicro is this a MicroQRCode
-     * @return Mode encoded by these bits
-     * @throws FormatError if bits do not correspond to a known mode
-     */
+    /// # Arguments
+    ///
+    /// - `bits`: variable number of bits encoding a QR Code data mode
+    /// - `isMicro`: is this a MicroQRCode
+    ///
+    /// Returns mode encoded by these bits.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::FORMAT` if bits do not correspond to a known mode
     pub fn CodecModeForBits(bits: u32, qr_type: Option<Type>) -> Result<Self> {
         let qr_type = qr_type.unwrap_or(Type::Model2);
         let bits = bits as usize;
@@ -176,11 +183,12 @@ impl Mode {
         Err(Exceptions::format_with("Invalid codec mode"))
     }
 
-    /**
-     * @param version version in question
-     * @return number of bits used, in this QR Code symbol {@link Version}, to encode the
-     *         count of characters that will follow encoded in this Mode
-     */
+    /// # Arguments
+    ///
+    /// - `version`: version in question
+    ///
+    /// Returns number of bits used, in this QR Code symbol `Version`, to encode the count of
+    /// characters that will follow encoded in this Mode.
     pub fn CharacterCountBits(&self, version: &Version) -> u32 {
         let number = version.getVersionNumber() as usize;
         if version.isMicro() {

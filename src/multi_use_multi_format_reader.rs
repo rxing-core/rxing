@@ -57,14 +57,12 @@ pub(crate) const ONE_D_FORMATS: [BarcodeFormat; 12] = [
     BarcodeFormat::TELEPEN,
 ];
 
-/**
- * MultiFormatReader is a convenience class and the main entry point into the library for most uses.
- * By default it attempts to decode all barcode formats that the library supports. Optionally, you
- * can provide a hints object to request different behavior, for example only decoding QR codes.
- *
- * @author Sean Owen
- * @author dswitkin@google.com (Daniel Switkin)
- */
+/// MultiFormatReader is a convenience class and the main entry point into the library for most
+/// uses. By default it attempts to decode all barcode formats that the library supports.
+/// Optionally, you can provide a hints object to request different behavior, for example only
+/// decoding QR codes.
+///
+/// Authors: Sean Owen, dswitkin@google.com (Daniel Switkin)
 #[derive(Default)]
 pub struct MultiUseMultiFormatReader {
     hints: DecodeHints,
@@ -87,28 +85,36 @@ pub struct MultiUseMultiFormatReader {
 }
 
 impl Reader for MultiUseMultiFormatReader {
-    /**
-     * This version of decode honors the intent of Reader.decode(BinaryBitmap) in that it
-     * passes null as a hint to the decoders. However, that makes it inefficient to call repeatedly.
-     * Use setHints() followed by decodeWithState() for continuous scan applications.
-     *
-     * @param image The pixel data to decode
-     * @return The contents of the image
-     * @throws NotFoundException Any errors which occurred
-     */
+    /// This version of decode honors the intent of Reader.decode(BinaryBitmap) in that it passes
+    /// null as a hint to the decoders. However, that makes it inefficient to call repeatedly. Use
+    /// setHints() followed by decodeWithState() for continuous scan applications.
+    ///
+    /// # Arguments
+    ///
+    /// - `image`: The pixel data to decode
+    ///
+    /// Returns the contents of the image.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND`: Any errors which occurred
     fn decode<B: Binarizer>(&mut self, image: &mut BinaryBitmap<B>) -> Result<RXingResult> {
         self.set_hints(&DecodeHints::default());
         self.decode_internal(image)
     }
 
-    /**
-     * Decode an image using the hints provided. Does not honor existing state.
-     *
-     * @param image The pixel data to decode
-     * @param hints The hints to use, clearing the previous state.
-     * @return The contents of the image
-     * @throws NotFoundException Any errors which occurred
-     */
+    /// Decode an image using the hints provided. Does not honor existing state.
+    ///
+    /// # Arguments
+    ///
+    /// - `image`: The pixel data to decode
+    /// - `hints`: The hints to use, clearing the previous state.
+    ///
+    /// Returns the contents of the image.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND`: Any errors which occurred
     fn decode_with_hints<B: Binarizer>(
         &mut self,
         image: &mut BinaryBitmap<B>,
@@ -137,14 +143,18 @@ impl Reader for MultiUseMultiFormatReader {
 }
 
 impl MultiUseMultiFormatReader {
-    /**
-     * Decode an image using the state set up by calling setHints() previously. Continuous scan
-     * clients will get a <b>large</b> speed increase by using this instead of decode().
-     *
-     * @param image The pixel data to decode
-     * @return The contents of the image
-     * @throws NotFoundException Any errors which occurred
-     */
+    /// Decode an image using the state set up by calling setHints() previously. Continuous scan
+    /// clients will get a **large** speed increase by using this instead of decode().
+    ///
+    /// # Arguments
+    ///
+    /// - `image`: The pixel data to decode
+    ///
+    /// Returns the contents of the image.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND`: Any errors which occurred
     pub fn decode_with_state<B: Binarizer>(
         &mut self,
         image: &mut BinaryBitmap<B>,
@@ -155,13 +165,13 @@ impl MultiUseMultiFormatReader {
         self.decode_internal(image)
     }
 
-    /**
-     * This method adds state to the MultiFormatReader. By setting the hints once, subsequent calls
-     * to decodeWithState(image) can reuse the same set of readers without reallocating memory. This
-     * is important for performance in continuous scan clients.
-     *
-     * @param hints The set of hints to use for subsequent calls to decode(image)
-     */
+    /// This method adds state to the MultiFormatReader. By setting the hints once, subsequent calls
+    /// to decodeWithState(image) can reuse the same set of readers without reallocating memory.
+    /// This is important for performance in continuous scan clients.
+    ///
+    /// # Arguments
+    ///
+    /// - `hints`: The set of hints to use for subsequent calls to decode(image)
     pub fn set_hints(&mut self, hints: &DecodeHints) {
         self.hints.clone_from(hints);
 

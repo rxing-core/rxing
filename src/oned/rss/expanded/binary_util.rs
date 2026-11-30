@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+//! Author: Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
+
 /*
  * These authors would like to acknowledge the Spanish Ministry of Industry,
  * Tourism and Trade, for the support in the project TSI020301-2008-2
@@ -24,9 +26,6 @@
  *   http://www.piramidepse.com/
  */
 
-/**
- * @author Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
- */
 use crate::{
     Exceptions,
     common::{BitArray, Result},
@@ -84,9 +83,7 @@ pub fn buildBitArrayFromStringWithoutSpaces(data: &str) -> Result<BitArray> {
     buildBitArrayFromString(&sb)
 }
 
-/**
- * @author Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
- */
+/// Author: Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
 #[cfg(test)]
 mod BinaryUtilTest {
 

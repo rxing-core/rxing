@@ -54,10 +54,11 @@ pub const FORMAT_INFO_MASK_RMQR_SUB: u32 = 0x20A7B; // Finder sub pattern side
 // ];
 
 impl FormatInformation {
-    /**
-     * @param formatInfoBits1 format info indicator, with mask still applied
-     * @param formatInfoBits2 second copy of same info; both are checked at the same time to establish best match
-     */
+    /// # Arguments
+    ///
+    /// - `formatInfoBits1`: format info indicator, with mask still applied
+    /// - `formatInfoBits2`: second copy of same info; both are checked at the same time to
+    ///   establish best match
     pub fn DecodeQR(formatInfoBits1: u32, formatInfoBits2: u32) -> Self {
         // maks out the 'Dark Module' for mirrored and non-mirrored case (see Figure 25 in ISO/IEC 18004:2015)
         let mirroredFormatInfoBits2 = Self::MirrorBits(
@@ -104,10 +105,11 @@ impl FormatInformation {
         fi
     }
 
-    /**
-     * @param formatInfoBits1 format info indicator, with mask still applied
-     * @param formatInfoBits2 second copy of same info; both are checked at the same time to establish best match
-     */
+    /// # Arguments
+    ///
+    /// - `formatInfoBits1`: format info indicator, with mask still applied
+    /// - `formatInfoBits2`: second copy of same info; both are checked at the same time to
+    ///   establish best match
     pub fn DecodeRMQR(formatInfoBits1: u32, formatInfoBits2: u32) -> Self {
         //FormatInformation fi;
 

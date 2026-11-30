@@ -16,9 +16,7 @@
 
 use std::collections::HashMap;
 
-/**
- * @author Guenther Grau
- */
+/// Author: Guenther Grau
 #[derive(Clone, Default)]
 pub struct BarcodeValue(HashMap<u32, u32>);
 
@@ -27,9 +25,7 @@ impl BarcodeValue {
         Self::default()
     }
 
-    /**
-     * Add an occurrence of a value
-     */
+    /// Add an occurrence of a value
     pub fn setValue(&mut self, value: u32) {
         self.0
             .entry(value)
@@ -37,10 +33,11 @@ impl BarcodeValue {
             .or_insert(1);
     }
 
-    /**
-     * Determines the maximum occurrence of a set value and returns all values which were set with this occurrence.
-     * @return an array of int, containing the values with the highest occurrence, or null, if no value was set
-     */
+    /// Determines the maximum occurrence of a set value and returns all values which were set with
+    /// this occurrence.
+    ///
+    /// Returns an array of int, containing the values with the highest occurrence, or null, if no
+    /// value was set.
     pub fn getValue(&self) -> Vec<u32> {
         let mut maxConfidence = -1_i32;
         let mut result = Vec::new();

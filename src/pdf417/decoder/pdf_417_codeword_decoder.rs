@@ -14,12 +14,9 @@
  * limitations under the License.
  */
 
-use crate::pdf417::pdf_417_common;
+//! Authors: Guenther Grau, creatale GmbH (christoph.schulz@creatale.de)
 
-/*
- * @author Guenther Grau
- * @author creatale GmbH (christoph.schulz@creatale.de)
- */
+use crate::pdf417::pdf_417_common;
 
 static RATIOS_TABLE: [[f32; pdf_417_common::BARS_IN_MODULE as usize]; 2787] = {
     let mut table =

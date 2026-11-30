@@ -21,13 +21,10 @@ use std::borrow::Cow;
 use crate::common::Result;
 use crate::{Exceptions, LuminanceSource};
 
-/**
- * This class is used to help decode images from files which arrive as RGB data from
- * an ARGB pixel array. It does not support rotation.
- *
- * @author dswitkin@google.com (Daniel Switkin)
- * @author Betaminos
- */
+/// This class is used to help decode images from files which arrive as RGB data from
+/// an ARGB pixel array. It does not support rotation.
+///
+/// Authors: dswitkin@google.com (Daniel Switkin), Betaminos
 #[derive(Debug, Clone)]
 pub struct RGBLuminanceSource {
     luminances: Box<[u8]>,

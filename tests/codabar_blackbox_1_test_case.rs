@@ -19,9 +19,7 @@ use rxing::{BarcodeFormat, oned::CodaBarReader};
 
 mod common;
 
-/**
- * @author Sean Owen
- */
+/// Author: Sean Owen
 #[cfg(feature = "image_formats")]
 #[test]
 fn codabar_black_box1_test_case() {
