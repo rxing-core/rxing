@@ -376,8 +376,8 @@ impl CharacterSet {
 // NO CHARACTER SET SUPPORT
 // Only the sets the standard library converts without lookup tables: UTF-8,
 // UTF-16, UTF-32, US-ASCII and ISO-8859-1 (also used for Binary). Every other
-// set returns an error, which a reader treats like any other undecodable
-// symbol, rather than panicking.
+// set returns an error rather than panicking. Readers pass the bytes of such a
+// segment through as ISO-8859-1; the raw bytes stay in the result's byte segments.
 #[cfg(feature = "no_character_set_support")]
 impl CharacterSet {
     pub fn encode(&self, input: &str) -> Result<Vec<u8>> {
@@ -522,9 +522,12 @@ mod table_free {
         String::from_utf8(input.to_vec()).map_err(|_| Exceptions::format_with("Invalid UTF-8"))
     }
 
-    /// A trailing odd byte is malformed, like an unpaired surrogate.
+    /// A trailing odd byte is malformed, like an unpaired surrogate. Like `encoding_rs`, a
+    /// leading byte order mark is not part of the text.
     #[cfg(feature = "no_character_set_support")]
     pub(super) fn decode_utf16(input: &[u8], big_endian: bool, replace: bool) -> Result<String> {
+        let bom: &[u8] = if big_endian { b"\xFE\xFF" } else { b"\xFF\xFE" };
+        let input = input.strip_prefix(bom).unwrap_or(input);
         let pairs = input.chunks_exact(2);
         let odd_byte = !pairs.remainder().is_empty();
         let units = pairs.map(|pair| {

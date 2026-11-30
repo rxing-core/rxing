@@ -250,18 +250,14 @@ impl ECIStringBuilder {
         let mut not_encoded_yet = true;
         let mut encoded_string = String::with_capacity(bytes.len());
         if ![Eci::Binary, Eci::Unknown].contains(&eci) {
-            if eci == Eci::UTF8 {
-                if !bytes.is_empty() {
-                    encoded_string.push_str(&CharacterSet::UTF8.decode(bytes).ok()?);
-                    not_encoded_yet = false;
-                } else {
-                    return None;
-                }
-            } else if !bytes.is_empty() {
-                encoded_string.push_str(&CharacterSet::from(eci).decode(bytes).ok()?);
-                not_encoded_yet = false;
-            } else {
+            if bytes.is_empty() {
                 return None;
+            }
+            // Bytes that do not decode (malformed, or a character set this build has no tables
+            // for) fall through to the raw-byte fallback below rather than being dropped.
+            if let Ok(decoded) = CharacterSet::from(eci).decode(bytes) {
+                encoded_string.push_str(&decoded);
+                not_encoded_yet = false;
             }
         } else if eci == Eci::Unknown {
             /*  // This probably should never be used, it's here just in case I don't understand what's
@@ -422,5 +418,21 @@ impl std::io::Write for ECIStringBuilder {
 
     fn flush(&mut self) -> std::io::Result<()> {
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_segment_that_does_not_decode_is_kept_as_latin_1() {
+        let mut b = ECIStringBuilder::with_capacity(16);
+        b.append_bytes(b"before ");
+        b.append_eci(Eci::UTF8);
+        b.append_bytes(b"a\xFFb");
+        b.append_eci(Eci::ISO8859_1);
+        b.append_bytes(b" after");
+        assert_eq!(b.to_string(), "before a\u{FF}b after");
     }
 }

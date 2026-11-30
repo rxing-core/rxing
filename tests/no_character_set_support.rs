@@ -121,3 +121,28 @@ fn a_utf_8_byte_order_mark_is_not_text() {
         "text"
     );
 }
+
+#[test]
+fn a_utf_16_byte_order_mark_is_not_text() {
+    assert_eq!(
+        CharacterSet::UTF16BE.decode(b"\xFE\xFF\x00h\x00i").unwrap(),
+        "hi"
+    );
+    assert_eq!(
+        CharacterSet::UTF16LE.decode(b"\xFF\xFEh\x00i\x00").unwrap(),
+        "hi"
+    );
+}
+
+#[test]
+fn a_segment_in_a_set_that_needs_tables_is_kept_as_latin_1() {
+    use rxing::common::{ECIStringBuilder, Eci};
+
+    let mut b = ECIStringBuilder::with_capacity(16);
+    b.append_bytes(b"before ");
+    b.append_eci(Eci::Shift_JIS);
+    b.append_bytes(b"\x82\xa0\x82\xa2");
+    b.append_eci(Eci::ISO8859_1);
+    b.append_bytes(b" after");
+    assert_eq!(b.to_string(), "before \u{82}\u{a0}\u{82}\u{a2} after");
+}
