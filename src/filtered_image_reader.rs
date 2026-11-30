@@ -4,17 +4,46 @@ use crate::{
     LuminanceSource, Reader,
 };
 
+/// [`FilteredImageReader`] downscales an image while its longer side is longer than this many
+/// pixels.
 pub const DEFAULT_DOWNSCALE_THRESHHOLD: usize = 500;
+/// Each downscaled layer is this many times smaller than the one before.
 pub const DEFAULT_DOWNSCALE_FACTOR: usize = 3;
 
+/// [`FilteredImageReader`] also tries upscaled copies of an image whose shorter side is shorter
+/// than this many pixels.
 pub const DEFAULT_UPSCALE_THRESHOLD: usize = 150;
+/// Each upscaled layer is this many times larger than the one before.
 pub const DEFAULT_UPSCALE_FACTOR: u32 = 3;
 const MAX_UPSCALE_PIXELS: usize = 64_000_000;
 
-/// Passed image data is ignored, only the image data
+/// Wraps another [`Reader`] and retries it on rescaled and filtered copies of the image, to find
+/// barcodes that are very large, very small or noisy in the frame.
+///
+/// Only the image's luminance is used; the binarizer of the [`BinaryBitmap`] you pass in is
+/// ignored. The reader tries, in order, until one decodes:
+///
+/// 1. The image at full resolution.
+/// 2. Copies downscaled by [`DEFAULT_DOWNSCALE_FACTOR`], one after another, while the longer side
+///    is above [`DEFAULT_DOWNSCALE_THRESHHOLD`].
+/// 3. If the shorter side is below [`DEFAULT_UPSCALE_THRESHOLD`], copies upscaled by
+///    [`DEFAULT_UPSCALE_FACTOR`] until the shorter side reaches
+///    [`DEFAULT_DOWNSCALE_THRESHHOLD`].
+///
+/// Each copy is binarized with [`HybridBinarizer`], then tried as is and again after a
+/// morphological close ([`BinaryBitmap::close`]), which fills small gaps in the modules.
+///
+/// The [`ReversePyramidLayers`](crate::DecodeHints::ReversePyramidLayers) hint reverses steps 1
+/// and 2, trying the smallest copy first and full resolution last.
+///
+/// Result points are scaled back to the coordinates of the original image. The result also
+/// carries [`FILTERED_CLOSED`](crate::RXingResultMetadataType::FILTERED_CLOSED) and
+/// [`FILTERED_RESOLUTION`](crate::RXingResultMetadataType::FILTERED_RESOLUTION) metadata saying
+/// which copy decoded.
 pub struct FilteredImageReader<R: Reader>(R);
 
 impl<R: Reader> FilteredImageReader<R> {
+    /// Wraps `reader`, which decodes each copy of the image.
     pub fn new(reader: R) -> Self {
         Self(reader)
     }
@@ -210,6 +239,10 @@ fn downscale_layer_with_factor(
 }
 
 impl<B: Binarizer> BinaryBitmap<B> {
+    /// Applies a morphological close to the black matrix: a 3x3 dilation followed by a 3x3
+    /// erosion. This fills small gaps and holes in dark areas, which can rescue barcodes with
+    /// broken or speckled modules. The change is made to this bitmap's own copy of the matrix,
+    /// never to the binarizer's cache.
     pub fn close(&mut self) -> Result<()> {
         let matrix = self.get_black_matrix_mut();
         let mut tmp = BitMatrix::new(matrix.width(), matrix.height())?;

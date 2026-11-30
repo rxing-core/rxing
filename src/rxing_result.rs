@@ -21,6 +21,7 @@ use crate::{
     common::cpp_essentials::DecoderResult,
 };
 
+/// The metadata of an [`RXingResult`], by kind.
 pub type RXingResultMetaDataDictionary = HashMap<RXingResultMetadataType, RXingResultMetadataValue>;
 
 #[cfg(feature = "serde")]
@@ -62,6 +63,8 @@ pub(crate) fn timestamp_now_millis() -> u128 {
 }
 
 impl RXingResult {
+    /// Creates a result with the current time as its timestamp and `8 * raw_bytes.len()` valid
+    /// bits. Readers create results; you only need this to build one yourself.
     pub fn new(
         text: &str,
         rawBytes: Vec<u8>,
@@ -71,6 +74,7 @@ impl RXingResult {
         Self::new_timestamp(text, rawBytes, resultPoints, format, timestamp_now_millis())
     }
 
+    /// Like [`new`](Self::new), with an explicit timestamp in milliseconds since the Unix epoch.
     pub fn new_timestamp(
         text: &str,
         rawBytes: Vec<u8>,
@@ -82,6 +86,8 @@ impl RXingResult {
         Self::new_complex(text, rawBytes, 8 * l, resultPoints, format, timestamp)
     }
 
+    /// Like [`new_timestamp`](Self::new_timestamp), with the number of valid bits in `rawBytes`
+    /// given explicitly, for formats whose data does not end on a byte boundary.
     pub fn new_complex(
         text: &str,
         rawBytes: Vec<u8>,
@@ -102,6 +108,7 @@ impl RXingResult {
         }
     }
 
+    /// Returns this result with its points replaced by `points`.
     pub fn with_point(self, points: Vec<Point>) -> Self {
         Self {
             text: self.text,
@@ -115,6 +122,8 @@ impl RXingResult {
         }
     }
 
+    /// Builds a result from a zxing-cpp style [`DecoderResult`], adding its error correction
+    /// level, symbology identifier and any structured append information as metadata.
     pub fn with_decoder_result<T>(
         res: DecoderResult<T>,
         resultPoints: &[Point],
@@ -169,7 +178,8 @@ impl RXingResult {
         &self.text
     }
 
-    /// Returns raw bytes encoded by the barcode, if applicable, otherwise `null`.
+    /// Returns the raw bytes encoded by the barcode, or an empty slice if the format does not
+    /// provide them.
     pub fn getRawBytes(&self) -> &[u8] {
         &self.rawBytes
     }
@@ -188,6 +198,7 @@ impl RXingResult {
         &self.resultPoints
     }
 
+    /// Mutable access to the points, for example to move them into another coordinate system.
     pub fn getPointsMut(&mut self) -> &mut [Point] {
         &mut self.resultPoints
     }
@@ -207,12 +218,13 @@ impl RXingResult {
         &self.format
     }
 
-    /// Returns `Map` mapping `RXingResultMetadataType` keys to values. May be `null`. This contains
-    /// optional metadata about what was detected about the barcode, like orientation.
+    /// Returns the metadata the reader found about the barcode, such as its orientation or error
+    /// correction level. Empty if there is none; see [`RXingResultMetadataType`] for the kinds.
     pub fn getRXingResultMetadata(&self) -> &RXingResultMetaDataDictionary {
         &self.resultMetadata
     }
 
+    /// Adds one piece of metadata, replacing any earlier value of the same kind.
     pub fn putMetadata(
         &mut self,
         md_type: RXingResultMetadataType,
@@ -221,6 +233,7 @@ impl RXingResult {
         self.resultMetadata.insert(md_type, value);
     }
 
+    /// Adds every entry of `metadata`, replacing earlier values of the same kinds.
     pub fn putAllMetadata(&mut self, metadata: RXingResultMetaDataDictionary) {
         if self.resultMetadata.is_empty() {
             let _ = std::mem::replace(&mut self.resultMetadata, metadata);
@@ -231,24 +244,30 @@ impl RXingResult {
         }
     }
 
+    /// Appends `newPoints` to this result's points, leaving `newPoints` empty.
     pub fn addPoints(&mut self, newPoints: &mut Vec<Point>) {
         if !newPoints.is_empty() {
             self.resultPoints.append(newPoints);
         }
     }
 
+    /// Returns when the result was created, in milliseconds since the Unix epoch.
     pub fn getTimestamp(&self) -> u128 {
         self.timestamp
     }
 
+    /// For 1D barcodes read by the zxing-cpp style readers, how many scan lines agreed on this
+    /// result; 0 otherwise.
     pub fn line_count(&self) -> usize {
         self.line_count
     }
 
+    /// Sets the value [`line_count`](Self::line_count) returns.
     pub fn set_line_count(&mut self, lc: usize) {
         self.line_count = lc
     }
 
+    /// Replaces this result's points with `points`.
     pub fn replace_points(&mut self, points: Vec<Point>) {
         self.resultPoints = points
     }

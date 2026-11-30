@@ -34,8 +34,22 @@ use crate::pdf417::PDF417Writer;
 #[cfg(feature = "qrcode")]
 use crate::qrcode::QRCodeWriter;
 
-/// This is a factory class which finds the appropriate Writer subclass for the BarcodeFormat
-/// requested and encodes the barcode with the supplied contents.
+/// Encodes any writable barcode format by passing the request to that format's [`Writer`].
+///
+/// Supports Aztec, Codabar, Code 39, Code 93, Code 128, Data Matrix, EAN-8, EAN-13, ITF, PDF417,
+/// QR Code, Telepen, UPC-A and UPC-E, each when its Cargo feature is enabled. Any other format
+/// returns `Exceptions::ILLEGAL_ARGUMENT`.
+///
+/// ```
+/// # #[cfg(feature = "qrcode")]
+/// # {
+/// use rxing::{BarcodeFormat, MultiFormatWriter, Writer};
+///
+/// let bits = MultiFormatWriter.encode("hello", &BarcodeFormat::QR_CODE, 0, 0)?;
+/// assert!(bits.width() >= 21);
+/// # }
+/// # Ok::<(), rxing::Exceptions>(())
+/// ```
 ///
 /// Author: dswitkin@google.com (Daniel Switkin)
 #[derive(Default)]

@@ -57,10 +57,15 @@ pub(crate) const ONE_D_FORMATS: [BarcodeFormat; 12] = [
     BarcodeFormat::TELEPEN,
 ];
 
-/// MultiFormatReader is a convenience class and the main entry point into the library for most
-/// uses. By default it attempts to decode all barcode formats that the library supports.
-/// Optionally, you can provide a hints object to request different behavior, for example only
-/// decoding QR codes.
+/// Decodes any supported barcode format, like [`MultiFormatReader`](crate::MultiFormatReader), but
+/// keeps one instance of every format reader and reuses it across calls.
+///
+/// `MultiFormatReader` creates most format readers anew for each decode. This reader holds them
+/// all, and [`reset`](Reader::reset) resets each of them. Use it when one reader object makes many
+/// decodes, for example as the inner reader of
+/// `GenericMultipleBarcodeReader`, which the
+/// `detect_multiple_*` [helpers](crate::helpers) do. Otherwise the two behave the same: both try
+/// the formats in the same order and honor the same [`DecodeHints`].
 ///
 /// Authors: Sean Owen, dswitkin@google.com (Daniel Switkin)
 #[derive(Default)]
@@ -188,6 +193,8 @@ impl MultiUseMultiFormatReader {
         }
     }
 
+    /// Decodes with the hints already set by [`set_hints`](Self::set_hints): the same as
+    /// [`decode_with_state`](Self::decode_with_state).
     pub fn decode_internal<B: Binarizer>(
         &mut self,
         image: &mut BinaryBitmap<B>,

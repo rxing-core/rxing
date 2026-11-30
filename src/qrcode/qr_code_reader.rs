@@ -26,7 +26,9 @@ use super::{
     detector::Detector,
 };
 
-/// This implementation can detect and decode QR Codes in an image.
+/// This implementation can detect and decode QR Codes in an image. It is the port of ZXing's Java
+/// reader and reads QR Code only; [`QrReader`](crate::qrcode::cpp_port::QrReader) also reads
+/// Micro QR Code and rMQR, and handles more difficult images.
 ///
 /// Author: Sean Owen
 #[derive(Default)]

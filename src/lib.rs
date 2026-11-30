@@ -1,3 +1,80 @@
+//! A pure Rust barcode library: a port of [ZXing](https://github.com/zxing/zxing), with parts of
+//! [zxing-cpp](https://github.com/zxing-cpp/zxing-cpp) for QR Code, Data Matrix and DX film edge
+//! reading.
+//!
+//! It reads and writes Aztec, Codabar, Code 39, Code 93, Code 128, Data Matrix, EAN-8, EAN-13,
+//! ITF, PDF417, QR Code, Telepen, UPC-A and UPC-E. It also reads MaxiCode, Micro QR Code, rMQR,
+//! RSS-14 (GS1 DataBar), RSS Expanded and DX film edge codes. Each format family has a Cargo
+//! feature; see the README for the full list.
+#![cfg_attr(
+    feature = "decoders",
+    doc = r#"
+# Reading barcodes
+
+The functions in [`helpers`] are the quickest way in: give them a file, an encoded image
+buffer, an `image::DynamicImage` or raw 8-bit grayscale (luma) pixels.
+
+```no_run
+# #[cfg(all(feature = "image", feature = "decoders"))]
+# {
+let result = rxing::helpers::detect_in_file("barcode.png", None)?;
+println!("{}: {}", result.getBarcodeFormat(), result.getText());
+# }
+# Ok::<(), rxing::Exceptions>(())
+```
+
+For more control, build a [`BinaryBitmap`] from a [`LuminanceSource`] and a [`Binarizer`],
+and decode it with a [`Reader`] such as [`MultiFormatReader`], passing [`DecodeHints`] to
+narrow the search:
+
+```
+# #[cfg(all(feature = "encoders", feature = "decoders", feature = "qrcode"))]
+# {
+use rxing::{
+    BarcodeFormat, BinaryBitmap, DecodeHintValue, DecodeHints, Luma8LuminanceSource,
+    MultiFormatReader, MultiFormatWriter, Reader, Writer, common::HybridBinarizer,
+};
+use std::collections::HashSet;
+
+// Render a QR code to 8-bit luma pixels (black modules are 0, white is 255).
+let bits = MultiFormatWriter.encode("hello", &BarcodeFormat::QR_CODE, 200, 200)?;
+let (width, height) = (bits.width(), bits.height());
+let luma = (0..height)
+    .flat_map(|y| (0..width).map(move |x| (x, y)))
+    .map(|(x, y)| if bits.get(x, y) { 0 } else { 255 })
+    .collect();
+
+let source = Luma8LuminanceSource::new(luma, width, height)?;
+let mut image = BinaryBitmap::new(HybridBinarizer::new(source));
+let hints = DecodeHints::default()
+    .with(DecodeHintValue::PossibleFormats(HashSet::from([BarcodeFormat::QR_CODE])));
+let result = MultiFormatReader::default().decode_with_hints(&mut image, &hints)?;
+assert_eq!(result.getText(), "hello");
+# }
+# Ok::<(), rxing::Exceptions>(())
+```
+
+Each decode returns an [`RXingResult`] with the text, raw bytes, position and
+[metadata](RXingResultMetadataType). To find several barcodes in one image, use the
+`detect_multiple_*` helpers or the readers in the `multi` module.
+"#
+)]
+#![cfg_attr(
+    feature = "encoders",
+    doc = r#"
+# Writing barcodes
+
+[`MultiFormatWriter`] encodes text into a [`BitMatrix`](common::BitMatrix) for any writable
+format, with [`EncodeHints`] for options such as error correction and margins.
+[`helpers::save_file`] writes the matrix out as an image, SVG or text file.
+"#
+)]
+//!
+//! # Errors
+//!
+//! Fallible functions return [`Exceptions`]. When decoding, `Exceptions::NOT_FOUND` means no
+//! barcode was found, while `FORMAT` and `CHECKSUM` mean one was found but could not be read.
+
 #![forbid(unsafe_code)]
 #![allow(non_snake_case)]
 #![allow(non_camel_case_types)]

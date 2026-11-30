@@ -63,8 +63,10 @@ pub enum BarcodeFormat {
     /// QR Code 2D barcode format.
     QR_CODE,
 
+    /// Micro QR Code 2D barcode format: a smaller QR Code variant with a single finder pattern.
     MICRO_QR_CODE,
 
+    /// rMQR (Rectangular Micro QR Code) 2D barcode format.
     RECTANGULAR_MICRO_QR_CODE,
 
     /// RSS 14
@@ -85,6 +87,7 @@ pub enum BarcodeFormat {
     /// UPC/EAN extension format. Not a stand-alone format.
     UPC_EAN_EXTENSION,
 
+    /// DX film edge barcode: the 1D code printed along the edge of 35 mm photographic film.
     DXFilmEdge,
 
     /// format not supported

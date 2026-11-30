@@ -139,6 +139,25 @@ use super::{
 /// Dilation radii tried by [`QrReader::decode_qr_dilated`], as fractions of the module size.
 const DILATION_MODULE_FRACTIONS: [f32; 2] = [0.2, 0.35];
 
+/// Reads QR Code, Micro QR Code and rMQR (rectangular Micro QR Code) symbols. Ported from
+/// zxing-cpp.
+///
+/// Compared with [`QRCodeReader`](crate::qrcode::QRCodeReader), the port of ZXing's Java reader:
+///
+/// - It also reads Micro QR Code and rMQR. Use
+///   [`PossibleFormats`](crate::DecodeHints::PossibleFormats) to limit which of the three
+///   it looks for.
+/// - For stylized codes whose dark modules are drawn as dots or thin strokes, it retries on a
+///   dilated copy of the image.
+/// - It can return every symbol in the image through `MultipleBarcodeReader`, with the
+///   `multi_barcode_readers` feature.
+/// - It implements [`ImmutableReader`](crate::ImmutableReader), so it can decode through a shared
+///   reference.
+///
+/// [`MultiFormatReader`](crate::MultiFormatReader) tries this reader first and falls back to
+/// `QRCodeReader` for QR Code. It honors the same decode hints, including
+/// [`CharacterSet`](crate::DecodeHints::CharacterSet) and
+/// [`QrAssumeSpecConformInput`](crate::DecodeHints::QrAssumeSpecConformInput).
 #[derive(Default)]
 pub struct QrReader;
 

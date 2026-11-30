@@ -45,7 +45,7 @@ pub enum EncodeHintType {
 
     /// Forces a square or rectangular Data Matrix symbol.
     ///
-    /// Key for [`EncodeHints::DataMatrixShape`]; see there for details.
+    /// Key for `EncodeHints::DataMatrixShape`; see there for details.
     DATA_MATRIX_SHAPE,
 
     /// Set to `true` to encode Data Matrix with the minimal (most compact) encoder.
@@ -83,7 +83,7 @@ pub enum EncodeHintType {
 
     /// Minimum and maximum number of columns and rows for a PDF417 symbol.
     ///
-    /// Key for [`EncodeHints::Pdf417Dimensions`]; see there for details.
+    /// Key for `EncodeHints::Pdf417Dimensions`; see there for details.
     PDF417_DIMENSIONS,
 
     /// `"true"` to insert ECIs automatically when encoding PDF417.

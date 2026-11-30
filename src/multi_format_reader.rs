@@ -44,10 +44,19 @@ use crate::pdf417::PDF417Reader;
 #[cfg(feature = "qrcode")]
 use crate::qrcode::QRCodeReader;
 
-/// MultiFormatReader is a convenience class and the main entry point into the library for most
-/// uses. By default it attempts to decode all barcode formats that the library supports.
-/// Optionally, you can provide a hints object to request different behavior, for example only
-/// decoding QR codes.
+/// The main entry point for decoding: tries every barcode format the library supports and
+/// returns the first that decodes. Pass [`DecodeHints`] to change that, for example with
+/// [`PossibleFormats`](DecodeHints::PossibleFormats) to look only for QR codes.
+///
+/// Formats are tried in this order: 1D formats (unless
+/// [`TryHarder`](DecodeHints::TryHarder) is set), QR Code family, Data Matrix, Aztec, PDF417,
+/// MaxiCode, DX film edge, then 1D formats when `TryHarder` is set. With
+/// [`AlsoInverted`](DecodeHints::AlsoInverted), the whole sequence is repeated on the inverted
+/// image.
+///
+/// For repeated decoding with the same hints, call [`set_hints`](Self::set_hints) once and then
+/// [`decode_with_state`](Self::decode_with_state). See also
+/// [`MultiUseMultiFormatReader`](crate::MultiUseMultiFormatReader).
 ///
 /// Authors: Sean Owen, dswitkin@google.com (Daniel Switkin)
 #[derive(Default)]
@@ -151,6 +160,8 @@ impl MultiFormatReader {
         }
     }
 
+    /// Decodes with the hints already set by [`set_hints`](Self::set_hints): the same as
+    /// [`decode_with_state`](Self::decode_with_state).
     pub fn decode_internal<B: Binarizer>(
         &mut self,
         image: &mut BinaryBitmap<B>,
