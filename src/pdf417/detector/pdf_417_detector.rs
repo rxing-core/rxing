@@ -22,7 +22,7 @@
 
 use crate::{
     Binarizer, BinaryBitmap, DecodeHints, Exceptions, Point,
-    common::{BitMatrix, Result},
+    common::{BitMatrix, Result, pattern_match_variance},
     point,
 };
 
@@ -341,7 +341,9 @@ fn findGuardPattern(
             counters[counterPosition] += 1;
         } else {
             if counterPosition == patternLength - 1 {
-                if patternMatchVariance(counters, pattern) < MAX_AVG_VARIANCE {
+                if pattern_match_variance(counters, pattern, MAX_INDIVIDUAL_VARIANCE)
+                    < MAX_AVG_VARIANCE
+                {
                     return Some([patternStart, x]);
                 }
                 patternStart += counters[0] + counters[1];
@@ -361,57 +363,10 @@ fn findGuardPattern(
         x += 1;
     }
     if counterPosition == patternLength - 1
-        && patternMatchVariance(counters, pattern) < MAX_AVG_VARIANCE
+        && pattern_match_variance(counters, pattern, MAX_INDIVIDUAL_VARIANCE) < MAX_AVG_VARIANCE
     {
         return Some([patternStart, x - 1]);
     }
 
     None
-}
-
-/// Determines how closely a set of observed counts of runs of black/white
-/// values matches a given target pattern. This is reported as the ratio of
-/// the total variance from the expected pattern proportions across all
-/// pattern elements, to the length of the pattern.
-///
-/// # Arguments
-///
-/// - `counters`: observed counters
-/// - `pattern`: expected pattern
-///
-/// Returns ratio of total variance between counters and pattern compared to total pattern size.
-fn patternMatchVariance(counters: &[u32], pattern: &[u32]) -> f64 {
-    let numCounters = counters.len();
-    let total = counters.iter().take(numCounters).sum::<u32>();
-    let patternLength = pattern.iter().take(numCounters).sum::<u32>();
-    // for i in 0..numCounters {
-    //     total += counters[i];
-    //     patternLength += pattern[i];
-    // }
-    if total < patternLength {
-        // If we don't even have one pixel per unit of bar width, assume this
-        // is too small to reliably match, so fail:
-        return f64::INFINITY; //Float.POSITIVE_INFINITY;
-    }
-    // We're going to fake floating-point math in integers. We just need to use more bits.
-    // Scale up patternLength so that intermediate values below like scaledCounter will have
-    // more "significant digits".
-    let unitBarWidth: f64 = total as f64 / patternLength as f64;
-    let maxIndividualVariance = MAX_INDIVIDUAL_VARIANCE * unitBarWidth;
-
-    let mut totalVariance = 0.0;
-    for x in 0..numCounters {
-        let counter = counters[x];
-        let scaledPattern: f64 = pattern[x] as f64 * unitBarWidth;
-        let variance: f64 = if counter as f64 > scaledPattern {
-            counter as f64 - scaledPattern
-        } else {
-            scaledPattern - counter as f64
-        };
-        if variance > maxIndividualVariance {
-            return f64::INFINITY;
-        }
-        totalVariance += variance;
-    }
-    totalVariance / total as f64
 }

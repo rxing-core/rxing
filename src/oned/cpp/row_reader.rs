@@ -78,30 +78,11 @@ pub trait RowReader {
         length: usize,
         maxIndividualVariance: f32,
     ) -> f32 {
-        let mut maxIndividualVariance = maxIndividualVariance;
-
-        let total: PatternType = counters.sum(); //counters.into_iter().take(length).copied().reduce(|acc,e| {acc + e} ).unwrap_or_default().into(); //Reduce(counters, counters + length, 0);
-        let patternLength: PatternType = pattern.sum(); //pattern.into().take(length).copied().reduce(|acc, e| {acc + e}).unwrap_or_default().into(); //Reduce(pattern, pattern + length, 0);
-        if total < patternLength {
-            // If we don't even have one pixel per unit of bar width, assume this is too small
-            // to reliably match, so fail:
-            return f32::MAX;
-            // return std::numeric_limits<float>::max();
-        }
-
-        let unitBarWidth: f32 = total as f32 / patternLength as f32;
-        maxIndividualVariance *= unitBarWidth;
-
-        let mut totalVariance: f32 = 0.0;
-        for x in 0..length {
-            // for (size_t x = 0; x < length; ++x) {
-            let variance: f32 = (counters[x] as f32 - pattern[x] as f32 * unitBarWidth).abs();
-            if variance > maxIndividualVariance {
-                return f32::MAX;
-            }
-            totalVariance += variance;
-        }
-        totalVariance / total as f32
+        crate::common::pattern_match_variance(
+            &counters.as_slice()[..length],
+            pattern.as_slice(),
+            maxIndividualVariance,
+        )
     }
 
     fn PatternMatchVarianceNoLength(

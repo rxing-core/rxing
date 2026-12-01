@@ -52,6 +52,10 @@ impl PatternRow {
         self.0.iter().sum()
     }
 
+    pub fn as_slice(&self) -> &[PatternType] {
+        &self.0
+    }
+
     pub fn rev(&mut self) {
         self.0.reverse()
     }

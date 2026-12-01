@@ -48,8 +48,6 @@ pub mod code_39 {
 }
 
 pub mod code_93 {
-    // Note that 'abcd' are dummy characters in place of control characters.
-    pub const ALPHABET_STRING: &str = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%abcd*";
 
     /// Returns the index in [`ALPHABET`] of the Code 93 check character for `chars`.
     ///
@@ -63,6 +61,7 @@ pub mod code_93 {
         }
         Some(total % 47)
     }
+    // Note that 'abcd' are dummy characters in place of control characters.
     pub const ALPHABET: [char; 48] = [
         '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H',
         'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z',

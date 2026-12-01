@@ -207,57 +207,7 @@ fn pad_bitarray(bits: &[u8], quiet_zone: usize) -> BitArray {
     new_row
 }
 
-/// Determines how closely a set of observed counts of runs of black/white values matches a given
-/// target pattern. This is reported as the ratio of the total variance from the expected pattern
-/// proportions across all pattern elements, to the length of the pattern.
-///
-/// # Arguments
-///
-/// - `counters`: observed counters
-/// - `pattern`: expected pattern
-/// - `maxIndividualVariance`: The most any counter can differ before we give up
-///
-/// Returns ratio of total variance between counters and pattern compared to total pattern size.
-pub fn pattern_match_variance<const N: usize>(
-    counters: &[u32; N],
-    pattern: &[u32],
-    mut max_individual_variance: f32,
-) -> f32 {
-    let num_counters = N;
-
-    let total: f32 = counters.iter().sum::<u32>() as f32;
-    let pattern_length: u32 = pattern.iter().take(num_counters).sum();
-    if total < pattern_length as f32 {
-        // If we don't even have one pixel per unit of bar width, assume this is too small
-        // to reliably match, so fail:
-        return f32::INFINITY;
-    }
-
-    let unit_bar_width = total / pattern_length as f32;
-    max_individual_variance *= unit_bar_width;
-
-    let mut total_variance = 0.0;
-    for (&counter, scaled_pattern) in counters.iter().zip(
-        pattern
-            .iter()
-            .take(num_counters)
-            .map(|&p| (p as f32) * unit_bar_width),
-    ) {
-        // for x in 0..num_counters {
-        // let counter = counters[x];
-        // let scaled_pattern = (pattern as f32) * unit_bar_width;
-        let variance = if (counter as f32) > scaled_pattern {
-            counter as f32 - scaled_pattern
-        } else {
-            scaled_pattern - counter as f32
-        };
-        if variance > max_individual_variance {
-            return f32::INFINITY;
-        }
-        total_variance += variance;
-    }
-    total_variance / total
-}
+pub use crate::common::pattern_match_variance;
 
 /// Records the size of successive runs of white and black pixels in a row, starting at a given
 /// point. The values are recorded in the given array, and the number of runs recorded is equal to

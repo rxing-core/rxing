@@ -161,3 +161,8 @@ pub const BIT_FIELD_SHIFT_BITS: usize = BIT_FIELD_BASE_BITS - 1;
 
 #[cfg(feature = "decoders")]
 mod pattern_reader;
+
+#[cfg(feature = "decoders")]
+mod pattern_variance;
+#[cfg(feature = "decoders")]
+pub use pattern_variance::*;
