@@ -257,19 +257,25 @@ impl MinimalEncoder {
         position: usize,
         edge: Option<Arc<Edge>>,
     ) -> Result<()> {
-        let vertexIndex =
-            position + edge.as_ref().ok_or(Exceptions::FORMAT)?.characterLength as usize;
-        let modeEdges =
-            &mut edges[vertexIndex][edge.as_ref().ok_or(Exceptions::FORMAT)?.charsetEncoderIndex];
-        let modeOrdinal =
-            Self::getCompactedOrdinal(Some(edge.as_ref().ok_or(Exceptions::FORMAT)?.mode))?
-                as usize;
+        self.add_edge_into(edges, position, edge)
+    }
+
+    fn add_edge_into<T: EdgeTableMut + ?Sized>(
+        &self,
+        edges: &mut T,
+        position: usize,
+        edge: Option<Arc<Edge>>,
+    ) -> Result<()> {
+        let edge_ref = edge.as_ref().ok_or(Exceptions::FORMAT)?;
+        let vertexIndex = position + edge_ref.characterLength as usize;
+        let modeEdges = edges.mode_edges_mut(vertexIndex, edge_ref.charsetEncoderIndex);
+        let modeOrdinal = Self::getCompactedOrdinal(Some(edge_ref.mode))? as usize;
         if modeEdges[modeOrdinal].is_none()
             || modeEdges[modeOrdinal]
                 .as_ref()
                 .ok_or(Exceptions::FORMAT)?
                 .cachedTotalSize
-                > edge.as_ref().ok_or(Exceptions::FORMAT)?.cachedTotalSize
+                > edge_ref.cachedTotalSize
         {
             modeEdges[modeOrdinal] = edge;
         }
@@ -281,6 +287,16 @@ impl MinimalEncoder {
         &self,
         version: VersionRef,
         edges: &mut [Vec<Vec<Option<Arc<Edge>>>>],
+        from: usize,
+        previous: Option<Arc<Edge>>,
+    ) -> Result<()> {
+        self.add_edges_into(version, edges, from, previous)
+    }
+
+    fn add_edges_into<T: EdgeTableMut + ?Sized>(
+        &self,
+        version: VersionRef,
+        edges: &mut T,
         from: usize,
         previous: Option<Arc<Edge>>,
     ) -> Result<()> {
@@ -309,7 +325,7 @@ impl MinimalEncoder {
                 )
                 .ok_or(Exceptions::FORMAT)?
             {
-                self.addEdge(
+                self.add_edge_into(
                     edges,
                     from,
                     Some(Arc::new(
@@ -333,7 +349,7 @@ impl MinimalEncoder {
             &Mode::KANJI,
             self.stringToEncode.get(from).ok_or(Exceptions::FORMAT)?,
         ) {
-            self.addEdge(
+            self.add_edge_into(
                 edges,
                 from,
                 Some(Arc::new(
@@ -359,7 +375,7 @@ impl MinimalEncoder {
                 .get(from)
                 .ok_or(Exceptions::INDEX_OUT_OF_BOUNDS)?,
         ) {
-            self.addEdge(
+            self.add_edge_into(
                 edges,
                 from,
                 Some(Arc::new(
@@ -395,7 +411,7 @@ impl MinimalEncoder {
                 .get(from)
                 .ok_or(Exceptions::INDEX_OUT_OF_BOUNDS)?,
         ) {
-            self.addEdge(
+            self.add_edge_into(
                 edges,
                 from,
                 Some(Arc::new(
@@ -554,17 +570,17 @@ impl MinimalEncoder {
         // a list of all edges that lead to it that have the same encoding and mode.
         // The lists are created lazily
 
-        // The last dimension in the array below encodes the 4 modes KANJI, ALPHANUMERIC, NUMERIC and BYTE via the
-        // function getCompactedOrdinal(Mode)
-        let mut edges = vec![vec![vec![None; 4]; self.encoders.len()]; inputLength + 1];
-        self.addEdges(version, &mut edges, 0, None)?;
+        // The last dimension in the table below encodes the 4 modes KANJI, ALPHANUMERIC, NUMERIC
+        // and BYTE via getCompactedOrdinal(Mode), packed into a single contiguous allocation.
+        let num_encoders = self.encoders.len();
+        let mut edges = EdgeTable::<4>::new(inputLength + 1, num_encoders);
+        self.add_edges_into(version, &mut edges, 0, None)?;
 
-        for i in 1..=inputLength {
-            for j in 0..self.encoders.len() {
+        for i in 1..inputLength {
+            for j in 0..num_encoders {
                 for k in 0..4 {
-                    if edges[i][j][k].is_some() && i < inputLength {
-                        let e = edges[i][j][k].clone();
-                        self.addEdges(version, &mut edges, i, e)?;
+                    if let Some(e) = edges.get(i, j)[k].clone() {
+                        self.add_edges_into(version, &mut edges, i, Some(e))?;
                     }
                 }
             }
@@ -572,12 +588,8 @@ impl MinimalEncoder {
         let mut minimalJ = None;
         let mut minimalK = None;
         let mut minimalSize = u32::MAX;
-        for (j, encoder_edges) in edges[inputLength]
-            .iter()
-            .enumerate()
-            .take(self.encoders.len())
-        {
-            for (k, maybe_edge) in encoder_edges.iter().enumerate().take(4) {
+        for j in 0..num_encoders {
+            for (k, maybe_edge) in edges.get(inputLength, j).iter().enumerate() {
                 if let Some(edge) = maybe_edge
                     && edge.cachedTotalSize < minimalSize
                 {
@@ -591,7 +603,7 @@ impl MinimalEncoder {
         if let Some((minJ, minK)) = minimalJ.zip(minimalK) {
             Ok(RXingResultList::new(
                 version,
-                edges[inputLength][minJ][minK]
+                edges.get(inputLength, minJ)[minK]
                     .as_ref()
                     .ok_or(Exceptions::WRITER)?
                     .clone(),
@@ -610,6 +622,43 @@ impl MinimalEncoder {
                     .collect::<String>()
             )))
         }
+    }
+}
+
+trait EdgeTableMut {
+    fn mode_edges_mut(&mut self, vertex: usize, encoder: usize) -> &mut [Option<Arc<Edge>>];
+}
+
+impl EdgeTableMut for [Vec<Vec<Option<Arc<Edge>>>>] {
+    #[inline]
+    fn mode_edges_mut(&mut self, vertex: usize, encoder: usize) -> &mut [Option<Arc<Edge>>] {
+        &mut self[vertex][encoder]
+    }
+}
+
+struct EdgeTable<const MODES: usize> {
+    data: Vec<[Option<Arc<Edge>>; MODES]>,
+    num_encoders: usize,
+}
+
+impl<const MODES: usize> EdgeTable<MODES> {
+    fn new(num_vertices: usize, num_encoders: usize) -> Self {
+        Self {
+            data: vec![[const { None }; MODES]; num_vertices * num_encoders],
+            num_encoders,
+        }
+    }
+
+    #[inline]
+    fn get(&self, vertex: usize, encoder: usize) -> &[Option<Arc<Edge>>; MODES] {
+        &self.data[vertex * self.num_encoders + encoder]
+    }
+}
+
+impl<const MODES: usize> EdgeTableMut for EdgeTable<MODES> {
+    #[inline]
+    fn mode_edges_mut(&mut self, vertex: usize, encoder: usize) -> &mut [Option<Arc<Edge>>] {
+        &mut self.data[vertex * self.num_encoders + encoder]
     }
 }
 

@@ -58,6 +58,34 @@ pub enum DataMask {
 }
 
 impl DataMask {
+    #[inline(always)]
+    const fn is_masked_const<const MASK: u8>(i: u32, j: u32) -> bool {
+        const {
+            assert!(MASK < 8, "QR data mask index must be in 0..=7");
+        }
+        match MASK {
+            0 => ((i + j) & 0x01) == 0,
+            1 => (i & 0x01) == 0,
+            2 => j.is_multiple_of(3),
+            3 => (i + j).is_multiple_of(3),
+            4 => (((i / 2) + (j / 3)) & 0x01) == 0,
+            5 => (i * j).is_multiple_of(6),
+            6 => ((i * j) % 6) < 3,
+            7 => ((i + j + ((i * j) % 3)) & 0x01) == 0,
+            _ => unreachable!(),
+        }
+    }
+
+    fn unmask_const<const MASK: u8>(bits: &mut BitMatrix, dimension: u32) {
+        for i in 0..dimension {
+            for j in 0..dimension {
+                if Self::is_masked_const::<MASK>(i, j) {
+                    bits.flip_coords(j, i);
+                }
+            }
+        }
+    }
+
     /// Implementations of this method reverse the data masking process applied to a QR Code and
     /// make its bits ready to read.
     ///
@@ -66,25 +94,28 @@ impl DataMask {
     /// - `bits`: representation of QR Code bits
     /// - `dimension`: dimension of QR Code, represented by bits, being unmasked
     pub fn unmaskBitMatrix(&self, bits: &mut BitMatrix, dimension: u32) {
-        for i in 0..dimension {
-            for j in 0..dimension {
-                if self.isMasked(i, j) {
-                    bits.flip_coords(j, i);
-                }
-            }
+        match self {
+            DataMask::DATA_MASK_000 => Self::unmask_const::<0>(bits, dimension),
+            DataMask::DATA_MASK_001 => Self::unmask_const::<1>(bits, dimension),
+            DataMask::DATA_MASK_010 => Self::unmask_const::<2>(bits, dimension),
+            DataMask::DATA_MASK_011 => Self::unmask_const::<3>(bits, dimension),
+            DataMask::DATA_MASK_100 => Self::unmask_const::<4>(bits, dimension),
+            DataMask::DATA_MASK_101 => Self::unmask_const::<5>(bits, dimension),
+            DataMask::DATA_MASK_110 => Self::unmask_const::<6>(bits, dimension),
+            DataMask::DATA_MASK_111 => Self::unmask_const::<7>(bits, dimension),
         }
     }
 
     pub fn isMasked(&self, i: u32, j: u32) -> bool {
         match self {
-            DataMask::DATA_MASK_000 => ((i + j) & 0x01) == 0,
-            DataMask::DATA_MASK_001 => (i & 0x01) == 0,
-            DataMask::DATA_MASK_010 => j.is_multiple_of(3),
-            DataMask::DATA_MASK_011 => (i + j).is_multiple_of(3),
-            DataMask::DATA_MASK_100 => (((i / 2) + (j / 3)) & 0x01) == 0,
-            DataMask::DATA_MASK_101 => (i * j).is_multiple_of(6),
-            DataMask::DATA_MASK_110 => ((i * j) % 6) < 3,
-            DataMask::DATA_MASK_111 => ((i + j + ((i * j) % 3)) & 0x01) == 0,
+            DataMask::DATA_MASK_000 => Self::is_masked_const::<0>(i, j),
+            DataMask::DATA_MASK_001 => Self::is_masked_const::<1>(i, j),
+            DataMask::DATA_MASK_010 => Self::is_masked_const::<2>(i, j),
+            DataMask::DATA_MASK_011 => Self::is_masked_const::<3>(i, j),
+            DataMask::DATA_MASK_100 => Self::is_masked_const::<4>(i, j),
+            DataMask::DATA_MASK_101 => Self::is_masked_const::<5>(i, j),
+            DataMask::DATA_MASK_110 => Self::is_masked_const::<6>(i, j),
+            DataMask::DATA_MASK_111 => Self::is_masked_const::<7>(i, j),
         }
     }
 }

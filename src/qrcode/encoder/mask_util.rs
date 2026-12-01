@@ -140,10 +140,14 @@ pub fn applyMaskPenaltyRule4(matrix: &ByteMatrix) -> u32 {
     fivePercentVariances * N4
 }
 
-/// Return the mask bit for "getMaskPattern" at "x" and "y". See 8.8 of JISX0510:2004 for mask
-/// pattern conditions.
-pub fn getDataMaskBit(maskPattern: u32, x: u32, y: u32) -> Result<bool> {
-    let intermediate = match maskPattern {
+/// Compile-time specialized QR data-mask predicate for `MASK` in `0..=7`, plus `MASK == 8` as a
+/// sentinel meaning "unmasked" (`false`).
+#[inline(always)]
+pub const fn get_data_mask_bit_const<const MASK: u8>(x: u32, y: u32) -> bool {
+    const {
+        assert!(MASK <= 8, "QR mask index must be in 0..=7 or 8 (unmasked)");
+    }
+    let intermediate = match MASK {
         0 => (y + x) & 0x1,
         1 => y & 0x1,
         2 => x % 3,
@@ -161,44 +165,28 @@ pub fn getDataMaskBit(maskPattern: u32, x: u32, y: u32) -> Result<bool> {
             let temp = y * x;
             ((temp % 3) + ((y + x) & 0x1)) & 0x1
         }
-        _ => {
-            return Err(Exceptions::illegal_argument_with(format!(
-                "Invalid mask pattern: {maskPattern}"
-            )));
-        }
+        8 => return false,
+        _ => unreachable!(),
     };
-    // switch (maskPattern) {
-    //   case 0:
-    //     intermediate = (y + x) & 0x1;
-    //     break;
-    //   case 1:
-    //     intermediate = y & 0x1;
-    //     break;
-    //   case 2:
-    //     intermediate = x % 3;
-    //     break;
-    //   case 3:
-    //     intermediate = (y + x) % 3;
-    //     break;
-    //   case 4:
-    //     intermediate = ((y / 2) + (x / 3)) & 0x1;
-    //     break;
-    //   case 5:
-    //     temp = y * x;
-    //     intermediate = (temp & 0x1) + (temp % 3);
-    //     break;
-    //   case 6:
-    //     temp = y * x;
-    //     intermediate = ((temp & 0x1) + (temp % 3)) & 0x1;
-    //     break;
-    //   case 7:
-    //     temp = y * x;
-    //     intermediate = ((temp % 3) + ((y + x) & 0x1)) & 0x1;
-    //     break;
-    //   default:
-    //     throw new IllegalArgumentException("Invalid mask pattern: " + maskPattern);
-    // }
-    Ok(intermediate == 0)
+    intermediate == 0
+}
+
+/// Return the mask bit for "getMaskPattern" at "x" and "y". See 8.8 of JISX0510:2004 for mask
+/// pattern conditions.
+pub fn getDataMaskBit(maskPattern: u32, x: u32, y: u32) -> Result<bool> {
+    match maskPattern {
+        0 => Ok(get_data_mask_bit_const::<0>(x, y)),
+        1 => Ok(get_data_mask_bit_const::<1>(x, y)),
+        2 => Ok(get_data_mask_bit_const::<2>(x, y)),
+        3 => Ok(get_data_mask_bit_const::<3>(x, y)),
+        4 => Ok(get_data_mask_bit_const::<4>(x, y)),
+        5 => Ok(get_data_mask_bit_const::<5>(x, y)),
+        6 => Ok(get_data_mask_bit_const::<6>(x, y)),
+        7 => Ok(get_data_mask_bit_const::<7>(x, y)),
+        _ => Err(Exceptions::illegal_argument_with(format!(
+            "Invalid mask pattern: {maskPattern}"
+        ))),
+    }
 }
 
 /// Helper function for applyMaskPenaltyRule1. We need this for doing this calculation in both
