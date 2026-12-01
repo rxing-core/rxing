@@ -72,17 +72,36 @@ format, with [`EncodeHints`] for options such as error correction and margins.
 //!
 //! # Errors
 //!
-//! Fallible functions return [`Exceptions`]. When decoding, `Exceptions::NOT_FOUND` means no
-//! barcode was found, while `FORMAT` and `CHECKSUM` mean one was found but could not be read.
+//! Fallible functions return [`Exceptions`]. A failed decode through [`helpers`] or
+//! `MultiFormatReader` is always `Exceptions::NotFoundException`, whether no barcode was found or
+//! one could not be read; some format-specific readers report more detail. See [`Exceptions`] for
+//! which errors each reader and writer returns.
 
 #![forbid(unsafe_code)]
 #![allow(non_snake_case)]
 #![allow(non_camel_case_types)]
 
+/// Building blocks shared by every format: [`BitArray`](common::BitArray) and
+/// [`BitMatrix`](common::BitMatrix), the binarizers such as
+/// `HybridBinarizer`, character sets and ECIs, and Reed-Solomon error
+/// correction.
 pub mod common;
 mod exceptions;
 
 #[cfg(all(feature = "client_support", feature = "decoders"))]
+/// Parses decoded text into structured data such as URLs, contacts, calendar events and Wi-Fi
+/// settings. Requires the `client_support` feature.
+///
+/// ```
+/// use rxing::{BarcodeFormat, RXingResult};
+/// use rxing::client::result::{ParsedClientResult, parseRXingResult};
+///
+/// let decoded = RXingResult::new("WIFI:T:WPA;S:home;P:secret;;", Vec::new(), Vec::new(), BarcodeFormat::QR_CODE);
+/// if let ParsedClientResult::WiFiResult(wifi) = parseRXingResult(&decoded) {
+///     assert_eq!(wifi.getSsid(), "home");
+///     assert_eq!(wifi.getPassword(), "secret");
+/// }
+/// ```
 pub mod client;
 
 #[cfg(any(feature = "decoders", feature = "encoders"))]
@@ -107,6 +126,7 @@ mod PlanarYUVLuminanceSourceTestCase;
 mod rgb_luminance_source_test_case;
 
 #[cfg(feature = "decoders")]
+/// Result metadata by kind. The same type as [`RXingResultMetaDataDictionary`].
 pub type MetadataDictionary = HashMap<RXingResultMetadataType, RXingResultMetadataValue>;
 
 mod barcode_format;
@@ -126,19 +146,30 @@ pub use dimension::*;
 
 // The core encoding and decoding machinery lives in these submodules.
 #[cfg(feature = "aztec")]
+/// Aztec reader and writer.
 pub mod aztec;
 #[cfg(feature = "datamatrix")]
+/// Data Matrix reader and writer.
 pub mod datamatrix;
 #[cfg(feature = "maxicode")]
+/// MaxiCode reader.
 pub mod maxicode;
 #[cfg(feature = "oned")]
+/// 1D (linear) formats: readers and writers for Codabar, Code 39, Code 93, Code 128, EAN-8,
+/// EAN-13, ITF, Telepen, UPC-A and UPC-E, and readers for RSS-14, RSS Expanded and DX film edge.
 pub mod oned;
 #[cfg(feature = "pdf417")]
+/// PDF417 reader and writer.
 pub mod pdf417;
 #[cfg(feature = "qrcode")]
+/// QR Code reader and writer, plus `cpp_port::QrReader`, which also
+/// reads Micro QR Code and rMQR.
 pub mod qrcode;
 
 #[cfg(all(feature = "multi_barcode_readers", feature = "decoders"))]
+/// Readers that find several barcodes in one image, such as
+/// [`GenericMultipleBarcodeReader`](multi::GenericMultipleBarcodeReader). Requires the
+/// `multi_barcode_readers` feature.
 pub mod multi;
 
 // Simple methods to help detect barcodes in common situations
@@ -184,12 +215,14 @@ mod result_point;
 pub use result_point::*;
 
 #[cfg(feature = "decoders")]
+/// Geometry helpers for the points of a decoded result.
 pub mod result_point_utils;
 
 mod rxing_result_point;
 pub use rxing_result_point::*;
 
 #[cfg(feature = "decoders")]
+/// Decode hints as a map, as in ZXing's API. Converts to and from [`DecodeHints`] with `into()`.
 pub type DecodingHintDictionary = HashMap<DecodeHintType, DecodeHintValue>;
 
 // Reading Sources
@@ -230,6 +263,7 @@ mod encode_hints;
 pub use encode_hints::*;
 
 #[cfg(feature = "encoders")]
+/// Encode hints as a map, as in ZXing's API. Converts into [`EncodeHints`] with `into()`.
 pub type EncodingHintDictionary = HashMap<EncodeHintType, EncodeHintValue>;
 
 #[cfg(feature = "decoders")]

@@ -34,11 +34,14 @@ pub trait ParsedRXingResult {
     //   this.type = type;
     // }
 
+    /// Returns which kind of data this is.
     fn getType(&self) -> ParsedRXingResultType;
     // fn as_any(&self) -> &dyn Any;
 
+    /// Returns the data as text for display: its fields, one per line.
     fn getDisplayRXingResult(&self) -> String;
 
+    /// Appends `value` to `result` on a new line, unless `value` is empty.
     fn maybe_append(&self, value: &str, result: &mut String) {
         if !value.is_empty() {
             // Don't add a newline before the first value
@@ -49,6 +52,7 @@ pub trait ParsedRXingResult {
         }
     }
 
+    /// Appends each non-empty value of `values` to `result`, one per line.
     fn maybe_append_multiple(&self, values: &[&str], result: &mut String) {
         if !values.is_empty() {
             for value in values {

@@ -38,6 +38,7 @@ pub struct BufferedImageLuminanceSource {
 }
 
 impl BufferedImageLuminanceSource {
+    /// Creates a source from any image, converting it to 8-bit grayscale.
     pub fn new(image: DynamicImage) -> Self {
         let grey = build_local_grey_image(image);
         let (width, height) = grey.dimensions();

@@ -89,6 +89,8 @@ use super::ProductResultParser;
 //     fn parse(&self, theRXingResult: &RXingResult) -> Option<ParsedClientResult>;
 // }
 
+/// A parser for [`parse_result_with_parsers`]: returns `Some` for text it recognizes, otherwise
+/// `None`.
 pub type ParserFunction = dyn Fn(&RXingResult) -> Option<ParsedClientResult>;
 
 const AMPERSAND: &str = "&";
@@ -97,6 +99,7 @@ const BYTE_ORDER_MARK: &str = "\u{feff}";
 
 // const EMPTY_STR_ARRAY: &'static str = "";
 
+/// Returns the result's text without a leading byte order mark.
 pub fn getMassagedText(result: &RXingResult) -> String {
     result
         .getText()
@@ -108,6 +111,8 @@ pub fn getMassagedText(result: &RXingResult) -> String {
     // text.to_owned()
 }
 
+/// Tries each of `parsers` in turn and returns the first result. If none matches, falls back to
+/// [`parseRXingResult`].
 pub fn parse_result_with_parsers(
     the_rxing_result: &RXingResult,
     parsers: &[&ParserFunction],
@@ -121,6 +126,7 @@ pub fn parse_result_with_parsers(
     parseRXingResult(the_rxing_result)
 }
 
+/// Runs `parser` alone on the result.
 pub fn parse_result_with_parser<F: Fn(&RXingResult) -> Option<ParsedClientResult>>(
     the_rxing_result: &RXingResult,
     parser: F,
@@ -128,6 +134,14 @@ pub fn parse_result_with_parser<F: Fn(&RXingResult) -> Option<ParsedClientResult
     parser(the_rxing_result)
 }
 
+/// Parses a decoded barcode's text into structured data.
+///
+/// Recognizes, in this order: `MEBKM:` bookmarks, `MECARD:` contacts, `MATMSG:` emails, KDDI AU
+/// address books, vCards, `BIZCARD:` contacts, iCalendar events, email addresses and `mailto:`,
+/// `smtp:`, `tel:`, `sms:`/`mms:`, `smsto:`/`mmsto:`, `geo:` and `WIFI:` strings, `URLTO:` and
+/// other URIs, ISBNs, UPC/EAN product codes, RSS Expanded product data, and VINs. Anything else
+/// becomes [`ParsedClientResult::TextResult`]. Some parsers also check the barcode format, such as
+/// ISBNs, which must come from an EAN-13 barcode.
 pub fn parseRXingResult(the_rxing_result: &RXingResult) -> ParsedClientResult {
     let PARSERS: &[&ParserFunction] = &[
         &BookmarkDoCoMoResultParser::parse,
@@ -171,6 +185,7 @@ pub fn parseRXingResult(the_rxing_result: &RXingResult) -> ParsedClientResult {
     ))
 }
 
+/// Appends `value` to `result` on a new line, unless `value` is empty.
 pub fn maybe_append_string(value: &str, result: &mut String) {
     if !value.is_empty() {
         if !result.is_empty() {
@@ -180,6 +195,7 @@ pub fn maybe_append_string(value: &str, result: &mut String) {
     }
 }
 
+/// Appends each non-empty string of `value` to `result`, one per line.
 pub fn maybe_append_multiple(value: &[String], result: &mut String) {
     for s in value {
         // for (String s : value) {
@@ -192,11 +208,13 @@ pub fn maybe_append_multiple(value: &[String], result: &mut String) {
     }
 }
 
+/// Wraps a single value in a one-element `Vec`.
 #[inline(always)]
 pub fn maybeWrap(value: Option<String>) -> Option<Vec<String>> {
     value.map(|v| vec![v])
 }
 
+/// Removes backslash escapes: each `\\x` becomes `x`.
 pub fn unescapeBackslash(escaped: &str) -> String {
     let Some(backslash) = escaped.find('\\') else {
         return escaped.to_owned();
@@ -216,11 +234,13 @@ pub fn unescapeBackslash(escaped: &str) -> String {
     unescaped
 }
 
+/// Returns the value of a hexadecimal digit, or `None` if `c` is not one.
 #[inline(always)]
 pub fn parseHexDigit(c: char) -> Option<u32> {
     c.to_digit(16)
 }
 
+/// Returns `true` if `value` is exactly `length` ASCII digits.
 #[inline(always)]
 pub fn isStringOfDigits(value: &str, length: usize) -> bool {
     !value.is_empty()
@@ -229,6 +249,7 @@ pub fn isStringOfDigits(value: &str, length: usize) -> bool {
         && value.bytes().all(|b| b.is_ascii_digit())
 }
 
+/// Returns `true` if the `length` bytes of `value` starting at `offset` are all ASCII digits.
 pub fn isSubstringOfDigits(value: &str, offset: usize, length: usize) -> bool {
     if value.is_empty() || length == 0 {
         return false;
@@ -242,6 +263,8 @@ pub fn isSubstringOfDigits(value: &str, offset: usize, length: usize) -> bool {
     sub.len() == length && sub.bytes().all(|b| b.is_ascii_digit())
 }
 
+/// Parses the query of a URI (`?a=1&b=2`) into a map, URL-decoding the values. Returns `None` if
+/// there is no `?`.
 pub fn parseNameValuePairs(uri: &str) -> Option<HashMap<String, String>> {
     let paramStart = uri.find('?')?;
     let mut result = HashMap::with_capacity(3);
@@ -253,6 +276,7 @@ pub fn parseNameValuePairs(uri: &str) -> Option<HashMap<String, String>> {
     Some(result)
 }
 
+/// Adds one `key=value` pair to `result`, URL-decoding the value. Ignores text without `=`.
 pub fn appendKeyValue(keyValue: &str, result: &mut HashMap<String, String>) {
     if let Some((key, value)) = keyValue.split_once(EQUALS) {
         let p_value = urlDecode(value).unwrap_or_default();
@@ -260,6 +284,8 @@ pub fn appendKeyValue(keyValue: &str, result: &mut HashMap<String, String>) {
     }
 }
 
+/// Decodes `%`-escapes in `encoded`. Returns `Exceptions::ILLEGAL_STATE` if the result is not
+/// valid UTF-8.
 pub fn urlDecode(encoded: &str) -> Result<String> {
     if let Ok(decoded) = decode(encoded) {
         Ok(decoded.to_string())
@@ -270,6 +296,9 @@ pub fn urlDecode(encoded: &str) -> Result<String> {
     }
 }
 
+/// Finds every field in `rawText` that starts with `prefix` and ends at an unescaped `endChar`,
+/// removing backslash escapes and, with `trim`, surrounding whitespace. Empty values are skipped.
+/// Returns `None` if there are none.
 pub fn matchPrefixedField(
     prefix: &str,
     rawText: &str,
@@ -323,6 +352,7 @@ pub fn matchPrefixedField(
     Some(matches)
 }
 
+/// Counts the backslashes immediately before byte offset `pos` in `s`.
 pub fn countPrecedingBackslashes(s: &str, pos: usize) -> u32 {
     let end = pos.min(s.len());
     s.as_bytes()[..end]
@@ -332,6 +362,7 @@ pub fn countPrecedingBackslashes(s: &str, pos: usize) -> u32 {
         .count() as u32
 }
 
+/// Like [`matchPrefixedField`], returning only the first match.
 pub fn matchSinglePrefixedField(
     prefix: &str,
     rawText: &str,
@@ -343,10 +374,12 @@ pub fn matchSinglePrefixedField(
     // return matches == null ? null : matches[0];
 }
 
+/// Finds every DoCoMo-style field (`PREFIX:value;`) with the given prefix, trimmed.
 pub fn match_docomo_prefixed_field(prefix: &str, raw_text: &str) -> Option<Vec<String>> {
     matchPrefixedField(prefix, raw_text, ';', true)
 }
 
+/// Finds the first DoCoMo-style field (`PREFIX:value;`) with the given prefix.
 pub fn match_single_docomo_prefixed_field(
     prefix: &str,
     raw_text: &str,

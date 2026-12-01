@@ -18,8 +18,13 @@
 
 use crate::Point;
 
+/// A point of interest in an image, such as a finder pattern or a corner, that can be reported in
+/// a result.
 pub trait ResultPoint {
+    /// The horizontal coordinate, in pixels.
     fn get_x(&self) -> f32;
+    /// The vertical coordinate, in pixels.
     fn get_y(&self) -> f32;
+    /// Converts to the plain [`Point`] stored in results.
     fn to_rxing_result_point(&self) -> Point;
 }

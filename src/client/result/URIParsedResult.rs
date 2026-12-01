@@ -39,6 +39,7 @@ impl ParsedRXingResult for URIParsedRXingResult {
     }
 }
 impl URIParsedRXingResult {
+    /// Creates a result. Parsing builds these for you; this is for custom parsers and tests. A URI without a scheme, or with only a host and port, gets `http://` prepended.
     pub fn new(uri: String, title: String) -> Self {
         Self {
             uri: Self::massage_uri(&uri),
@@ -46,10 +47,12 @@ impl URIParsedRXingResult {
         }
     }
 
+    /// Returns the URI, with `http://` added if it had no scheme.
     pub fn getURI(&self) -> &str {
         &self.uri
     }
 
+    /// Returns the page title from a `URLTO:` or `MEBKM:` entry, or an empty string.
     pub fn getTitle(&self) -> &str {
         &self.title
     }

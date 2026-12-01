@@ -41,6 +41,7 @@ impl ParsedRXingResult for TelParsedRXingResult {
     }
 }
 impl TelParsedRXingResult {
+    /// Creates a result. Parsing builds these for you; this is for custom parsers and tests.
     pub fn new(number: String, telURI: String, title: String) -> Self {
         Self {
             number,
@@ -49,14 +50,17 @@ impl TelParsedRXingResult {
         }
     }
 
+    /// Returns the phone number: the URI after `tel:`, without any `?` parameters.
     pub fn getNumber(&self) -> &str {
         &self.number
     }
 
+    /// Returns the whole `tel:` URI, with an uppercase `TEL:` prefix normalized to lowercase.
     pub fn getTelURI(&self) -> &str {
         &self.telURI
     }
 
+    /// Returns a title for the number. Always empty when parsed from a `tel:` URI.
     pub fn getTitle(&self) -> &str {
         &self.title
     }

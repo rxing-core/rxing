@@ -8,6 +8,8 @@ use resvg::{self, usvg::Options};
 const MAX_SVG_DIMENSION: u32 = 16_384;
 const MAX_SVG_PIXELS: u64 = 64_000_000;
 
+/// A [`LuminanceSource`] that renders an SVG image, composited on white. Requires the `svg_read`
+/// feature.
 pub struct SVGLuminanceSource(BufferedImageLuminanceSource);
 
 impl LuminanceSource for SVGLuminanceSource {
@@ -64,6 +66,8 @@ impl LuminanceSource for SVGLuminanceSource {
 }
 
 impl SVGLuminanceSource {
+    /// Renders `svg_data` at its own size. Returns `Exceptions::FORMAT` if the data is not valid SVG,
+    /// or if the image is empty or larger than 16384 pixels on a side or 64 million pixels in all.
     pub fn new(svg_data: &[u8]) -> Result<Self> {
         // Load the SVG file
         let tree = resvg::usvg::Tree::from_data(svg_data, &Options::default())

@@ -101,6 +101,13 @@ impl ParsedRXingResult for CalendarParsedRXingResult {
 }
 
 impl CalendarParsedRXingResult {
+    /// Creates an event, parsing its dates. Parsing builds these for you; this is for custom parsers
+    /// and tests.
+    ///
+    /// `startString` and `endString` take the iCalendar forms `YYYYMMDD` (a whole day) or
+    /// `YYYYMMDDTHHMMSS`, optionally followed by `Z` or a time zone name. If `endString` is empty,
+    /// the end is the start plus `durationString`, an iCalendar duration such as `PT1H30M`. Returns
+    /// `Exceptions::PARSE` if a date or duration cannot be read.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         summary: String,
@@ -279,13 +286,15 @@ impl CalendarParsedRXingResult {
         }
     }
 
+    /// Returns the event's title (`SUMMARY`), or an empty string.
     pub fn getSummary(&self) -> &String {
         &self.summary
     }
 
-    /// Returns start time.
+    /// Returns the start time, in seconds since the Unix epoch.
     ///
-    /// See also: `#getEndTimestamp()`
+    /// Times are read as UTC: a whole-day date is midnight UTC, and a time without `Z` is treated
+    /// as UTC. A time zone name after the time is checked but does not change the result.
     pub fn getStartTimestamp(&self) -> i64 {
         self.start
     }
@@ -295,9 +304,9 @@ impl CalendarParsedRXingResult {
         self.startAllDay
     }
 
-    /// Returns event end `Date`, or -1 if event has no duration.
-    ///
-    /// See also: `#getStartTimestamp()`
+    /// Returns the end time, in seconds since the Unix epoch, read the same way as
+    /// [`getStartTimestamp`](Self::getStartTimestamp); or -1 if the event has neither an end time
+    /// nor a duration.
     pub fn getEndTimestamp(&self) -> i64 {
         self.end
     }
@@ -307,26 +316,32 @@ impl CalendarParsedRXingResult {
         self.endAllDay
     }
 
+    /// Returns the location (`LOCATION`), or an empty string.
     pub fn getLocation(&self) -> &str {
         &self.location
     }
 
+    /// Returns the organizer (`ORGANIZER`), without a `mailto:` prefix, or an empty string.
     pub fn getOrganizer(&self) -> &str {
         &self.organizer
     }
 
+    /// Returns the attendees (`ATTENDEE`), without `mailto:` prefixes.
     pub fn getAttendees(&self) -> &Vec<String> {
         &self.attendees
     }
 
+    /// Returns the description (`DESCRIPTION`), or an empty string.
     pub fn getDescription(&self) -> &str {
         &self.description
     }
 
+    /// Returns the latitude from the `GEO` field, or NaN if there is none.
     pub fn getLatitude(&self) -> f64 {
         self.latitude
     }
 
+    /// Returns the longitude from the `GEO` field, or NaN if there is none.
     pub fn getLongitude(&self) -> f64 {
         self.longitude
     }

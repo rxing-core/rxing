@@ -58,6 +58,7 @@ impl ParsedRXingResult for GeoParsedRXingResult {
 }
 
 impl GeoParsedRXingResult {
+    /// Creates a result. Parsing builds these for you; this is for custom parsers and tests. Use 0 for an unknown altitude and an empty `query` for none.
     pub fn new(latitude: f64, longitude: f64, altitude: f64, query: String) -> Self {
         Self {
             latitude,
@@ -67,6 +68,7 @@ impl GeoParsedRXingResult {
         }
     }
 
+    /// Rebuilds a `geo:` URI from the coordinates, altitude (if above 0) and query.
     pub fn getGeoURI(&self) -> String {
         //StringBuilder result = new StringBuilder();
         let mut result = format!("geo:{},{}", self.latitude, self.longitude);
@@ -102,7 +104,7 @@ impl GeoParsedRXingResult {
         self.altitude
     }
 
-    /// Returns query string associated with geo URI or null if none exists.
+    /// Returns the query string of the geo URI (after `?`), or an empty string if it has none.
     pub fn getQuery(&self) -> &str {
         &self.query
     }

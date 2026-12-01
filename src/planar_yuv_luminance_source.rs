@@ -154,6 +154,13 @@ pub struct PlanarYUVLuminanceSource {
 }
 
 impl PlanarYUVLuminanceSource {
+    /// Creates a source from a planar YUV image, such as a camera preview frame, using only its Y
+    /// (luminance) plane: the first `data_width * data_height` bytes of `yuv_data`.
+    ///
+    /// The source covers the rectangle at (`left`, `top`) of size `width` by `height`. With
+    /// `reverse_horizontal`, that rectangle is mirrored left to right; with `inverted`, the
+    /// luminance is inverted. Returns `Exceptions::ILLEGAL_ARGUMENT` if the rectangle does not fit
+    /// or `yuv_data` is too short.
     #[allow(clippy::too_many_arguments)]
     pub fn new_with_all(
         yuv_data: Vec<u8>,
@@ -204,6 +211,8 @@ impl PlanarYUVLuminanceSource {
         Ok(new_s)
     }
 
+    /// Returns a grayscale thumbnail at half the width and height, one byte per pixel in row-major
+    /// order, taking every other pixel.
     pub fn renderThumbnail(&self) -> Vec<u8> {
         let width = self.get_width() / THUMBNAIL_SCALE_FACTOR;
         let height = self.get_height() / THUMBNAIL_SCALE_FACTOR;

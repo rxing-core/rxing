@@ -35,6 +35,7 @@ pub struct BinaryBitmap<B: Binarizer> {
 }
 
 impl<B: Binarizer> BinaryBitmap<B> {
+    /// Creates a bitmap that binarizes its image with `binarizer`.
     pub fn new(binarizer: B) -> Self {
         Self {
             matrix: OnceLock::new(),
@@ -257,10 +258,12 @@ impl<B: Binarizer> BinaryBitmap<B> {
         rotated
     }
 
+    /// Returns the luminance source of the image.
     pub fn get_source(&self) -> &B::Source {
         self.binarizer.get_luminance_source()
     }
 
+    /// Returns the binarizer.
     pub fn get_binarizer(&self) -> &B {
         &self.binarizer
     }

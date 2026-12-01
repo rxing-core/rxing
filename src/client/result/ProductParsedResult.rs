@@ -36,10 +36,12 @@ impl ParsedRXingResult for ProductParsedRXingResult {
     }
 }
 impl ProductParsedRXingResult {
+    /// Creates a result. Parsing builds these for you; this is for custom parsers and tests. The normalized ID is the same as `product_id`.
     pub fn new(product_id: String) -> Self {
         Self::with_normalized_id(product_id.clone(), product_id)
     }
 
+    /// Creates a result. Parsing builds these for you; this is for custom parsers and tests.
     pub fn with_normalized_id(product_id: String, normalized_product_id: String) -> Self {
         Self {
             product_id,
@@ -47,10 +49,12 @@ impl ProductParsedRXingResult {
         }
     }
 
+    /// Returns the product code exactly as decoded.
     pub fn getProductID(&self) -> &str {
         &self.product_id
     }
 
+    /// Returns the product code, with an 8-digit UPC-E code expanded to its 12-digit UPC-A form.
     pub fn getNormalizedProductID(&self) -> &str {
         &self.normalized_product_id
     }

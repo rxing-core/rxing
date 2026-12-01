@@ -123,6 +123,9 @@ impl LuminanceSource for RGBLuminanceSource {
 }
 
 impl RGBLuminanceSource {
+    /// Creates a source from packed `0xAARRGGBB` pixels in row-major order, one `u32` per pixel.
+    /// The alpha channel is ignored. Returns `Exceptions::ILLEGAL_ARGUMENT` if `pixels.len()` is not
+    /// `width * height`.
     pub fn new_with_width_height_pixels(
         width: usize,
         height: usize,

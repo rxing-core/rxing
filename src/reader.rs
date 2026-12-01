@@ -73,11 +73,15 @@ pub trait Reader {
     fn reset(&mut self) { /* do nothing */
     }
 }
+/// A [`Reader`] that can decode through a shared reference, because decoding does not change its
+/// state. Useful for sharing one reader between threads.
 pub trait ImmutableReader {
+    /// Like [`Reader::decode`], through a shared reference.
     fn immutable_decode<B: Binarizer>(&self, image: &mut BinaryBitmap<B>) -> Result<RXingResult> {
         self.immutable_decode_with_hints(image, &DecodeHints::default())
     }
 
+    /// Like [`Reader::decode_with_hints`], through a shared reference.
     fn immutable_decode_with_hints<B: Binarizer>(
         &self,
         image: &mut BinaryBitmap<B>,

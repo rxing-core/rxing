@@ -48,6 +48,7 @@ impl ParsedRXingResult for EmailAddressParsedRXingResult {
 }
 
 impl EmailAddressParsedRXingResult {
+    /// Creates a result. Parsing builds these for you; this is for custom parsers and tests. Creates a message to one recipient.
     pub fn new(to: String) -> Self {
         Self::with_details(
             vec![to],
@@ -58,6 +59,7 @@ impl EmailAddressParsedRXingResult {
         )
     }
 
+    /// Creates a result. Parsing builds these for you; this is for custom parsers and tests.
     pub fn with_details(
         tos: Vec<String>,
         ccs: Vec<String>,
@@ -76,7 +78,7 @@ impl EmailAddressParsedRXingResult {
 
     /// **Deprecated:** use `getTos()`
     ///
-    /// Returns first elements of `getTos()` or `null` if none.
+    /// Returns the first recipient of [`getTos`](Self::getTos), or an empty string if there is none.
     #[deprecated]
     pub fn getEmailAddress(&self) -> &str {
         if self.tos.is_empty() {
@@ -87,22 +89,27 @@ impl EmailAddressParsedRXingResult {
         // return tos == null || tos.length == 0 ? null : tos[0];
     }
 
+    /// Returns the recipients.
     pub fn getTos(&self) -> &[String] {
         &self.tos
     }
 
+    /// Returns the carbon-copy recipients.
     pub fn getCCs(&self) -> &[String] {
         &self.ccs
     }
 
+    /// Returns the blind carbon-copy recipients.
     pub fn getBCCs(&self) -> &[String] {
         &self.bccs
     }
 
+    /// Returns the subject, or an empty string.
     pub fn getSubject(&self) -> &str {
         &self.subject
     }
 
+    /// Returns the body text, or an empty string.
     pub fn getBody(&self) -> &str {
         &self.body
     }

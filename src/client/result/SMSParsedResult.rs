@@ -45,6 +45,7 @@ impl ParsedRXingResult for SMSParsedRXingResult {
 }
 
 impl SMSParsedRXingResult {
+    /// Creates a result. Parsing builds these for you; this is for custom parsers and tests. Creates a message to one number; an empty `via` means none.
     pub fn with_singles(number: String, via: String, subject: String, body: String) -> Self {
         let vias = if via.is_empty() {
             Vec::new()
@@ -59,6 +60,7 @@ impl SMSParsedRXingResult {
         }
     }
 
+    /// Creates a result. Parsing builds these for you; this is for custom parsers and tests. `vias[i]`, if present, is the route for `numbers[i]`.
     pub fn with_arrays(
         numbers: Vec<String>,
         vias: Vec<String>,
@@ -73,6 +75,7 @@ impl SMSParsedRXingResult {
         }
     }
 
+    /// Rebuilds an `sms:` URI from the numbers, routes, body and subject.
     pub fn getSMSURI(&self) -> String {
         let mut result = String::new();
         result.push_str("sms:");
@@ -110,18 +113,23 @@ impl SMSParsedRXingResult {
         result
     }
 
+    /// Returns the recipient phone numbers.
     pub fn getNumbers(&self) -> &Vec<String> {
         &self.numbers
     }
 
+    /// Returns the `;via=` route for each number that has one. This is not part of the `sms:` URI
+    /// standard, but appears in earlier drafts.
     pub fn getVias(&self) -> &Vec<String> {
         &self.vias
     }
 
+    /// Returns the subject, or an empty string.
     pub fn getSubject(&self) -> &str {
         &self.subject
     }
 
+    /// Returns the message text, or an empty string.
     pub fn getBody(&self) -> &str {
         &self.body
     }

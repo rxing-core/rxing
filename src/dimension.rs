@@ -21,20 +21,23 @@ use std::fmt;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
-/// Simply encapsulates a width and height.
+/// A width and height.
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Eq, PartialEq, Hash, Copy, Clone, Debug)]
 pub struct Dimension(usize, usize);
 
 impl Dimension {
+    /// Creates a dimension.
     pub fn new(width: usize, height: usize) -> Self {
         Self(width, height)
     }
 
+    /// Returns the width.
     pub fn getWidth(&self) -> usize {
         self.0
     }
 
+    /// Returns the height.
     pub fn getHeight(&self) -> usize {
         self.1
     }

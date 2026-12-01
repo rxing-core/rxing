@@ -60,6 +60,7 @@ impl ParsedRXingResult for VINParsedRXingResult {
     }
 }
 impl VINParsedRXingResult {
+    /// Creates a result. Parsing builds these for you; this is for custom parsers and tests.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         vin: String,
@@ -85,38 +86,51 @@ impl VINParsedRXingResult {
         }
     }
 
+    /// Returns the 17-character VIN, with any I, O and Q characters removed.
     pub fn getVIN(&self) -> &str {
         &self.vin
     }
 
+    /// Returns the world manufacturer identifier: characters 1 to 3.
     pub fn getWorldManufacturerID(&self) -> &str {
         &self.world_manufacturer_id
     }
 
+    /// Returns the vehicle descriptor section: characters 4 to 9, including the check digit.
     pub fn getVehicleDescriptorSection(&self) -> &str {
         &self.vehicle_descriptor_section
     }
 
+    /// Returns the vehicle identifier section: characters 10 to 17.
     pub fn getVehicleIdentifierSection(&self) -> &str {
         &self.vehicle_identifier_section
     }
 
+    /// Returns a two-letter code for the country of the manufacturer identifier, such as `"US"`,
+    /// `"DE"` or `"JP"`, or an empty string if it is not recognized. Mostly ISO 3166 codes, except
+    /// `"KO"` for South Korea and `"UK"` for the United Kingdom.
     pub fn getCountryCode(&self) -> &str {
         &self.country_code
     }
 
+    /// Returns the vehicle attributes: characters 4 to 8.
     pub fn getVehicleAttributes(&self) -> &str {
         &self.vehicle_attributes
     }
 
+    /// Returns the model year, from character 10: E to Y give 1984 to 2000, 1 to 9 give 2001 to
+    /// 2009, and A to D give 2010 to 2013. The code repeats every 30 years, but this always returns
+    /// the earliest year, so vehicles from 2014 on are reported 30 years early.
     pub fn getModelYear(&self) -> u32 {
         self.model_year
     }
 
+    /// Returns the assembly plant code: character 11.
     pub fn getPlantCode(&self) -> char {
         self.plant_code
     }
 
+    /// Returns the production sequence number: characters 12 to 17.
     pub fn getSequentialNumber(&self) -> &str {
         &self.sequential_number
     }

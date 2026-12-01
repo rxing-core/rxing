@@ -70,6 +70,7 @@ impl ParsedRXingResult for AddressBookParsedRXingResult {
     }
 }
 impl AddressBookParsedRXingResult {
+    /// Creates a result. Parsing builds these for you; this is for custom parsers and tests.
     pub fn new(
         names: Vec<String>,
         phone_numbers: Vec<String>,
@@ -100,6 +101,7 @@ impl AddressBookParsedRXingResult {
     }
 
     #[allow(clippy::too_many_arguments)]
+    /// Creates a result. Parsing builds these for you; this is for custom parsers and tests.
     pub fn with_details(
         names: Vec<String>,
         nicknames: Vec<String>,
@@ -153,10 +155,12 @@ impl AddressBookParsedRXingResult {
         })
     }
 
+    /// Returns the contact's names.
     pub fn getNames(&self) -> &Vec<String> {
         &self.names
     }
 
+    /// Returns the contact's nicknames.
     pub fn getNicknames(&self) -> &Vec<String> {
         &self.nicknames
     }
@@ -169,6 +173,7 @@ impl AddressBookParsedRXingResult {
         &self.pronunciation
     }
 
+    /// Returns the phone numbers. [`getPhoneTypes`](Self::getPhoneTypes) gives the type of each.
     pub fn getPhoneNumbers(&self) -> &Vec<String> {
         &self.phone_numbers
     }
@@ -179,6 +184,7 @@ impl AddressBookParsedRXingResult {
         &self.phone_types
     }
 
+    /// Returns the email addresses. [`getEmailTypes`](Self::getEmailTypes) gives the type of each.
     pub fn getEmails(&self) -> &Vec<String> {
         &self.emails
     }
@@ -189,32 +195,38 @@ impl AddressBookParsedRXingResult {
         &self.email_types
     }
 
+    /// Returns the instant messaging handle, or an empty string.
     pub fn getInstantMessenger(&self) -> &str {
         &self.instant_messenger
     }
 
+    /// Returns the note, or an empty string.
     pub fn getNote(&self) -> &str {
         &self.note
     }
 
+    /// Returns the postal addresses. [`getAddressTypes`](Self::getAddressTypes) gives the type of each.
     pub fn getAddresses(&self) -> &Vec<String> {
         &self.addresses
     }
 
-    /// Returns optional descriptions of the type of each e-mail. It could be like "WORK", but,
+    /// Returns optional descriptions of the type of each address. It could be like "WORK", but,
     /// there is no guaranteed or standard format.
     pub fn getAddressTypes(&self) -> &Vec<String> {
         &self.address_types
     }
 
+    /// Returns the job title, or an empty string.
     pub fn getTitle(&self) -> &str {
         &self.title
     }
 
+    /// Returns the organization, or an empty string.
     pub fn getOrg(&self) -> &str {
         &self.org
     }
 
+    /// Returns the web addresses.
     pub fn getURLs(&self) -> &Vec<String> {
         &self.urls
     }

@@ -36,10 +36,12 @@ impl ParsedRXingResult for ISBNParsedRXingResult {
 }
 
 impl ISBNParsedRXingResult {
+    /// Creates a result. Parsing builds these for you; this is for custom parsers and tests.
     pub fn new(isbn: String) -> Self {
         Self { isbn }
     }
 
+    /// Returns the 13-digit ISBN.
     pub fn getISBN(&self) -> &str {
         &self.isbn
     }
