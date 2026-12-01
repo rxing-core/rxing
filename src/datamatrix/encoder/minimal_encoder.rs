@@ -215,52 +215,50 @@ fn encode(
     .to_vec())
 }
 
-fn addEdge(edges: &mut [Vec<Option<Arc<Edge>>>], edge: Arc<Edge>) -> Result<()> {
+fn addEdge(edges: &mut [[Option<Arc<Edge>>; 6]], edge: Arc<Edge>) -> Result<()> {
     let vertexIndex = (edge.fromPosition + edge.characterLength) as usize;
-    if edges[vertexIndex][edge.getEndMode()?.ordinal()].is_none()
-        || edges[vertexIndex][edge.getEndMode()?.ordinal()]
+    let end_mode = edge.getEndMode()?.ordinal();
+    if edges[vertexIndex][end_mode].is_none()
+        || edges[vertexIndex][end_mode]
             .as_ref()
             .ok_or(Exceptions::ILLEGAL_STATE)?
             .cachedTotalSize
             > edge.cachedTotalSize
     {
-        edges[vertexIndex][edge.getEndMode()?.ordinal()] = Some(edge.clone());
+        edges[vertexIndex][end_mode] = Some(edge);
     }
     Ok(())
 }
 
-/// Returns the number of words in which the string starting at from can be encoded in c40 or text
-/// Mode:: The number of characters encoded is returned in characterLength. The number of characters
-/// encoded is also minimal in the sense that the algorithm stops as soon as a character encoding
-/// fills a C40 word competely (three C40 values). An exception is at the end of the string where
-/// two C40 values are allowed (according to the spec the third c40 value is filled  with 0 (Shift
-/// 1) in this case).
-fn getNumberOfC40Words(
-    input: Arc<Input>,
-    from: u32,
-    c40: bool,
-    characterLength: &mut [u32],
-) -> Result<u32> {
+/// Returns `(num_words, character_length)` in which the string starting at `from` can be encoded
+/// in C40 (`C40 == true`) or Text (`C40 == false`) mode. The algorithm stops as soon as a
+/// character encoding fills a C40 word completely (three values), or two values at the end of the
+/// input (where the third value is filled with 0 / Shift 1).
+fn get_number_of_c40_words<const C40: bool>(input: &Input, from: u32) -> Result<(u32, u32)> {
     let mut thirdsCount = 0;
     for i in (from as usize)..input.length() {
-        // for (int i = from; i < input.length(); i++) {
         if input.isECI(i as u32)? {
-            characterLength[0] = 0;
-            return Ok(0);
+            return Ok((0, 0));
         }
         let ci = input.charAt(i)?;
-        if c40 && high_level_encoder::isNativeC40(ci)
-            || !c40 && high_level_encoder::isNativeText(ci)
-        {
+        let is_native = if C40 {
+            high_level_encoder::isNativeC40(ci)
+        } else {
+            high_level_encoder::isNativeText(ci)
+        };
+        if is_native {
             thirdsCount += 1; //native
         } else if !isExtendedASCII(ci, input.getFNC1Character()) {
             thirdsCount += 2; //shift
         } else {
             let asciiValue = ci as u8;
-            if asciiValue >= 128
-                && (c40 && high_level_encoder::isNativeC40((asciiValue - 128) as char)
-                    || !c40 && high_level_encoder::isNativeText((asciiValue - 128) as char))
-            {
+            let shifted_native = asciiValue >= 128
+                && if C40 {
+                    high_level_encoder::isNativeC40((asciiValue - 128) as char)
+                } else {
+                    high_level_encoder::isNativeText((asciiValue - 128) as char)
+                };
+            if shifted_native {
                 thirdsCount += 3; // shift, Upper shift
             } else {
                 thirdsCount += 4; // shift, Upper shift, shift
@@ -268,19 +266,17 @@ fn getNumberOfC40Words(
         }
 
         if thirdsCount % 3 == 0 || ((thirdsCount - 2) % 3 == 0 && i + 1 == input.length()) {
-            characterLength[0] = i as u32 - from + 1;
-            // return (int) Math.ceil(((double) thirdsCount) / 3.0);
-            return Ok(((thirdsCount as f64) / 3.0).ceil() as u32);
+            let char_len = i as u32 - from + 1;
+            return Ok((((thirdsCount as f64) / 3.0).ceil() as u32, char_len));
         }
     }
-    characterLength[0] = 0;
 
-    Ok(0)
+    Ok((0, 0))
 }
 
 fn addEdges(
     input: Arc<Input>,
-    edges: &mut [Vec<Option<Arc<Edge>>>],
+    edges: &mut [[Option<Arc<Edge>>; 6]],
     from: u32,
     previous: Option<Arc<Edge>>,
 ) -> Result<()> {
@@ -325,24 +321,31 @@ fn addEdges(
             )?;
         }
 
-        let modes = [Mode::C40, Mode::Text];
-        for mode in modes {
-            // for (Mode mode : modes) {
-            let mut characterLength = [0u32; 1];
-            if getNumberOfC40Words(input.clone(), from, mode == Mode::C40, &mut characterLength)?
-                > 0
-            {
-                addEdge(
-                    edges,
-                    Arc::new(Edge::new(
-                        input.clone(),
-                        mode,
-                        from,
-                        characterLength[0],
-                        previous.clone(),
-                    )?),
-                )?;
-            }
+        let (c40_words, c40_len) = get_number_of_c40_words::<true>(&input, from)?;
+        if c40_words > 0 {
+            addEdge(
+                edges,
+                Arc::new(Edge::new(
+                    input.clone(),
+                    Mode::C40,
+                    from,
+                    c40_len,
+                    previous.clone(),
+                )?),
+            )?;
+        }
+        let (text_words, text_len) = get_number_of_c40_words::<false>(&input, from)?;
+        if text_words > 0 {
+            addEdge(
+                edges,
+                Arc::new(Edge::new(
+                    input.clone(),
+                    Mode::Text,
+                    from,
+                    text_len,
+                    previous.clone(),
+                )?),
+            )?;
         }
 
         if input.haveNCharacters(from as usize, 3)?
@@ -600,8 +603,7 @@ fn encodeMinimally(input: Arc<Input>) -> Result<RXingResult> {
 
     // Array that represents vertices. There is a vertex for every character and Mode::
     // The last dimension in the array below encodes the 6 modes ASCII, C40, TEXT, X12, EDF and B256
-    // let edges = new Edge[inputLength + 1][6];
-    let mut edges = vec![vec![None; 6]; inputLength + 1];
+    let mut edges: Vec<[Option<Arc<Edge>>; 6]> = vec![[const { None }; 6]; inputLength + 1];
     addEdges(input.clone(), &mut edges, 0, None)?;
 
     for i in 1..=inputLength {
@@ -612,12 +614,12 @@ fn encodeMinimally(input: Arc<Input>) -> Result<RXingResult> {
             }
         }
         //optimize memory by removing edges that have been passed.
-        edges[i - 1][..6].fill(None);
+        edges[i - 1].fill(None);
     }
 
     let mut minimalJ: i32 = -1;
     let mut minimalSize = i32::MAX;
-    for (j, maybe_edge) in edges[inputLength].iter().enumerate().take(6) {
+    for (j, maybe_edge) in edges[inputLength].iter().enumerate() {
         if let Some(edge) = maybe_edge {
             let size = if (1..=3).contains(&j) {
                 edge.cachedTotalSize + 1
@@ -732,14 +734,10 @@ impl Edge {
             Mode::C40 | Mode::Text | Mode::X12 => {
                 if mode == Mode::X12 {
                     size += 2;
+                } else if mode == Mode::C40 {
+                    size += get_number_of_c40_words::<true>(&input, fromPosition)?.0 * 2;
                 } else {
-                    let mut charLen = [0u32; 1];
-                    size += getNumberOfC40Words(
-                        input.clone(),
-                        fromPosition,
-                        mode == Mode::C40,
-                        &mut charLen,
-                    )? * 2;
+                    size += get_number_of_c40_words::<false>(&input, fromPosition)?.0 * 2;
                 }
 
                 if previousMode == Mode::Ascii || previousMode == Mode::B256 {
@@ -958,23 +956,6 @@ impl Edge {
         Self::getMinSymbolSize(self, minimum).saturating_sub(minimum)
     }
 
-    #[inline]
-    pub fn getBytes1(c: u32) -> Vec<u8> {
-        // let result = vec![0u8;1];
-        // result[0] =  c as u8;
-        // result
-        vec![c as u8]
-    }
-
-    #[inline]
-    pub fn getBytes2(c1: u32, c2: u32) -> Vec<u8> {
-        // byte[] result = new byte[2];
-        // result[0] = (byte) c1;
-        // result[1] = (byte) c2;
-        // return result;
-        vec![c1 as u8, c2 as u8]
-    }
-
     pub fn setC40Word(bytes: &mut [u8], offset: u32, c1: u32, c2: u32, c3: u32) {
         let val16 = (1600 * (c1 & 0xff)) + (40 * (c2 & 0xff)) + (c3 & 0xff) + 1;
         bytes[offset as usize] = (val16 / 256) as u8;
@@ -1000,48 +981,46 @@ impl Edge {
         }
     }
 
-    pub fn getX12Words(&self) -> Result<Vec<u8>> {
-        assert!(self.characterLength.is_multiple_of(3));
-        let mut result = vec![0u8; self.characterLength as usize / 3 * 2];
-        let mut i = 0;
-        while i < result.len() {
-            // for (int i = 0; i < result.length; i += 2) {
-            Self::setC40Word(
-                &mut result,
-                i as u32,
-                Self::getX12Value(self.input.charAt(self.fromPosition as usize + i / 2 * 3)?),
-                Self::getX12Value(
-                    self.input
-                        .charAt(self.fromPosition as usize + i / 2 * 3 + 1)?,
-                ),
-                Self::getX12Value(
-                    self.input
-                        .charAt(self.fromPosition as usize + i / 2 * 3 + 2)?,
-                ),
-            );
-            i += 2;
-        }
+    fn get_x12_word(&self) -> Result<[u8; 2]> {
+        debug_assert_eq!(self.characterLength, 3);
+        let mut result = [0u8; 2];
+        let base = self.fromPosition as usize;
+        Self::setC40Word(
+            &mut result,
+            0,
+            Self::getX12Value(self.input.charAt(base)?),
+            Self::getX12Value(self.input.charAt(base + 1)?),
+            Self::getX12Value(self.input.charAt(base + 2)?),
+        );
         Ok(result)
     }
 
-    pub fn getShiftValue(c: char, c40: bool, fnc1: Option<char>) -> u32 {
-        if c40 && isInC40Shift1Set(c) || !c40 && isInTextShift1Set(c) {
-            0
-        } else if c40 && isInC40Shift2Set(c, fnc1) || !c40 && isInTextShift2Set(c, fnc1) {
-            1
+    fn get_shift_value<const C40: bool>(c: char, fnc1: Option<char>) -> u32 {
+        let in_shift1 = if C40 {
+            isInC40Shift1Set(c)
         } else {
-            2
+            isInTextShift1Set(c)
+        };
+        if in_shift1 {
+            0
+        } else {
+            let in_shift2 = if C40 {
+                isInC40Shift2Set(c, fnc1)
+            } else {
+                isInTextShift2Set(c, fnc1)
+            };
+            if in_shift2 { 1 } else { 2 }
         }
     }
 
-    fn getC40Value(c40: bool, setIndex: u32, c: char, fnc1: Option<char>) -> u32 {
+    fn get_c40_value<const C40: bool>(setIndex: u32, c: char, fnc1: Option<char>) -> u32 {
         if let Some(fnc1_char) = fnc1
             && c == fnc1_char
         {
             assert!(setIndex == 2);
             return 27;
         }
-        if c40 {
+        if C40 {
             let c = c as u32;
             if c <= 31 {
                 c
@@ -1096,34 +1075,39 @@ impl Edge {
         }
     }
 
-    pub fn getC40Words(&self, c40: bool, fnc1: Option<char>) -> Result<Vec<u8>> {
+    fn get_c40_words<const C40: bool>(&self, fnc1: Option<char>) -> Result<Vec<u8>> {
         let mut c40Values: Vec<u8> = Vec::new();
         let fromPosition = self.fromPosition as usize;
         for i in 0..self.characterLength as usize {
-            // for (int i = 0; i < characterLength; i++) {
             let ci = self.input.charAt(fromPosition + i)?;
-            if c40 && high_level_encoder::isNativeC40(ci)
-                || !c40 && high_level_encoder::isNativeText(ci)
-            {
-                c40Values.push(Self::getC40Value(c40, 0, ci, fnc1) as u8);
+            let is_native = if C40 {
+                high_level_encoder::isNativeC40(ci)
+            } else {
+                high_level_encoder::isNativeText(ci)
+            };
+            if is_native {
+                c40Values.push(Self::get_c40_value::<C40>(0, ci, fnc1) as u8);
             } else if !isExtendedASCII(ci, fnc1) {
-                let shiftValue = Self::getShiftValue(ci, c40, fnc1);
+                let shiftValue = Self::get_shift_value::<C40>(ci, fnc1);
                 c40Values.push(shiftValue as u8); //Shift[123]
-                c40Values.push(Self::getC40Value(c40, shiftValue, ci, fnc1) as u8);
+                c40Values.push(Self::get_c40_value::<C40>(shiftValue, ci, fnc1) as u8);
             } else {
                 let asciiValue = (ci as u8 - 128) as char;
-                if c40 && high_level_encoder::isNativeC40(asciiValue)
-                    || !c40 && high_level_encoder::isNativeText(asciiValue)
-                {
+                let shifted_native = if C40 {
+                    high_level_encoder::isNativeC40(asciiValue)
+                } else {
+                    high_level_encoder::isNativeText(asciiValue)
+                };
+                if shifted_native {
                     c40Values.push(1); //Shift 2
                     c40Values.push(30); //Upper Shift
-                    c40Values.push(Self::getC40Value(c40, 0, asciiValue, fnc1) as u8);
+                    c40Values.push(Self::get_c40_value::<C40>(0, asciiValue, fnc1) as u8);
                 } else {
                     c40Values.push(1); //Shift 2
                     c40Values.push(30); //Upper Shift
-                    let shiftValue = Self::getShiftValue(asciiValue, c40, fnc1);
+                    let shiftValue = Self::get_shift_value::<C40>(asciiValue, fnc1);
                     c40Values.push(shiftValue as u8); // Shift[123]
-                    c40Values.push(Self::getC40Value(c40, shiftValue, asciiValue, fnc1) as u8);
+                    c40Values.push(Self::get_c40_value::<C40>(shiftValue, asciiValue, fnc1) as u8);
                 }
             }
         }
@@ -1140,7 +1124,6 @@ impl Edge {
         let mut byteIndex = 0;
         let mut i = 0;
         while i < c40Values.len() {
-            // for (int i = 0; i < c40Values.size(); i += 3) {
             Self::setC40Word(
                 &mut result,
                 byteIndex,
@@ -1156,115 +1139,154 @@ impl Edge {
         Ok(result)
     }
 
-    pub fn getEDFBytes(&self) -> Result<Vec<u8>> {
-        let numberOfThirds = (self.characterLength as f32 / 4.0).ceil() as usize;
-        let mut result = vec![0u8; numberOfThirds * 3];
+    fn get_edf_bytes(&self) -> Result<[u8; 3]> {
+        debug_assert!((1..=4).contains(&self.characterLength));
         let mut pos = self.fromPosition as usize;
         let endPos = (self.fromPosition as usize + self.characterLength as usize - 1)
             .min(self.input.length() - 1);
-        let mut i = 0;
-        while i < numberOfThirds {
-            // for (int i = 0; i < numberOfThirds; i += 3) {
-            let mut edfValues = [0u32; 4];
-            for edfValue in &mut edfValues {
-                // for j in 0..4 {
-                // for (int j = 0; j < 4; j++) {
-                if pos <= endPos {
-                    *edfValue = self.input.charAt(pos)? as u32 & 0x3f;
-                    pos += 1;
-                } else {
-                    *edfValue = if pos == endPos + 1 { 0x1f } else { 0 };
-                }
+        let mut edfValues = [0u32; 4];
+        for edfValue in &mut edfValues {
+            if pos <= endPos {
+                *edfValue = self.input.charAt(pos)? as u32 & 0x3f;
+                pos += 1;
+            } else {
+                *edfValue = if pos == endPos + 1 { 0x1f } else { 0 };
             }
-            let mut val24 = edfValues[0] << 18;
-            val24 |= edfValues[1] << 12;
-            val24 |= edfValues[2] << 6;
-            val24 |= edfValues[3];
-            result[i] = ((val24 >> 16) & 0xff) as u8;
-            result[i + 1] = ((val24 >> 8) & 0xff) as u8;
-            result[i + 2] = (val24 & 0xff) as u8;
-
-            i += 3;
         }
-
-        Ok(result)
+        let val24 =
+            (edfValues[0] << 18) | (edfValues[1] << 12) | (edfValues[2] << 6) | edfValues[3];
+        Ok([
+            ((val24 >> 16) & 0xff) as u8,
+            ((val24 >> 8) & 0xff) as u8,
+            (val24 & 0xff) as u8,
+        ])
     }
 
-    pub fn getLatchBytes(&self) -> Result<Vec<u8>> {
-        match Self::getPreviousMode(self.previous.clone())? {
-            Mode::Ascii | Mode::B256 =>
-            //after B256 ends (via length) we are back to ASCII
-            {
+    fn get_latch_bytes(&self) -> Result<SmallBytes<2>> {
+        let prev_mode = Self::getPreviousMode(self.previous.clone())?;
+        match prev_mode {
+            Mode::Ascii | Mode::B256 => {
+                //after B256 ends (via length) we are back to ASCII
                 match self.mode {
-                    Mode::B256 => return Ok(Self::getBytes1(231)),
-                    Mode::C40 => return Ok(Self::getBytes1(230)),
-                    Mode::Text => return Ok(Self::getBytes1(239)),
-                    Mode::X12 => return Ok(Self::getBytes1(238)),
-                    Mode::Edf => return Ok(Self::getBytes1(240)),
+                    Mode::B256 => return Ok(SmallBytes::from_1(231)),
+                    Mode::C40 => return Ok(SmallBytes::from_1(230)),
+                    Mode::Text => return Ok(SmallBytes::from_1(239)),
+                    Mode::X12 => return Ok(SmallBytes::from_1(238)),
+                    Mode::Edf => return Ok(SmallBytes::from_1(240)),
                     _ => {}
                 }
             }
-            Mode::C40 | Mode::Text | Mode::X12
-                if self.mode != Self::getPreviousMode(self.previous.clone())? =>
-            {
-                match self.mode {
-                    Mode::Ascii => return Ok(Self::getBytes1(254)),
-                    Mode::B256 => return Ok(Self::getBytes2(254, 231)),
-                    Mode::C40 => return Ok(Self::getBytes2(254, 230)),
-                    Mode::Text => return Ok(Self::getBytes2(254, 239)),
-                    Mode::X12 => return Ok(Self::getBytes2(254, 238)),
-                    Mode::Edf => return Ok(Self::getBytes2(254, 240)),
-                }
-            }
+            Mode::C40 | Mode::Text | Mode::X12 if self.mode != prev_mode => match self.mode {
+                Mode::Ascii => return Ok(SmallBytes::from_1(254)),
+                Mode::B256 => return Ok(SmallBytes::from_2(254, 231)),
+                Mode::C40 => return Ok(SmallBytes::from_2(254, 230)),
+                Mode::Text => return Ok(SmallBytes::from_2(254, 239)),
+                Mode::X12 => return Ok(SmallBytes::from_2(254, 238)),
+                Mode::Edf => return Ok(SmallBytes::from_2(254, 240)),
+            },
             Mode::C40 | Mode::Text | Mode::X12 => {}
             Mode::Edf => assert!(self.mode == Mode::Edf), //The rightmost EDIFACT edge always contains an unlatch character
         }
 
-        Ok(Vec::new())
+        Ok(SmallBytes::empty())
     }
 
-    // Important: The function does not return the length bytes (one or two) in case of B256 encoding
-    pub fn getDataBytes(&self) -> Result<Vec<u8>> {
+    // Important: The function does not emit the length bytes (one or two) in case of B256 encoding
+    fn prepend_data_bytes(&self, into: &mut Vec<u8>) -> Result<usize> {
         match self.mode {
             Mode::Ascii => {
                 if self.input.isECI(self.fromPosition)? {
-                    Ok(Self::getBytes2(
-                        241,
-                        self.input.getECIValue(self.fromPosition as usize)? as u32 + 1,
-                    ))
+                    let bytes = [
+                        241u8,
+                        (self.input.getECIValue(self.fromPosition as usize)? as u32 + 1) as u8,
+                    ];
+                    Ok(RXingResult::prepend(&bytes, into))
                 } else if isExtendedASCII(
                     self.input.charAt(self.fromPosition as usize)?,
                     self.input.getFNC1Character(),
                 ) {
-                    Ok(Self::getBytes2(
-                        235,
-                        self.input.charAt(self.fromPosition as usize)? as u32 - 127,
-                    ))
+                    let bytes = [
+                        235u8,
+                        (self.input.charAt(self.fromPosition as usize)? as u32 - 127) as u8,
+                    ];
+                    Ok(RXingResult::prepend(&bytes, into))
                 } else if self.characterLength == 2 {
-                    Ok(Self::getBytes1(
-                        (self.input.charAt(self.fromPosition as usize)? as u32 - b'0' as u32) * 10
+                    let byte =
+                        ((self.input.charAt(self.fromPosition as usize)? as u32 - b'0' as u32) * 10
                             + self.input.charAt(self.fromPosition as usize + 1)? as u32
                             - b'0' as u32
-                            + 130,
-                    ))
+                            + 130) as u8;
+                    Ok(RXingResult::prepend(&[byte], into))
                 } else if self.input.isFNC1(self.fromPosition as usize)? {
-                    Ok(Self::getBytes1(232))
+                    Ok(RXingResult::prepend(&[232], into))
                 } else {
-                    Ok(Self::getBytes1(
-                        self.input.charAt(self.fromPosition as usize)? as u32 + 1,
-                    ))
+                    let byte = (self.input.charAt(self.fromPosition as usize)? as u32 + 1) as u8;
+                    Ok(RXingResult::prepend(&[byte], into))
                 }
             }
-            Mode::B256 => Ok(Self::getBytes1(
-                self.input.charAt(self.fromPosition as usize)? as u32,
-            )),
-            Mode::C40 => self.getC40Words(true, self.input.getFNC1Character()),
-            Mode::Text => self.getC40Words(false, self.input.getFNC1Character()),
-            Mode::X12 => self.getX12Words(),
-            Mode::Edf => self.getEDFBytes(),
+            Mode::B256 => {
+                let byte = self.input.charAt(self.fromPosition as usize)? as u8;
+                Ok(RXingResult::prepend(&[byte], into))
+            }
+            Mode::C40 => {
+                let bytes = self.get_c40_words::<true>(self.input.getFNC1Character())?;
+                Ok(RXingResult::prepend(&bytes, into))
+            }
+            Mode::Text => {
+                let bytes = self.get_c40_words::<false>(self.input.getFNC1Character())?;
+                Ok(RXingResult::prepend(&bytes, into))
+            }
+            Mode::X12 => {
+                let bytes = self.get_x12_word()?;
+                Ok(RXingResult::prepend(&bytes, into))
+            }
+            Mode::Edf => {
+                let bytes = self.get_edf_bytes()?;
+                Ok(RXingResult::prepend(&bytes, into))
+            }
         }
-        // assert!( false);
-        // Ok(vec![0])
+    }
+}
+
+#[derive(Copy, Clone)]
+struct SmallBytes<const CAP: usize> {
+    buf: [u8; CAP],
+    len: usize,
+}
+
+impl<const CAP: usize> SmallBytes<CAP> {
+    #[inline]
+    const fn empty() -> Self {
+        Self {
+            buf: [0; CAP],
+            len: 0,
+        }
+    }
+
+    #[inline]
+    const fn from_1(b0: u8) -> Self {
+        const {
+            assert!(CAP >= 1);
+        }
+        let mut buf = [0; CAP];
+        buf[0] = b0;
+        Self { buf, len: 1 }
+    }
+
+    #[inline]
+    const fn from_2(b0: u8, b1: u8) -> Self {
+        const {
+            assert!(CAP >= 2);
+        }
+        let mut buf = [0; CAP];
+        buf[0] = b0;
+        buf[1] = b1;
+        Self { buf, len: 2 }
+    }
+
+    #[inline]
+    fn as_slice(&self) -> &[u8] {
+        &self.buf[..self.len]
     }
 }
 
@@ -1286,12 +1308,11 @@ impl RXingResult {
         if (solution.mode == Mode::C40 || solution.mode == Mode::Text || solution.mode == Mode::X12)
             && solution.getEndMode()? != Mode::Ascii
         {
-            size += Self::prepend(&Edge::getBytes1(254), &mut bytesAL);
+            size += Self::prepend(&[254], &mut bytesAL);
         }
         let mut hold_current = Some(solution.clone());
         while let Some(current) = hold_current {
-            // Fails on i = 77 should be 151 is 144
-            size += Self::prepend(&current.getDataBytes()?, &mut bytesAL);
+            size += current.prepend_data_bytes(&mut bytesAL)?;
 
             if current.previous.is_none()
                 || Edge::getPreviousStartMode(current.previous.clone()) != current.getMode()
@@ -1308,20 +1329,21 @@ impl RXingResult {
                     randomizePostfixLength.push(bytesAL.len());
                     randomizeLengths.push(size);
                 }
-                Self::prepend(&current.getLatchBytes()?, &mut bytesAL);
+                let latch = current.get_latch_bytes()?;
+                Self::prepend(latch.as_slice(), &mut bytesAL);
                 size = 0;
             }
 
             hold_current = current.previous.clone();
         }
         if input.getMacroId() == 5 {
-            _ = Self::prepend(&Edge::getBytes1(236), &mut bytesAL);
+            _ = Self::prepend(&[236], &mut bytesAL);
         } else if input.getMacroId() == 6 {
-            _ = Self::prepend(&Edge::getBytes1(237), &mut bytesAL);
+            _ = Self::prepend(&[237], &mut bytesAL);
         }
 
         if input.getFNC1Character().is_some() {
-            _ = Self::prepend(&Edge::getBytes1(232), &mut bytesAL);
+            _ = Self::prepend(&[232], &mut bytesAL);
         }
         for i in 0..randomizePostfixLength.len() {
             // for (int i = 0; i < randomizePostfixLength.size(); i++) {
@@ -1445,5 +1467,76 @@ impl Input {
 impl fmt::Display for Input {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.internal.fmt(f)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn small_bytes_holds_zero_one_or_two_bytes() {
+        assert_eq!(SmallBytes::<2>::empty().as_slice(), &[] as &[u8]);
+        assert_eq!(SmallBytes::<2>::from_1(230).as_slice(), &[230]);
+        assert_eq!(SmallBytes::<2>::from_2(254, 231).as_slice(), &[254, 231]);
+    }
+
+    /// Messages aimed at the different fixed-size byte builders (`get_c40_words`, `get_x12_word`,
+    /// `get_edf_bytes`, latch bytes, ...). Which mode the encoder picks is not asserted, only
+    /// that the output decodes back to the input.
+    const MESSAGES: &[&str] = &[
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123",
+        "abcdefghijklmnopqrstuvwxyz0123",
+        "ABC>DEF*GHI\rJKL MNO>PQR*STU\r",
+        "ABC.DEF/GHI@JKL-MNO?PQR=STU:VWX",
+        "A.B.C.D.E.F.G.H",                         // EDIFACT runs of 1-4 characters
+        "AIMAIMAIM\u{00c4}\u{00d6}\u{00dc}AIMAIM", // upper-shift inside C40
+        "aimaimaim\u{00e4}\u{00f6}\u{00fc}aimaim", // upper-shift inside Text
+        "\u{00ab}\u{00e4}\u{00f6}\u{00fc}\u{00e9}\u{00e0}\u{00e1}-",
+        "0123456789012345678901234567890",
+        "ABCDE fghij KLMNO pqrst 12345 ABCDE fghij", // ASCII, Text and EDIFACT latches
+    ];
+
+    #[cfg(feature = "decoders")]
+    #[test]
+    fn minimal_encodings_round_trip_through_the_decoder() {
+        use crate::datamatrix::decoder::decoded_bit_stream_parser;
+
+        for &msg in MESSAGES {
+            let encoded = encodeHighLevel(msg).expect("encode");
+            let bytes: Vec<u8> = encoded.chars().map(|c| c as u8).collect();
+            let decoded = decoded_bit_stream_parser::decode(&bytes, false).expect("decode");
+            assert_eq!(decoded.getText(), msg, "codewords {bytes:?}");
+        }
+    }
+
+    #[test]
+    fn c40_and_text_word_counts() {
+        let input = |s: &str| Input::new(s, None, None, SymbolShapeHint::FORCE_NONE, -1);
+        // Three native characters fill one word.
+        assert_eq!(
+            get_number_of_c40_words::<true>(&input("ABC"), 0),
+            Ok((1, 3))
+        );
+        assert_eq!(
+            get_number_of_c40_words::<false>(&input("abc"), 0),
+            Ok((1, 3))
+        );
+        // Lowercase is shifted in C40 (2 values each) and uppercase in Text: "aB" is
+        // shift+a, B in C40 (3 values) and a, shift+B in Text (3 values).
+        assert_eq!(get_number_of_c40_words::<true>(&input("aB"), 0), Ok((1, 2)));
+        assert_eq!(
+            get_number_of_c40_words::<false>(&input("aB"), 0),
+            Ok((1, 2))
+        );
+        // Two values at the end of the input are allowed (padded with Shift 1).
+        assert_eq!(get_number_of_c40_words::<true>(&input("AB"), 0), Ok((1, 2)));
+        // A single native value can neither fill a word nor end the input on two values.
+        assert_eq!(get_number_of_c40_words::<true>(&input("A"), 0), Ok((0, 0)));
+        // Starting mid-input.
+        assert_eq!(
+            get_number_of_c40_words::<true>(&input("xxABC"), 2),
+            Ok((1, 3))
+        );
     }
 }

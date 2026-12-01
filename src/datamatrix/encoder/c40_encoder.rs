@@ -28,12 +28,7 @@ pub struct C40Encoder;
 
 impl Encoder for C40Encoder {
     fn encode(&self, context: &mut super::EncoderContext) -> Result<()> {
-        self.encode_with_encode_char_fn(
-            context,
-            &Self::encodeChar_c40,
-            &Self::handleEOD_c40,
-            &|| self.getEncodingMode(),
-        )
+        self.encode_with_mode::<C40_ENCODATION, _>(context, Self::encodeChar_c40)
     }
 
     fn getEncodingMode(&self) -> usize {
@@ -46,13 +41,14 @@ impl C40Encoder {
         Self
     }
 
-    pub(super) fn encode_with_encode_char_fn(
+    pub(super) fn encode_with_mode<const MODE: usize, F>(
         &self,
         context: &mut super::EncoderContext,
-        encodeChar: &dyn Fn(char, &mut String) -> u32,
-        handleEOD: &dyn Fn(&mut EncoderContext, &mut String) -> Result<()>,
-        getEncodingMode: &dyn Fn() -> usize,
-    ) -> Result<()> {
+        encodeChar: F,
+    ) -> Result<()>
+    where
+        F: Fn(char, &mut String) -> u32,
+    {
         //step C
         let mut buffer = String::new();
         while context.hasMoreCharacters() {
@@ -80,7 +76,7 @@ impl C40Encoder {
                         &mut buffer,
                         &mut removed,
                         lastCharSize,
-                        encodeChar,
+                        &encodeChar,
                     );
                 }
                 while (buffer.chars().count() % 3) == 1 && (lastCharSize > 3 || available != 1) {
@@ -89,7 +85,7 @@ impl C40Encoder {
                         &mut buffer,
                         &mut removed,
                         lastCharSize,
-                        encodeChar,
+                        &encodeChar,
                     );
                 }
                 break;
@@ -100,28 +96,26 @@ impl C40Encoder {
                 let newMode = high_level_encoder::lookAheadTest(
                     context.getMessage(),
                     context.pos,
-                    getEncodingMode() as u32,
+                    MODE as u32,
                 );
-                if newMode != getEncodingMode() {
+                if newMode != MODE {
                     // Return to ASCII encodation, which will actually handle latch to new mode
                     context.signalEncoderChange(ASCII_ENCODATION);
                     break;
                 }
             }
         }
-        handleEOD(context, &mut buffer)
+        Self::handleEOD_c40(context, &mut buffer)
     }
 
     pub fn encodeMaximalC40(&self, context: &mut EncoderContext) -> Result<()> {
-        self.encodeMaximal(context, &Self::encodeChar_c40, &Self::handleEOD_c40)
+        self.encodeMaximal(context, Self::encodeChar_c40)
     }
 
-    fn encodeMaximal(
-        &self,
-        context: &mut EncoderContext,
-        encodeChar: &dyn Fn(char, &mut String) -> u32,
-        handleEOD: &dyn Fn(&mut EncoderContext, &mut String) -> Result<()>,
-    ) -> Result<()> {
+    fn encodeMaximal<F>(&self, context: &mut EncoderContext, encodeChar: F) -> Result<()>
+    where
+        F: Fn(char, &mut String) -> u32,
+    {
         let mut buffer = String::new();
         let mut lastCharSize = 0;
         let mut backtrackStartPosition = context.pos;
@@ -157,19 +151,22 @@ impl C40Encoder {
             context.writeCodeword(LATCH_TO_C40);
         }
 
-        handleEOD(context, &mut buffer)?;
+        Self::handleEOD_c40(context, &mut buffer)?;
 
         Ok(())
     }
 
-    fn backtrackOneCharacter(
+    fn backtrackOneCharacter<F>(
         &self,
         context: &mut EncoderContext,
         buffer: &mut String,
         removed: &mut String,
         lastCharSize: u32,
-        encodeChar: &dyn Fn(char, &mut String) -> u32,
-    ) -> u32 {
+        encodeChar: F,
+    ) -> u32
+    where
+        F: Fn(char, &mut String) -> u32,
+    {
         let count = buffer.chars().count();
         let remove_len = (lastCharSize as usize).min(count);
         let byte_start = buffer
@@ -188,7 +185,9 @@ impl C40Encoder {
         context: &mut EncoderContext,
         buffer: &mut String,
     ) -> Result<()> {
-        context.writeCodewords(&Self::encodeToCodewords(buffer).ok_or(Exceptions::FORMAT)?);
+        let [cw1, cw2] = Self::encodeToCodewords(buffer).ok_or(Exceptions::FORMAT)?;
+        context.writeCodeword(cw1);
+        context.writeCodeword(cw2);
         buffer.replace_range(0..3, "");
         // buffer.delete(0, 3);
         Ok(())
@@ -291,16 +290,14 @@ impl C40Encoder {
         len
     }
 
-    fn encodeToCodewords(sb: &str) -> Option<String> {
-        let cached_sb = sb.chars().take(3).map(|c| c as u32).collect::<Vec<_>>();
-        let v = (1600 * *cached_sb.first()?) + (40 * *cached_sb.get(1)?) + *cached_sb.get(2)? + 1;
-        let cw1 = v / 256;
-        let cw2 = v % 256;
-        Some(
-            [char::from_u32(cw1)?, char::from_u32(cw2)?]
-                .into_iter()
-                .collect(),
-        )
-        // return new String(new char[] {cw1, cw2});
+    fn encodeToCodewords(sb: &str) -> Option<[u8; 2]> {
+        let mut chars = sb.chars();
+        let c0 = chars.next()? as u32;
+        let c1 = chars.next()? as u32;
+        let c2 = chars.next()? as u32;
+        let v = (1600 * c0) + (40 * c1) + c2 + 1;
+        let cw1 = u8::try_from(v / 256).ok()?;
+        let cw2 = (v % 256) as u8;
+        Some([cw1, cw2])
     }
 }
