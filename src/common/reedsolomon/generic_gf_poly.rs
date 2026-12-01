@@ -121,14 +121,17 @@ impl GenericGFPoly {
             }
             return result;
         }
+        let log = self.field.log_table();
+        let exp = self.field.exp_table();
+        let log_a = log[a] as usize;
         let mut result = self.coefficients[0];
-        let size = self.coefficients.len();
-        for i in 1..size {
-            //for (int i = 1; i < size; i++) {
-            result = GenericGF::addOrSubtract(
-                self.field.multiply(a as i32, result),
-                self.coefficients[i],
-            );
+        for &coeff in &self.coefficients[1..] {
+            let prod = if result == 0 {
+                0
+            } else {
+                exp[log[result as usize] as usize + log_a] as i32
+            };
+            result = GenericGF::addOrSubtract(prod, coeff);
         }
         result
     }
@@ -182,13 +185,21 @@ impl GenericGFPoly {
         let bCoefficients = &other.coefficients;
         let bLength = bCoefficients.len();
         let mut product = vec![0; aLength + bLength - 1];
-        for i in 0..aLength {
-            let aCoeff = aCoefficients[i];
-            for j in 0..bLength {
-                product[i + j] = GenericGF::addOrSubtract(
-                    product[i + j],
-                    self.field.multiply(aCoeff, bCoefficients[j]),
-                );
+        let log = self.field.log_table();
+        let exp = self.field.exp_table();
+        for (i, &aCoeff) in aCoefficients.iter().enumerate() {
+            if aCoeff == 0 {
+                continue;
+            }
+            let log_a = log[aCoeff as usize] as usize;
+            let prod_slice = &mut product[i..i + bLength];
+            for (prod, &bCoeff) in prod_slice.iter_mut().zip(bCoefficients.iter()) {
+                if bCoeff != 0 {
+                    *prod = GenericGF::addOrSubtract(
+                        *prod,
+                        exp[log_a + log[bCoeff as usize] as usize] as i32,
+                    );
+                }
             }
         }
         GenericGFPoly::from_coefficients(self.field, product)
@@ -201,12 +212,20 @@ impl GenericGFPoly {
         if scalar == 1 {
             return self.clone();
         }
-        let size = self.coefficients.len();
-
-        let mut product = vec![0; size];
-        for (i, prod) in product.iter_mut().enumerate().take(size) {
-            *prod = self.field.multiply(self.coefficients[i], scalar);
-        }
+        let log = self.field.log_table();
+        let exp = self.field.exp_table();
+        let log_scalar = log[scalar as usize] as usize;
+        let product = self
+            .coefficients
+            .iter()
+            .map(|&c| {
+                if c == 0 {
+                    0
+                } else {
+                    exp[log[c as usize] as usize + log_scalar] as i32
+                }
+            })
+            .collect();
         GenericGFPoly::from_coefficients(self.field, product).unwrap()
     }
 
@@ -224,8 +243,17 @@ impl GenericGFPoly {
         }
         let size = self.coefficients.len();
         let mut product = vec![0; size + degree];
-        for (i, prod) in product.iter_mut().enumerate().take(size) {
-            *prod = self.field.multiply(self.coefficients[i], coefficient);
+        if coefficient == 1 {
+            product[..size].copy_from_slice(&self.coefficients);
+        } else {
+            let log = self.field.log_table();
+            let exp = self.field.exp_table();
+            let log_coeff = log[coefficient as usize] as usize;
+            for (prod, &c) in product[..size].iter_mut().zip(self.coefficients.iter()) {
+                if c != 0 {
+                    *prod = exp[log[c as usize] as usize + log_coeff] as i32;
+                }
+            }
         }
         GenericGFPoly::from_coefficients(self.field, product)
     }
