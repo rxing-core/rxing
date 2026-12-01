@@ -234,28 +234,38 @@ impl QrReader {
         let module_size =
             fpSet.tl.distance(fpSet.tr).max(fpSet.tl.distance(fpSet.bl)) / (dimension - 7) as f32;
 
-        const MAX_DILATION_RADIUS: u32 = 32;
+        // Each dilated copy costs O(width * height) time and width * height / 8 bytes,
+        // whatever its radius, so the work is bounded by the number of copies, not by
+        // the radius. Once the cache is full, the closest cached radius is reused, so
+        // every finder pattern set still gets a dilated retry.
         const MAX_DILATED_CACHE_ENTRIES: usize = 8;
+        // A radius at least this large already spreads every set pixel across the image.
+        let max_radius = binImg.getWidth().max(binImg.getHeight());
 
         let mut last_radius = 0;
         for fraction in DILATION_MODULE_FRACTIONS {
-            let radius = (module_size * fraction).round() as u32;
-            if radius == 0 || radius > MAX_DILATION_RADIUS || radius == last_radius {
+            let wanted = ((module_size * fraction).round() as u32).min(max_radius);
+            if wanted == 0 {
+                continue;
+            }
+
+            let idx = match cache.iter().position(|(r, _)| *r == wanted) {
+                Some(idx) => idx,
+                None if cache.len() < MAX_DILATED_CACHE_ENTRIES => {
+                    cache.push((wanted, dilate(binImg, wanted)?));
+                    cache.len() - 1
+                }
+                None => cache
+                    .iter()
+                    .enumerate()
+                    .min_by_key(|(_, (r, _))| r.abs_diff(wanted))
+                    .map(|(idx, _)| idx)?,
+            };
+            let (radius, dilated) = (cache[idx].0, &cache[idx].1);
+            if radius == last_radius {
                 continue;
             }
             last_radius = radius;
-
-            let idx = match cache.iter().position(|(r, _)| *r == radius) {
-                Some(idx) => idx,
-                None => {
-                    if cache.len() >= MAX_DILATED_CACHE_ENTRIES {
-                        continue;
-                    }
-                    cache.push((radius, dilate(binImg, radius)?));
-                    cache.len() - 1
-                }
-            };
-            let dilated = &cache[idx].1;
 
             let Ok(detectorResult) = SampleQR(dilated, fpSet) else {
                 continue;
