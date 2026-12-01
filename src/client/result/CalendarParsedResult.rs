@@ -29,7 +29,7 @@
 
 use std::sync::LazyLock;
 
-use chrono::{DateTime, NaiveDateTime};
+use chrono::{DateTime, LocalResult, NaiveDateTime, Offset, TimeZone};
 use chrono_tz::Tz;
 use regex::Regex;
 
@@ -105,7 +105,8 @@ impl CalendarParsedRXingResult {
     /// and tests.
     ///
     /// `startString` and `endString` take the iCalendar forms `YYYYMMDD` (a whole day) or
-    /// `YYYYMMDDTHHMMSS`, optionally followed by `Z` or a time zone name. If `endString` is empty,
+    /// `YYYYMMDDTHHMMSS`, optionally followed by `Z` or an IANA time zone name, in which the time is
+    /// read. If `endString` is empty,
     /// the end is the start plus `durationString`, an iCalendar duration such as `PT1H30M`. Returns
     /// `Exceptions::PARSE` if a date or duration cannot be read.
     #[allow(clippy::too_many_arguments)]
@@ -211,7 +212,7 @@ impl CalendarParsedRXingResult {
             };
 
             return match NaiveDateTime::parse_from_str(time_part, YMD_THMS_FORMAT) {
-                Ok(dtm) => Ok(dtm.and_utc().with_timezone(&tz_parsed).timestamp()),
+                Ok(dtm) => Ok(Self::timestamp_in_zone(dtm, tz_parsed)),
                 Err(e) => Err(Exceptions::parse_with(format!(
                     "couldn't parse string: {e}"
                 ))),
@@ -276,6 +277,23 @@ impl CalendarParsedRXingResult {
         }
     }
 
+    /// The Unix timestamp of `local`, a wall-clock time in `zone`. A time that occurs twice (when
+    /// clocks go back) takes the earlier instant; a time skipped when clocks go forward is read
+    /// with the offset in effect before the change, so it lands just after the gap.
+    fn timestamp_in_zone(local: NaiveDateTime, zone: Tz) -> i64 {
+        match zone.from_local_datetime(&local) {
+            LocalResult::Single(time) | LocalResult::Ambiguous(time, _) => time.timestamp(),
+            LocalResult::None => {
+                // Use the offset from a day earlier, which is the one in effect before the gap
+                // (RFC 5545 3.3.5).
+                let offset = zone
+                    .offset_from_utc_datetime(&(local - chrono::Duration::days(1)))
+                    .fix();
+                (local - offset).and_utc().timestamp()
+            }
+        }
+    }
+
     fn parseDateTimeString(dateTimeString: &str) -> Result<i64> {
         if let Ok(dtm) = NaiveDateTime::parse_from_str(dateTimeString, YMD_THMS_FORMAT) {
             Ok(dtm.and_utc().timestamp())
@@ -293,8 +311,9 @@ impl CalendarParsedRXingResult {
 
     /// Returns the start time, in seconds since the Unix epoch.
     ///
-    /// Times are read as UTC: a whole-day date is midnight UTC, and a time without `Z` is treated
-    /// as UTC. A time zone name after the time is checked but does not change the result.
+    /// A time with a `TZID` (an IANA time zone such as `Europe/Vienna`) is read as local time in
+    /// that zone. A time ending in `Z`, a whole-day date (midnight) and a time with no zone at all
+    /// ("floating" time in iCalendar) are read as UTC.
     pub fn getStartTimestamp(&self) -> i64 {
         self.start
     }

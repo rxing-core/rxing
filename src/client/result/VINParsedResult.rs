@@ -106,9 +106,8 @@ impl VINParsedRXingResult {
         &self.vehicle_identifier_section
     }
 
-    /// Returns a two-letter code for the country of the manufacturer identifier, such as `"US"`,
-    /// `"DE"` or `"JP"`, or an empty string if it is not recognized. Mostly ISO 3166 codes, except
-    /// `"KO"` for South Korea and `"UK"` for the United Kingdom.
+    /// Returns the ISO 3166 two-letter code of the manufacturer's country, such as `"US"`, `"DE"`
+    /// or `"JP"`, or an empty string if it is not recognized.
     pub fn getCountryCode(&self) -> &str {
         &self.country_code
     }
@@ -118,9 +117,10 @@ impl VINParsedRXingResult {
         &self.vehicle_attributes
     }
 
-    /// Returns the model year, from character 10: E to Y give 1984 to 2000, 1 to 9 give 2001 to
-    /// 2009, and A to D give 2010 to 2013. The code repeats every 30 years, but this always returns
-    /// the earliest year, so vehicles from 2014 on are reported 30 years early.
+    /// Returns the model year, from character 10. Year codes repeat every 30 years. For North
+    /// American VINs (manufacturer ID starting with 1 to 5), character 7 decides: a letter means
+    /// 2010 to 2039, a digit 1980 to 2009. For other VINs this is the latest year the code allows
+    /// that is no later than next year.
     pub fn getModelYear(&self) -> u32 {
         self.model_year
     }

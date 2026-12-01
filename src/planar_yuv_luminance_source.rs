@@ -211,9 +211,11 @@ impl PlanarYUVLuminanceSource {
         Ok(new_s)
     }
 
-    /// Returns a grayscale thumbnail at half the width and height, one byte per pixel in row-major
-    /// order, taking every other pixel.
-    pub fn renderThumbnail(&self) -> Vec<u8> {
+    /// Returns a grayscale thumbnail at half the width and height, taking every other pixel, as
+    /// opaque ARGB pixels (`0xFFRRGGBB` with equal red, green and blue) in row-major order. Its
+    /// size is [`getThumbnailWidth`](Self::getThumbnailWidth) by
+    /// [`getThumbnailHeight`](Self::getThumbnailHeight).
+    pub fn renderThumbnail(&self) -> Vec<u32> {
         let width = self.get_width() / THUMBNAIL_SCALE_FACTOR;
         let height = self.get_height() / THUMBNAIL_SCALE_FACTOR;
         let mut pixels = vec![0; width * height];
@@ -224,7 +226,7 @@ impl PlanarYUVLuminanceSource {
             let output_offset = y * width;
             for x in 0..width {
                 let grey = yuv[input_offset + x * THUMBNAIL_SCALE_FACTOR];
-                pixels[output_offset + x] = (0xFF000000 | (grey as u32 * 0x00010101)) as u8;
+                pixels[output_offset + x] = 0xFF000000 | (grey as u32 * 0x00010101);
             }
             input_offset += self.data_width * THUMBNAIL_SCALE_FACTOR;
         }

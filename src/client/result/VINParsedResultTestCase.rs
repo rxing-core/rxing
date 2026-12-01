@@ -79,6 +79,29 @@ fn test_vin() {
         '1',
         "000237",
     );
+    // North American VINs with a letter in position 7 are from 2010 on.
+    do_test(
+        "5YJSA1E22MF123456",
+        "5YJ",
+        "SA1E22",
+        "MF123456",
+        "US",
+        "SA1E2",
+        2021,
+        'F',
+        "123456",
+    );
+    do_test(
+        "1HGCM82633A004352",
+        "1HG",
+        "CM8263",
+        "3A004352",
+        "US",
+        "CM826",
+        2003,
+        'A',
+        "004352",
+    );
 }
 
 #[allow(clippy::too_many_arguments)]
