@@ -413,36 +413,7 @@ pub struct EncodeHints {
 /// sets the field it names.
 impl From<super::EncodingHintDictionary> for EncodeHints {
     fn from(value: super::EncodingHintDictionary) -> Self {
-        let mut new_self = Self::default();
-
-        for (_, v) in value.into_iter() {
-            match v {
-                EncodeHintValue::ErrorCorrection(v) => new_self.ErrorCorrection = Some(v),
-                EncodeHintValue::CharacterSet(v) => new_self.CharacterSet = Some(v),
-                #[cfg(feature = "datamatrix")]
-                EncodeHintValue::DataMatrixShape(v) => new_self.DataMatrixShape = Some(v),
-                EncodeHintValue::DataMatrixCompact(v) => new_self.DataMatrixCompact = Some(v),
-                EncodeHintValue::MinSize(v) => new_self.MinSize = Some(v),
-                EncodeHintValue::MaxSize(v) => new_self.MaxSize = Some(v),
-                EncodeHintValue::Margin(v) => new_self.Margin = Some(v),
-                EncodeHintValue::Pdf417Compact(v) => new_self.Pdf417Compact = Some(v),
-                EncodeHintValue::Pdf417Compaction(v) => new_self.Pdf417Compaction = Some(v),
-                #[cfg(feature = "pdf417")]
-                EncodeHintValue::Pdf417Dimensions(v) => new_self.Pdf417Dimensions = Some(v),
-                EncodeHintValue::Pdf417AutoEci(v) => new_self.Pdf417AutoEci = Some(v),
-                EncodeHintValue::AztecLayers(v) => new_self.AztecLayers = Some(v),
-                EncodeHintValue::QrVersion(v) => new_self.QrVersion = Some(v),
-                EncodeHintValue::QrMaskPattern(v) => new_self.QrMaskPattern = Some(v),
-                EncodeHintValue::QrCompact(v) => new_self.QrCompact = Some(v),
-                EncodeHintValue::Gs1Format(v) => new_self.Gs1Format = Some(v),
-                EncodeHintValue::ForceCodeSet(v) => new_self.ForceCodeSet = Some(v),
-                EncodeHintValue::ForceC40(v) => new_self.ForceC40 = Some(v),
-                EncodeHintValue::Code128Compact(v) => new_self.Code128Compact = Some(v),
-                EncodeHintValue::TelepenAsNumeric(v) => new_self.TelepenAsNumeric = Some(v),
-            }
-        }
-
-        new_self
+        value.into_values().fold(Self::default(), Self::with)
     }
 }
 

@@ -50,6 +50,19 @@ pub mod code_39 {
 pub mod code_93 {
     // Note that 'abcd' are dummy characters in place of control characters.
     pub const ALPHABET_STRING: &str = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%abcd*";
+
+    /// Returns the index in [`ALPHABET`] of the Code 93 check character for `chars`.
+    ///
+    /// Characters are weighted 1, 2, 3, ... from the right, and the weight wraps back to 1 after
+    /// `max_weight` (20 for the first check character "C", 15 for the second "K"). Returns `None`
+    /// if a character is not in [`ALPHABET`].
+    pub fn checksum_index(chars: &[char], max_weight: usize) -> Option<usize> {
+        let mut total = 0;
+        for (i, c) in chars.iter().rev().enumerate() {
+            total += ALPHABET.iter().position(|a| a == c)? * (i % max_weight + 1);
+        }
+        Some(total % 47)
+    }
     pub const ALPHABET: [char; 48] = [
         '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H',
         'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z',

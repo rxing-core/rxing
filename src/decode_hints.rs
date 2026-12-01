@@ -243,7 +243,7 @@ pub struct DecodeHints {
 
     /// Only look for these barcode formats.
     ///
-    /// `MultiFormatReader`, `MultiUseMultiFormatReader` and the multi-format 1D readers only
+    /// `MultiFormatReader` and the multi-format 1D readers only
     /// run the readers for formats in the set, which is faster and avoids false positives.
     /// The QR reader also uses it to choose among QR Code, Micro QR Code and rMQR.
     /// When unset, every format compiled into the crate is tried.
@@ -312,8 +312,8 @@ pub struct DecodeHints {
     /// Set to `true` to try again with the image inverted (light bars on a dark background)
     /// when the normal image fails to decode.
     ///
-    /// A result found that way carries `IS_INVERTED` metadata. Only `MultiFormatReader` and
-    /// `MultiUseMultiFormatReader` use this hint.
+    /// A result found that way carries `IS_INVERTED` metadata. Only `MultiFormatReader` uses this
+    /// hint.
     pub AlsoInverted: Option<bool>,
 
     /// Set to `true` to interpret QR Code text strictly per ISO/IEC 18004.
@@ -351,36 +351,7 @@ pub struct DecodeHints {
 /// sets the field it names.
 impl From<super::DecodingHintDictionary> for DecodeHints {
     fn from(value: super::DecodingHintDictionary) -> Self {
-        let mut new_self: Self = Self::default();
-        for (_, v) in value.into_iter() {
-            match v {
-                DecodeHintValue::Other(v) => new_self.Other = Some(v),
-                DecodeHintValue::PureBarcode(v) => new_self.PureBarcode = Some(v),
-                DecodeHintValue::PossibleFormats(v) => new_self.PossibleFormats = Some(v),
-                DecodeHintValue::TryHarder(v) => new_self.TryHarder = Some(v),
-                DecodeHintValue::CharacterSet(v) => new_self.CharacterSet = Some(v),
-                DecodeHintValue::AllowedLengths(v) => new_self.AllowedLengths = Some(v),
-                DecodeHintValue::AssumeCode39CheckDigit(v) => {
-                    new_self.AssumeCode39CheckDigit = Some(v)
-                }
-                DecodeHintValue::AssumeGs1(v) => new_self.AssumeGs1 = Some(v),
-                DecodeHintValue::ReturnCodabarStartEnd(v) => {
-                    new_self.ReturnCodabarStartEnd = Some(v)
-                }
-                DecodeHintValue::NeedResultPointCallback(v) => {
-                    new_self.NeedResultPointCallback = Some(v)
-                }
-                DecodeHintValue::AllowedEanExtensions(v) => new_self.AllowedEanExtensions = Some(v),
-                DecodeHintValue::AlsoInverted(v) => new_self.AlsoInverted = Some(v),
-                DecodeHintValue::TelepenAsNumeric(v) => new_self.TelepenAsNumeric = Some(v),
-                DecodeHintValue::MinimumModuleSize(v) => new_self.MinimumModuleSize = Some(v),
-                DecodeHintValue::ReversePyramidLayers(v) => new_self.ReversePyramidLayers = Some(v),
-                DecodeHintValue::QrAssumeSpecConformInput(v) => {
-                    new_self.QrAssumeSpecConformInput = Some(v)
-                }
-            }
-        }
-        new_self
+        value.into_values().fold(Self::default(), Self::with)
     }
 }
 

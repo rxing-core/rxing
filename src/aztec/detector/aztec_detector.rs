@@ -358,8 +358,8 @@ impl<'a> Detector<'_> {
             //c      b
 
             if self.nb_center_layers > 2 {
-                let q: f32 = Self::distance_points(poutd, pouta) * self.nb_center_layers as f32
-                    / (Self::distance_points(pind, pina) * (self.nb_center_layers + 2) as f32);
+                let q: f32 = Point::distance(poutd, pouta) * self.nb_center_layers as f32
+                    / (Point::distance(pind, pina) * (self.nb_center_layers + 2) as f32);
 
                 // let q: f32 = Self::distance(
                 //     &poutd.to_rxing_result_point(),
@@ -557,7 +557,7 @@ impl<'a> Detector<'_> {
     fn sample_line(&self, p1: Point, p2: Point, size: u32) -> u32 {
         let mut result = 0;
 
-        let d = Self::distance(p1, p2);
+        let d = Point::distance(p1, p2);
         if d <= 0.0 || !d.is_finite() || size == 0 {
             return 0;
         }
@@ -628,7 +628,7 @@ impl<'a> Detector<'_> {
     ///
     /// Returns 1 if segment more than 90% black, -1 if segment is more than 90% white, 0 else.
     fn get_color(&self, p1: Point, p2: Point) -> i32 {
-        let d = Self::distance_points(p1, p2);
+        let d = Point::distance(p1, p2);
         if d == 0.0 {
             return 0;
         }
@@ -725,14 +725,6 @@ impl<'a> Detector<'_> {
 
     fn is_valid(&self, point: Point) -> bool {
         self.is_valid_points(point.round())
-    }
-
-    fn distance_points(a: Point, b: Point) -> f32 {
-        a.distance(b)
-    }
-
-    fn distance(a: Point, b: Point) -> f32 {
-        a.distance(b)
     }
 
     fn get_dimension(&self) -> u32 {

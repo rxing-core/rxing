@@ -38,22 +38,6 @@ impl Reader for MaxiCodeReader {
     /// - `Exceptions::NOT_FOUND` if a MaxiCode cannot be found
     /// - `Exceptions::FORMAT` if a MaxiCode cannot be decoded
     /// - `Exceptions::CHECKSUM` if error correction fails
-    fn decode<B: Binarizer>(
-        &mut self,
-        image: &mut crate::BinaryBitmap<B>,
-    ) -> Result<crate::RXingResult> {
-        self.decode_with_hints(image, &DecodeHints::default())
-    }
-
-    /// Locates and decodes a MaxiCode in an image.
-    ///
-    /// Returns a String representing the content encoded by the MaxiCode.
-    ///
-    /// # Errors
-    ///
-    /// - `Exceptions::NOT_FOUND` if a MaxiCode cannot be found
-    /// - `Exceptions::FORMAT` if a MaxiCode cannot be decoded
-    /// - `Exceptions::CHECKSUM` if error correction fails
     fn decode_with_hints<B: Binarizer>(
         &mut self,
         image: &mut crate::BinaryBitmap<B>,

@@ -94,7 +94,7 @@ pub enum RXingResultMetadataType {
     CONTENT_TYPE,
 
     /// `true` if the barcode was found in the inverted image (light bars on a dark background). Set
-    /// by `MultiFormatReader` and `MultiUseMultiFormatReader` when the
+    /// by `MultiFormatReader` when the
     /// [`AlsoInverted`](crate::DecodeHints::AlsoInverted) hint is set.
     IS_INVERTED,
 

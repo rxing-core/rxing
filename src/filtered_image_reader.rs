@@ -66,7 +66,7 @@ impl<R: Reader> FilteredImageReader<R> {
                 if (layer_w != orig_w || layer_h != orig_h) && layer_w > 0 && layer_h > 0 {
                     let scale_x = orig_w as f32 / layer_w as f32;
                     let scale_y = orig_h as f32 / layer_h as f32;
-                    for pt in res.getRXingResultPointsMut().iter_mut() {
+                    for pt in res.getPointsMut().iter_mut() {
                         pt.x *= scale_x;
                         pt.y *= scale_y;
                     }
@@ -88,13 +88,6 @@ impl<R: Reader> FilteredImageReader<R> {
 }
 
 impl<R: Reader> Reader for FilteredImageReader<R> {
-    fn decode<B: crate::Binarizer>(
-        &mut self,
-        image: &mut crate::BinaryBitmap<B>,
-    ) -> crate::common::Result<crate::RXingResult> {
-        self.decode_with_hints(image, &DecodeHints::default())
-    }
-
     fn decode_with_hints<B: crate::Binarizer>(
         &mut self,
         image: &mut crate::BinaryBitmap<B>,

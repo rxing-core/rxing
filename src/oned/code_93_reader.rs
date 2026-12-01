@@ -308,27 +308,18 @@ impl Code93Reader {
         Ok(())
     }
 
-    fn checkOneChecksum(result: &[char], checkPosition: usize, weightMax: u32) -> Result<()> {
-        let mut weight = 1;
-        let mut total = 0;
-        for i in (0..checkPosition).rev() {
-            total += weight
-                * ALPHABET_STRING
-                    .find(*result.get(i).ok_or(Exceptions::INDEX_OUT_OF_BOUNDS)?)
-                    .map_or_else(|| -1_i32, |v| v as i32);
-            weight += 1;
-            if weight > weightMax as i32 {
-                weight = 1;
-            }
-        }
-        if *result
-            .get(checkPosition)
-            .ok_or(Exceptions::INDEX_OUT_OF_BOUNDS)?
-            != ALPHABET[(total as usize) % 47]
-        {
-            Err(Exceptions::CHECKSUM)
-        } else {
+    fn checkOneChecksum(result: &[char], checkPosition: usize, weightMax: usize) -> Result<()> {
+        let expected = checksum_index(
+            result
+                .get(..checkPosition)
+                .ok_or(Exceptions::INDEX_OUT_OF_BOUNDS)?,
+            weightMax,
+        )
+        .ok_or(Exceptions::CHECKSUM)?;
+        if result.get(checkPosition) == Some(&ALPHABET[expected]) {
             Ok(())
+        } else {
+            Err(Exceptions::CHECKSUM)
         }
     }
 }

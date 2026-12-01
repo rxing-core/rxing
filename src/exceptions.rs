@@ -23,7 +23,7 @@ impl fmt::Display for Suffix<'_> {
 ///
 /// What a failed decode returns depends on the reader:
 ///
-/// - `MultiFormatReader`, `MultiUseMultiFormatReader`, the
+/// - `MultiFormatReader`, the
 ///   `detect_*` [helpers](crate::helpers), `QrReader`, `AztecReader`, `DataMatrixReader` and the
 ///   1D readers return [`NotFoundException`](Self::NotFoundException) for every kind of read
 ///   failure: no barcode in the image, or one that is too damaged to decode.

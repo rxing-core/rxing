@@ -203,12 +203,12 @@ impl RXingResult {
         &mut self.resultPoints
     }
 
-    /// Currently necessary because the external OneDReader proc macro uses it.
+    /// Same as [`getPoints`](Self::getPoints).
     pub fn getRXingResultPoints(&self) -> &[Point] {
         &self.resultPoints
     }
 
-    /// Currently necessary because the external OneDReader proc macro uses it.
+    /// Same as [`getPointsMut`](Self::getPointsMut).
     pub fn getRXingResultPointsMut(&mut self) -> &mut [Point] {
         &mut self.resultPoints
     }

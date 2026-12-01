@@ -108,7 +108,7 @@ fn decode(input: &str, codeSet: Option<&str>, assumeGS1: bool) -> RXingResult {
     if let Some(codeSet) = codeSet {
         encodeHints = encodeHints.with(EncodeHintValue::ForceCodeSet(codeSet.to_owned()));
     }
-    let matrix = Code128Writer::default()
+    let matrix = Code128Writer
         .encode_with_hints(input, &BarcodeFormat::CODE_128, 0, 0, &encodeHints)
         .expect("encode");
     let mut decodeHints = DecodeHints::default();

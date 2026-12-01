@@ -32,7 +32,7 @@ impl OneDimensionalCodeWriter for Code93Writer {
     ///
     /// Returns a `boolean[]` of horizontal pixels (false = white, true = black).
     fn encode_oned(&self, contents: &str) -> Result<Vec<bool>> {
-        let mut contents = Self::convertToExtended(contents)?;
+        let contents = Self::convertToExtended(contents)?;
         let length = contents.chars().count();
         if length > 80 {
             return Err(Exceptions::illegal_argument_with(format!(
@@ -66,18 +66,14 @@ impl OneDimensionalCodeWriter for Code93Writer {
         }
 
         //add two checksums
-        let check1 = Self::computeChecksumIndex(&contents, 20);
+        let mut chars: Vec<char> = contents.chars().collect();
+        let check1 = code_93::checksum_index(&chars, 20).ok_or(Exceptions::ILLEGAL_ARGUMENT)?;
         pos += Self::appendPattern(&mut result, pos, code_93::CHARACTER_ENCODINGS[check1]);
 
-        //append the contents to reflect the first checksum added
-        contents.push(
-            code_93::ALPHABET_STRING
-                .chars()
-                .nth(check1)
-                .ok_or(Exceptions::INDEX_OUT_OF_BOUNDS)?,
-        );
+        // the second check character also covers the first
+        chars.push(code_93::ALPHABET[check1]);
 
-        let check2 = Self::computeChecksumIndex(&contents, 15);
+        let check2 = code_93::checksum_index(&chars, 15).ok_or(Exceptions::ILLEGAL_ARGUMENT)?;
         pos += Self::appendPattern(&mut result, pos, code_93::CHARACTER_ENCODINGS[check2]);
 
         //end character (*)
@@ -127,30 +123,6 @@ impl Code93Writer {
         }
 
         9
-    }
-
-    /// Compute the checksum index
-    ///
-    /// Panics if out of bounds or character isn't in the alphabet
-    fn computeChecksumIndex(contents: &str, maxWeight: u32) -> usize {
-        let mut weight = 1_u32;
-        let mut total = 0_u32;
-
-        for i in (0..contents.chars().count()).rev() {
-            // for (int i = contents.length() - 1; i >= 0; i--) {
-            let Some(indexInString) =
-                code_93::ALPHABET_STRING.find(contents.chars().nth(i).unwrap())
-            else {
-                panic!("not in the alphabet");
-            };
-            total += indexInString as u32 * weight;
-            weight += 1;
-            if weight > maxWeight {
-                weight = 1;
-            }
-        }
-
-        total as usize % 47
     }
 
     fn convertToExtended(contents: &str) -> Result<String> {

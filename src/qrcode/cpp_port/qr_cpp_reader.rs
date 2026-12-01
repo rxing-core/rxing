@@ -162,13 +162,6 @@ const DILATION_MODULE_FRACTIONS: [f32; 2] = [0.2, 0.35];
 pub struct QrReader;
 
 impl Reader for QrReader {
-    fn decode<B: crate::Binarizer>(
-        &mut self,
-        image: &mut crate::BinaryBitmap<B>,
-    ) -> crate::common::Result<crate::RXingResult> {
-        self.decode_with_hints(image, &DecodeHints::default())
-    }
-
     fn decode_with_hints<B: crate::Binarizer>(
         &mut self,
         image: &mut crate::BinaryBitmap<B>,

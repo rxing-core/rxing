@@ -50,22 +50,6 @@ impl Reader for DataMatrixReader {
     /// - `Exceptions::NOT_FOUND` if a Data Matrix code cannot be found
     /// - `Exceptions::FORMAT` if a Data Matrix code cannot be decoded
     /// - `Exceptions::CHECKSUM` if error correction fails
-    fn decode<B: Binarizer>(
-        &mut self,
-        image: &mut crate::BinaryBitmap<B>,
-    ) -> Result<crate::RXingResult> {
-        self.decode_with_hints(image, &DecodeHints::default())
-    }
-
-    /// Locates and decodes a Data Matrix code in an image.
-    ///
-    /// Returns a String representing the content encoded by the Data Matrix code.
-    ///
-    /// # Errors
-    ///
-    /// - `Exceptions::NOT_FOUND` if a Data Matrix code cannot be found
-    /// - `Exceptions::FORMAT` if a Data Matrix code cannot be decoded
-    /// - `Exceptions::CHECKSUM` if error correction fails
     fn decode_with_hints<B: Binarizer>(
         &mut self,
         image: &mut crate::BinaryBitmap<B>,

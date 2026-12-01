@@ -786,8 +786,8 @@ pub fn SampleQR(image: &BitMatrix, fp: &FinderPatternSet) -> Result<QRCodeDetect
                 // if we found 2 each, intersect the two lines that are formed by connecting the point pairs
                 if (hori.len()) == 2 && (verti.len()) == 2 {
                     let guessed = RegressionLine::intersect(
-                        &DMRegressionLine::new(hori[0], hori[1]),
-                        &DMRegressionLine::new(verti[0], verti[1]),
+                        &RegressionLine::with_two_points(hori[0], hori[1]),
+                        &RegressionLine::with_two_points(verti[0], verti[1]),
                     )
                     .ok_or(Exceptions::ILLEGAL_STATE)?;
                     let found = LocateAlignmentPattern(image, moduleSize, guessed);

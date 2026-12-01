@@ -742,7 +742,7 @@ fn print_result(
             "[Barcode Format] {}\n[Metadata] {:?}\n[Points] {:?}\n[Number of Bits] {}\n[Timestamp] {}\n[Data] {}",
             result.getBarcodeFormat(),
             result.getRXingResultMetadata(),
-            result.getRXingResultPoints(),
+            result.getPoints(),
             result.getNumBits(),
             result.getTimestamp(),
             result_data

@@ -32,16 +32,6 @@ const DEFAULT_ERROR_CORRECTION_LEVEL: u32 = 2;
 pub struct PDF417Writer;
 
 impl Writer for PDF417Writer {
-    fn encode(
-        &self,
-        contents: &str,
-        format: &crate::BarcodeFormat,
-        width: i32,
-        height: i32,
-    ) -> Result<crate::common::BitMatrix> {
-        self.encode_with_hints(contents, format, width, height, &EncodeHints::default())
-    }
-
     fn encode_with_hints(
         &self,
         contents: &str,

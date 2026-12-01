@@ -15,7 +15,7 @@
  */
 
 use crate::common::Result;
-use crate::{Binarizer, DecodeHints, Exceptions, Point, RXingResult, Reader, point};
+use crate::{Binarizer, DecodeHints, Exceptions, Point, Reader, point};
 
 /// This class attempts to decode a barcode from an image, not by scanning the whole image,
 /// but by scanning subsets of the image. This is important when there may be multiple barcodes in
@@ -26,10 +26,6 @@ use crate::{Binarizer, DecodeHints, Exceptions, Point, RXingResult, Reader, poin
 /// See also: `GenericMultipleBarcodeReader`
 pub struct ByQuadrantReader<T: Reader>(T);
 impl<T: Reader> Reader for ByQuadrantReader<T> {
-    fn decode<B: Binarizer>(&mut self, image: &mut crate::BinaryBitmap<B>) -> Result<RXingResult> {
-        self.decode_with_hints(image, &DecodeHints::default())
-    }
-
     fn decode_with_hints<B: Binarizer>(
         &mut self,
         image: &mut crate::BinaryBitmap<B>,

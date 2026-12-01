@@ -25,14 +25,11 @@ use crate::{
 #[cfg(feature = "decoders")]
 use crate::{
     BarcodeFormat, BinaryBitmap, DecodeHints, FilteredImageReader, Luma8LuminanceSource,
-    MultiFormatReader, RXingResult, Reader, common::HybridBinarizer,
+    LuminanceSource, MultiFormatReader, RXingResult, Reader, common::HybridBinarizer,
 };
 
 #[cfg(all(feature = "multi_barcode_readers", feature = "decoders"))]
-use crate::{
-    MultiUseMultiFormatReader,
-    multi::{GenericMultipleBarcodeReader, MultipleBarcodeReader},
-};
+use crate::multi::{GenericMultipleBarcodeReader, MultipleBarcodeReader};
 
 #[cfg(all(feature = "image", feature = "decoders"))]
 use crate::BufferedImageLuminanceSource;
@@ -60,22 +57,11 @@ pub fn detect_in_svg_with_hints(
     barcode_type: Option<BarcodeFormat>,
     hints: &mut DecodeHints,
 ) -> Result<RXingResult> {
-    use crate::SVGLuminanceSource;
-
-    let svg_data = std::fs::read(file_name).map_err(|err| {
-        Exceptions::illegal_argument_with(format!("file '{file_name}' cannot be read: {err}"))
-    })?;
-
-    let mut multi_format_reader = MultiFormatReader::default();
-
-    if let Some(bc_type) = barcode_type {
-        hints.PossibleFormats = Some(HashSet::from([bc_type]));
-    }
-
-    hints.TryHarder = hints.TryHarder.or(Some(true));
-
-    multi_format_reader.decode_with_hints(
-        &mut BinaryBitmap::new(HybridBinarizer::new(SVGLuminanceSource::new(&svg_data)?)),
+    let svg_data = read_file(file_name)?;
+    detect_with(
+        MultiFormatReader::default(),
+        crate::SVGLuminanceSource::new(&svg_data)?,
+        barcode_type,
         hints,
     )
 }
@@ -83,7 +69,7 @@ pub fn detect_in_svg_with_hints(
 /// Decodes every barcode in an SVG file. Requires the `svg_read` feature.
 ///
 /// Finds every barcode in the image, using [`GenericMultipleBarcodeReader`] over a
-/// [`MultiUseMultiFormatReader`]. Returns `Exceptions::NOT_FOUND` if there are none. Turns on
+/// [`MultiFormatReader`]. Returns `Exceptions::NOT_FOUND` if there are none. Turns on
 /// [`TryHarder`](DecodeHints::TryHarder) unless it is already set.
 #[cfg(all(
     feature = "svg_read",
@@ -106,21 +92,8 @@ pub fn detect_multiple_in_svg_with_hints(
     file_name: &str,
     hints: &mut DecodeHints,
 ) -> Result<Vec<RXingResult>> {
-    use crate::SVGLuminanceSource;
-
-    let svg_data = std::fs::read(file_name).map_err(|err| {
-        Exceptions::illegal_argument_with(format!("file '{file_name}' cannot be read: {err}"))
-    })?;
-
-    let multi_format_reader = MultiUseMultiFormatReader::default();
-    let mut scanner = GenericMultipleBarcodeReader::new(multi_format_reader);
-
-    hints.TryHarder = hints.TryHarder.or(Some(true));
-
-    scanner.decode_multiple_with_hints(
-        &mut BinaryBitmap::new(HybridBinarizer::new(SVGLuminanceSource::new(&svg_data)?)),
-        hints,
-    )
+    let svg_data = read_file(file_name)?;
+    detect_multiple_with(crate::SVGLuminanceSource::new(&svg_data)?, hints)
 }
 
 /// Decodes the first barcode found in an image file.
@@ -207,16 +180,10 @@ pub fn detect_in_image_with_hints(
     barcode_type: Option<BarcodeFormat>,
     hints: &mut DecodeHints,
 ) -> Result<RXingResult> {
-    let mut multi_format_reader = MultiFormatReader::default();
-
-    if let Some(bc_type) = barcode_type {
-        hints.PossibleFormats = Some(HashSet::from([bc_type]));
-    }
-
-    hints.TryHarder = hints.TryHarder.or(Some(true));
-
-    multi_format_reader.decode_with_hints(
-        &mut BinaryBitmap::new(HybridBinarizer::new(BufferedImageLuminanceSource::new(img))),
+    detect_with(
+        MultiFormatReader::default(),
+        BufferedImageLuminanceSource::new(img),
+        barcode_type,
         hints,
     )
 }
@@ -275,16 +242,10 @@ pub fn detect_in_image_filtered_with_hints(
     barcode_type: Option<BarcodeFormat>,
     hints: &mut DecodeHints,
 ) -> Result<RXingResult> {
-    let mut multi_format_reader = FilteredImageReader::new(MultiFormatReader::default());
-
-    if let Some(bc_type) = barcode_type {
-        hints.PossibleFormats = Some(HashSet::from([bc_type]));
-    }
-
-    hints.TryHarder = hints.TryHarder.or(Some(true));
-
-    multi_format_reader.decode_with_hints(
-        &mut BinaryBitmap::new(HybridBinarizer::new(BufferedImageLuminanceSource::new(img))),
+    detect_with(
+        FilteredImageReader::new(MultiFormatReader::default()),
+        BufferedImageLuminanceSource::new(img),
+        barcode_type,
         hints,
     )
 }
@@ -292,7 +253,7 @@ pub fn detect_in_image_filtered_with_hints(
 /// Decodes every barcode in an image file.
 ///
 /// Finds every barcode in the image, using [`GenericMultipleBarcodeReader`] over a
-/// [`MultiUseMultiFormatReader`]. Returns `Exceptions::NOT_FOUND` if there are none. Turns on
+/// [`MultiFormatReader`]. Returns `Exceptions::NOT_FOUND` if there are none. Turns on
 /// [`TryHarder`](DecodeHints::TryHarder) unless it is already set.
 ///
 /// Returns `Exceptions::RUNTIME` if the file cannot be opened.
@@ -326,7 +287,7 @@ pub fn detect_multiple_in_file_with_hints(
 /// file.
 ///
 /// Finds every barcode in the image, using [`GenericMultipleBarcodeReader`] over a
-/// [`MultiUseMultiFormatReader`]. Returns `Exceptions::NOT_FOUND` if there are none. Turns on
+/// [`MultiFormatReader`]. Returns `Exceptions::NOT_FOUND` if there are none. Turns on
 /// [`TryHarder`](DecodeHints::TryHarder) unless it is already set.
 ///
 /// Returns `Exceptions::RUNTIME` if the bytes are not a readable image.
@@ -359,7 +320,7 @@ pub fn detect_multiple_in_buffer_with_hints(
 /// Decodes every barcode in a decoded [`DynamicImage`].
 ///
 /// Finds every barcode in the image, using [`GenericMultipleBarcodeReader`] over a
-/// [`MultiUseMultiFormatReader`]. Returns `Exceptions::NOT_FOUND` if there are none. Turns on
+/// [`MultiFormatReader`]. Returns `Exceptions::NOT_FOUND` if there are none. Turns on
 /// [`TryHarder`](DecodeHints::TryHarder) unless it is already set.
 #[cfg(all(
     feature = "image",
@@ -382,15 +343,7 @@ pub fn detect_multiple_in_image_with_hints(
     img: DynamicImage,
     hints: &mut DecodeHints,
 ) -> Result<Vec<RXingResult>> {
-    let multi_format_reader = MultiUseMultiFormatReader::default();
-    let mut scanner = GenericMultipleBarcodeReader::new(multi_format_reader);
-
-    hints.TryHarder = hints.TryHarder.or(Some(true));
-
-    scanner.decode_multiple_with_hints(
-        &mut BinaryBitmap::new(HybridBinarizer::new(BufferedImageLuminanceSource::new(img))),
-        hints,
-    )
+    detect_multiple_with(BufferedImageLuminanceSource::new(img), hints)
 }
 
 /// Decodes the first barcode found in raw grayscale pixels. Works without the `image` feature.
@@ -430,23 +383,11 @@ pub fn detect_in_luma_with_hints(
     barcode_type: Option<BarcodeFormat>,
     hints: &mut DecodeHints,
 ) -> Result<RXingResult> {
-    if width == 0 || height == 0 {
-        return Err(Exceptions::illegal_argument_with(
-            "Both dimensions must be greater than 0",
-        ));
-    }
-    let mut multi_format_reader = MultiFormatReader::default();
-
-    if let Some(bc_type) = barcode_type {
-        hints.PossibleFormats = Some(HashSet::from([bc_type]));
-    }
-
-    hints.TryHarder = hints.TryHarder.or(Some(true));
-
-    multi_format_reader.decode_with_hints(
-        &mut BinaryBitmap::new(HybridBinarizer::new(Luma8LuminanceSource::new(
-            luma, width, height,
-        )?)),
+    check_luma_dimensions(width, height)?;
+    detect_with(
+        MultiFormatReader::default(),
+        Luma8LuminanceSource::new(luma, width, height)?,
+        barcode_type,
         hints,
     )
 }
@@ -479,23 +420,11 @@ pub fn detect_in_luma_slice_with_hints(
     barcode_type: Option<BarcodeFormat>,
     hints: &mut DecodeHints,
 ) -> Result<RXingResult> {
-    if width == 0 || height == 0 {
-        return Err(Exceptions::illegal_argument_with(
-            "Both dimensions must be greater than 0",
-        ));
-    }
-    let mut multi_format_reader = MultiFormatReader::default();
-
-    if let Some(bc_type) = barcode_type {
-        hints.PossibleFormats = Some(HashSet::from([bc_type]));
-    }
-
-    hints.TryHarder = hints.TryHarder.or(Some(true));
-
-    multi_format_reader.decode_with_hints(
-        &mut BinaryBitmap::new(HybridBinarizer::new(crate::Luma8Source::new_with_slice(
-            luma, width, height,
-        )?)),
+    check_luma_dimensions(width, height)?;
+    detect_with(
+        MultiFormatReader::default(),
+        crate::Luma8Source::new_with_slice(luma, width, height)?,
+        barcode_type,
         hints,
     )
 }
@@ -512,7 +441,7 @@ pub fn detect_in_luma_filtered(
     height: u32,
     barcode_type: Option<BarcodeFormat>,
 ) -> Result<RXingResult> {
-    crate::helpers::detect_in_luma_filtered_with_hints(
+    detect_in_luma_filtered_with_hints(
         luma,
         width,
         height,
@@ -534,23 +463,11 @@ pub fn detect_in_luma_filtered_with_hints(
     barcode_type: Option<BarcodeFormat>,
     hints: &mut DecodeHints,
 ) -> Result<RXingResult> {
-    if width == 0 || height == 0 {
-        return Err(Exceptions::illegal_argument_with(
-            "Both dimensions must be greater than 0",
-        ));
-    }
-    let mut multi_format_reader = FilteredImageReader::new(MultiFormatReader::default());
-
-    if let Some(bc_type) = barcode_type {
-        hints.PossibleFormats = Some(HashSet::from([bc_type]));
-    }
-
-    hints.TryHarder = hints.TryHarder.or(Some(true));
-
-    multi_format_reader.decode_with_hints(
-        &mut BinaryBitmap::new(HybridBinarizer::new(Luma8LuminanceSource::new(
-            luma, width, height,
-        )?)),
+    check_luma_dimensions(width, height)?;
+    detect_with(
+        FilteredImageReader::new(MultiFormatReader::default()),
+        Luma8LuminanceSource::new(luma, width, height)?,
+        barcode_type,
         hints,
     )
 }
@@ -561,7 +478,7 @@ pub fn detect_in_luma_filtered_with_hints(
 /// be `width * height`. Returns `Exceptions::ILLEGAL_ARGUMENT` if either dimension is 0.
 ///
 /// Finds every barcode in the image, using [`GenericMultipleBarcodeReader`] over a
-/// [`MultiUseMultiFormatReader`]. Returns `Exceptions::NOT_FOUND` if there are none. Turns on
+/// [`MultiFormatReader`]. Returns `Exceptions::NOT_FOUND` if there are none. Turns on
 /// [`TryHarder`](DecodeHints::TryHarder) unless it is already set.
 #[cfg(all(feature = "multi_barcode_readers", feature = "decoders"))]
 pub fn detect_multiple_in_luma(luma: Vec<u8>, width: u32, height: u32) -> Result<Vec<RXingResult>> {
@@ -578,22 +495,58 @@ pub fn detect_multiple_in_luma_with_hints(
     height: u32,
     hints: &mut DecodeHints,
 ) -> Result<Vec<RXingResult>> {
+    check_luma_dimensions(width, height)?;
+    detect_multiple_with(Luma8LuminanceSource::new(luma, width, height)?, hints)
+}
+
+/// Applies the defaults every `detect_*` helper uses: `barcode_type`, if given, becomes the only
+/// possible format, and `TryHarder` is turned on unless already set.
+#[cfg(feature = "decoders")]
+fn apply_detect_defaults(hints: &mut DecodeHints, barcode_type: Option<BarcodeFormat>) {
+    if let Some(bc_type) = barcode_type {
+        hints.PossibleFormats = Some(HashSet::from([bc_type]));
+    }
+    hints.TryHarder = hints.TryHarder.or(Some(true));
+}
+
+/// Decodes the first barcode in `source` with `reader`, after [`apply_detect_defaults`].
+#[cfg(feature = "decoders")]
+fn detect_with<R: Reader, L: LuminanceSource>(
+    mut reader: R,
+    source: L,
+    barcode_type: Option<BarcodeFormat>,
+    hints: &mut DecodeHints,
+) -> Result<RXingResult> {
+    apply_detect_defaults(hints, barcode_type);
+    reader.decode_with_hints(&mut BinaryBitmap::new(HybridBinarizer::new(source)), hints)
+}
+
+/// Decodes every barcode in `source`, after [`apply_detect_defaults`].
+#[cfg(all(feature = "multi_barcode_readers", feature = "decoders"))]
+fn detect_multiple_with<L: LuminanceSource>(
+    source: L,
+    hints: &mut DecodeHints,
+) -> Result<Vec<RXingResult>> {
+    apply_detect_defaults(hints, None);
+    GenericMultipleBarcodeReader::new(MultiFormatReader::default())
+        .decode_multiple_with_hints(&mut BinaryBitmap::new(HybridBinarizer::new(source)), hints)
+}
+
+#[cfg(feature = "decoders")]
+fn check_luma_dimensions(width: u32, height: u32) -> Result<()> {
     if width == 0 || height == 0 {
         return Err(Exceptions::illegal_argument_with(
             "Both dimensions must be greater than 0",
         ));
     }
-    let multi_format_reader = MultiUseMultiFormatReader::default();
-    let mut scanner = GenericMultipleBarcodeReader::new(multi_format_reader);
+    Ok(())
+}
 
-    hints.TryHarder = hints.TryHarder.or(Some(true));
-
-    scanner.decode_multiple_with_hints(
-        &mut BinaryBitmap::new(HybridBinarizer::new(Luma8LuminanceSource::new(
-            luma, width, height,
-        )?)),
-        hints,
-    )
+#[cfg(all(feature = "svg_read", feature = "decoders"))]
+fn read_file(file_name: &str) -> Result<Vec<u8>> {
+    std::fs::read(file_name).map_err(|err| {
+        Exceptions::illegal_argument_with(format!("file '{file_name}' cannot be read: {err}"))
+    })
 }
 
 /// Saves a barcode as an image file. The format comes from the file extension, using any format the

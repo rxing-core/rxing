@@ -17,8 +17,6 @@
 use std::collections::HashSet;
 
 use crate::DecodeHints;
-#[cfg(feature = "oned")]
-use crate::ONE_D_FORMATS;
 use crate::common::Result;
 #[cfg(feature = "oned")]
 use crate::oned::cpp::ODReader;
@@ -44,6 +42,29 @@ use crate::pdf417::PDF417Reader;
 #[cfg(feature = "qrcode")]
 use crate::qrcode::QRCodeReader;
 
+#[cfg(feature = "oned")]
+pub(crate) const ONE_D_FORMATS: [BarcodeFormat; 12] = [
+    BarcodeFormat::UPC_A,
+    BarcodeFormat::UPC_E,
+    BarcodeFormat::EAN_13,
+    BarcodeFormat::EAN_8,
+    BarcodeFormat::CODABAR,
+    BarcodeFormat::CODE_39,
+    BarcodeFormat::CODE_93,
+    BarcodeFormat::CODE_128,
+    BarcodeFormat::ITF,
+    BarcodeFormat::RSS_14,
+    BarcodeFormat::RSS_EXPANDED,
+    BarcodeFormat::TELEPEN,
+];
+
+/// Kept for compatibility: the same type as [`MultiFormatReader`].
+///
+/// It used to hold one instance of every format reader to reuse across calls. Every 2D reader is
+/// now stateless, and `MultiFormatReader` already keeps its 1D reader between calls (see
+/// [`set_hints`](MultiFormatReader::set_hints)), so the two are identical.
+pub type MultiUseMultiFormatReader = MultiFormatReader;
+
 /// The main entry point for decoding: tries every barcode format the library supports and
 /// returns the first that decodes. Pass [`DecodeHints`] to change that, for example with
 /// [`PossibleFormats`](DecodeHints::PossibleFormats) to look only for QR codes.
@@ -55,8 +76,7 @@ use crate::qrcode::QRCodeReader;
 /// image.
 ///
 /// For repeated decoding with the same hints, call [`set_hints`](Self::set_hints) once and then
-/// [`decode_with_state`](Self::decode_with_state). See also
-/// [`MultiUseMultiFormatReader`](crate::MultiUseMultiFormatReader).
+/// [`decode_with_state`](Self::decode_with_state).
 ///
 /// Authors: Sean Owen, dswitkin@google.com (Daniel Switkin)
 #[derive(Default)]

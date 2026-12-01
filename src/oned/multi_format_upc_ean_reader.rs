@@ -14,12 +14,11 @@
  * limitations under the License.
  */
 
+use crate::BarcodeFormat;
 use crate::DecodeHints;
 use crate::Exceptions;
 use crate::RXingResult;
-use crate::Reader;
 use crate::common::Result;
-use crate::{BarcodeFormat, Binarizer};
 
 use super::EAN8Reader;
 use super::EAN13Reader;
@@ -179,12 +178,4 @@ impl MultiFormatUPCEANReader {
 
 use std::collections::HashSet;
 
-impl Reader for MultiFormatUPCEANReader {
-    fn decode_with_hints<B: Binarizer>(
-        &mut self,
-        image: &mut crate::BinaryBitmap<B>,
-        hints: &DecodeHints,
-    ) -> Result<RXingResult> {
-        crate::oned::decode_with_rotation(self, image, hints)
-    }
-}
+crate::oned::impl_oned_reader!(MultiFormatUPCEANReader);

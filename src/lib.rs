@@ -187,11 +187,6 @@ mod decode_hints;
 pub use decode_hints::*;
 
 #[cfg(feature = "decoders")]
-mod multi_use_multi_format_reader;
-#[cfg(feature = "decoders")]
-pub use multi_use_multi_format_reader::*;
-
-#[cfg(feature = "decoders")]
 mod multi_format_reader;
 #[cfg(feature = "decoders")]
 pub use multi_format_reader::*;

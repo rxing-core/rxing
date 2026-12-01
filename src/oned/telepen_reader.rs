@@ -547,7 +547,7 @@ mod tests {
     fn genuine_start_pattern_is_found() {
         let mut runs = vec![2u32; 10];
         runs.push(6);
-        runs.extend(std::iter::repeat(2).take(40));
+        runs.extend(std::iter::repeat_n(2, 40));
 
         let mut reader = TelepenReader::new();
         reader.setCounters(&row_from_runs(&runs), 1).unwrap();
@@ -566,7 +566,7 @@ mod tests {
         let mut runs = vec![2u32; 9];
         runs.push(5);
         runs.push(6);
-        runs.extend(std::iter::repeat(2).take(40));
+        runs.extend(std::iter::repeat_n(2, 40));
 
         let mut reader = TelepenReader::new();
         reader.setCounters(&row_from_runs(&runs), 1).unwrap();
@@ -588,8 +588,8 @@ mod tests {
         // A valid-looking start, then a body that ends wide.
         let mut runs = vec![2u32; 10];
         runs.push(6);
-        runs.extend(std::iter::repeat(2).take(20));
-        runs.extend(std::iter::repeat(6).take(10));
+        runs.extend(std::iter::repeat_n(2, 20));
+        runs.extend(std::iter::repeat_n(6, 10));
 
         let mut reader = TelepenReader::new();
         reader.setCounters(&row_from_runs(&runs), 1).unwrap();

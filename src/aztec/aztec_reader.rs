@@ -29,18 +29,6 @@ use super::{decoder, detector::Detector};
 pub struct AztecReader;
 
 impl Reader for AztecReader {
-    /// Locates and decodes a Data Matrix code in an image.
-    ///
-    /// Returns a String representing the content encoded by the Data Matrix code.
-    ///
-    /// # Errors
-    ///
-    /// - `Exceptions::NOT_FOUND` if a Data Matrix code cannot be found
-    /// - `Exceptions::FORMAT` if a Data Matrix code cannot be decoded
-    fn decode<B: Binarizer>(&mut self, image: &mut BinaryBitmap<B>) -> Result<RXingResult> {
-        self.decode_with_hints(image, &DecodeHints::default())
-    }
-
     fn decode_with_hints<B: Binarizer>(
         &mut self,
         image: &mut BinaryBitmap<B>,

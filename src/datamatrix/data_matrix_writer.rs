@@ -38,16 +38,6 @@ const MARGINS_SIZE: u32 = 0;
 pub struct DataMatrixWriter;
 
 impl Writer for DataMatrixWriter {
-    fn encode(
-        &self,
-        contents: &str,
-        format: &crate::BarcodeFormat,
-        width: i32,
-        height: i32,
-    ) -> Result<crate::common::BitMatrix> {
-        self.encode_with_hints(contents, format, width, height, &EncodeHints::default())
-    }
-
     fn encode_with_hints(
         &self,
         contents: &str,

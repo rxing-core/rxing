@@ -150,7 +150,6 @@ client_support = ["dep:chrono", "dep:chrono-tz", "dep:urlencoding", "dep:uripars
 
 [workspace]
 members = [
-    "crates/one-d-proc-derive",
     "crates/cli"
 ]
 

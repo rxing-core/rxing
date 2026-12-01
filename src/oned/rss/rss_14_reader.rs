@@ -18,7 +18,7 @@ use crate::{
     BarcodeFormat, Binarizer, DecodeHints, Exceptions, RXingResult, RXingResultMetadataType,
     RXingResultMetadataValue, Reader,
     common::{BitArray, Result},
-    oned::{OneDReader, one_d_reader},
+    oned::{OneDReader, one_d_reader, upcean_common::getStandardUPCEANChecksum},
     point,
 };
 
@@ -145,19 +145,10 @@ impl RSS14Reader {
         }
         buffer.push_str(&text);
 
-        let mut checkDigit = 0;
-        for (i, digit) in buffer
-            .chars()
-            .map(|c| c.to_digit(10).unwrap_or(0))
-            .enumerate()
-        {
-            checkDigit += if (i & 0x01) == 0 { 3 * digit } else { digit };
-        }
-        checkDigit = 10 - (checkDigit % 10);
-        if checkDigit == 10 {
-            checkDigit = 0;
-        }
-        buffer.push(char::from_digit(checkDigit, 10).unwrap());
+        // GS1 uses the standard UPC/EAN mod-10 check digit.
+        let digits: Vec<char> = buffer.chars().collect();
+        let check_digit = getStandardUPCEANChecksum(&digits).ok()?;
+        buffer.push_str(&check_digit.to_string());
 
         let leftPoints = leftPair.getFinderPattern().getPoints();
         let rightPoints = rightPair.getFinderPattern().getPoints();
