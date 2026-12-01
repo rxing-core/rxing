@@ -17,13 +17,14 @@
 use crate::{
     BarcodeFormat, Binarizer, DecodeHints, Exceptions, RXingResult, RXingResultMetadataType,
     RXingResultMetadataValue, Reader,
-    common::{BitArray, Result},
+    common::{BitArray, PatternTable, Result},
     oned::{OneDReader, one_d_reader, upcean_common::getStandardUPCEANChecksum},
     point,
 };
 
 use super::{
-    AbstractRSSReaderTrait, DataCharacter, DataCharacterTrait, FinderPattern, Pair, rss_utils,
+    AbstractRSSReaderTrait, DataCharacter, DataCharacterTrait, FinderPattern, Pair,
+    parse_finder_value, rss_utils,
 };
 
 /// Decodes RSS-14, including truncated and stacked variants. See ISO/IEC 24724:2006.
@@ -91,7 +92,7 @@ impl RSS14Reader {
     const OUTSIDE_ODD_WIDEST: [u32; 5] = [8, 6, 4, 3, 1];
     const INSIDE_ODD_WIDEST: [u32; 4] = [2, 4, 6, 8];
 
-    const FINDER_PATTERNS: [[u32; 4]; 9] = [
+    pub(crate) const FINDER_PATTERNS: PatternTable<4, 9> = PatternTable::new([
         [3, 8, 2, 1],
         [3, 5, 5, 1],
         [3, 3, 7, 1],
@@ -101,7 +102,7 @@ impl RSS14Reader {
         [2, 3, 8, 1],
         [1, 5, 7, 1],
         [1, 3, 9, 1],
-    ];
+    ]);
 
     pub const fn new() -> Self {
         Self {
@@ -323,32 +324,19 @@ impl RSS14Reader {
             rowOffset += 1;
         }
 
-        let mut counterPosition = 0;
-        let mut patternStart = rowOffset;
-        for x in rowOffset..width {
-            if row.get(x) != isWhite {
-                counters[counterPosition] += 1;
-            } else {
-                if counterPosition == 3 {
-                    if Self::isFinderPattern(counters) {
-                        return Ok([patternStart, x]);
-                    }
-                    patternStart += (counters[0] + counters[1]) as usize;
-                    counters.rotate_left(2);
-                    counters[2..4].fill(0);
-                    // counters[0] = counters[2];
-                    // counters[1] = counters[3];
-                    // counters[2] = 0;
-                    // counters[3] = 0;
-                    counterPosition -= 1;
+        one_d_reader::find_pattern_in_row(
+            row,
+            rowOffset,
+            isWhite,
+            counters,
+            |counters, patternStart, x| {
+                if Self::isFinderPattern(counters) {
+                    Some([patternStart, x])
                 } else {
-                    counterPosition += 1;
+                    None
                 }
-                counters[counterPosition] = 1;
-                isWhite = !isWhite;
-            }
-        }
-        Err(Exceptions::NOT_FOUND)
+            },
+        )
     }
 
     fn parseFoundFinderPattern(
@@ -374,7 +362,12 @@ impl RSS14Reader {
         // Make 'counters' hold 1-4
 
         counters[0] = firstCounter as u32;
-        let value = Self::parseFinderValue(counters, &Self::FINDER_PATTERNS)?;
+        let value = parse_finder_value(
+            counters,
+            &Self::FINDER_PATTERNS,
+            Self::MAX_INDIVIDUAL_VARIANCE,
+            Self::MAX_AVG_VARIANCE,
+        )?;
         let mut start = firstElementStart as usize;
         let mut end = startEnd[1];
         if right {

@@ -19,6 +19,7 @@ use crate::{BarcodeFormat, Exceptions};
 
 use super::UPCEANReader;
 use super::oned_constants::upc_ean_shared::*;
+use super::upc_ean_reader::{L_PATTERN_TABLE, decode_digit};
 
 /// Implements decoding of the EAN-8 format.
 ///
@@ -49,7 +50,7 @@ impl UPCEANReader for EAN8Reader {
 
         let mut x = 0;
         while x < 4 && rowOffset < end {
-            let bestMatch = self.decodeDigit(row, &mut counters, rowOffset, &L_PATTERNS)?;
+            let bestMatch = decode_digit(row, &mut counters, rowOffset, &L_PATTERN_TABLE)?;
             resultString
                 .push(char::from_u32('0' as u32 + bestMatch as u32).ok_or(Exceptions::PARSE)?);
 
@@ -63,7 +64,7 @@ impl UPCEANReader for EAN8Reader {
 
         let mut x = 0;
         while x < 4 && rowOffset < end {
-            let bestMatch = self.decodeDigit(row, &mut counters, rowOffset, &L_PATTERNS)?;
+            let bestMatch = decode_digit(row, &mut counters, rowOffset, &L_PATTERN_TABLE)?;
             resultString
                 .push(char::from_u32('0' as u32 + bestMatch as u32).ok_or(Exceptions::PARSE)?);
 

@@ -24,6 +24,10 @@ use crate::{RXingResultMetadataType, RXingResultMetadataValue};
 
 use super::{OneDReader, one_d_reader, oned_constants::code_128::CODE_PATTERNS};
 
+/// [`CODE_PATTERNS`] with each symbol's module total (always 11) precomputed for matching.
+const CODE_PATTERN_TABLE: crate::common::PatternTable<6, 107> =
+    crate::common::PatternTable::new(CODE_PATTERNS);
+
 /// Decodes Code 128 barcodes.
 ///
 /// Author: Sean Owen
@@ -332,80 +336,50 @@ impl OneDReader for Code128Reader {
 }
 impl Code128Reader {
     fn findStartPattern(&self, row: &BitArray) -> Result<[usize; 3]> {
-        let width = row.get_size();
         let rowOffset = row.getNextSet(0);
-
-        let mut counterPosition = 0;
         let mut counters = [0_u32; 6];
-        let mut patternStart = rowOffset;
-        let mut isWhite = false;
-        let patternLength = 6;
-
-        for i in rowOffset..width {
-            if row.get(i) != isWhite {
-                counters[counterPosition] += 1;
-            } else {
-                if counterPosition == patternLength - 1 {
-                    let mut bestVariance = MAX_AVG_VARIANCE;
-                    let mut bestMatch = -1_i32;
-                    for startCode in CODE_START_A..=CODE_START_C {
-                        let variance = one_d_reader::pattern_match_variance(
-                            &counters,
-                            CODE_PATTERNS[startCode as usize],
-                            MAX_INDIVIDUAL_VARIANCE,
-                        );
-                        if variance < bestVariance {
-                            bestVariance = variance;
-                            bestMatch = startCode as i32;
-                        }
-                    }
-                    // Look for whitespace before start pattern, >= 50% of width of start pattern
-                    if bestMatch >= 0
-                        && row.isRange(
-                            0.max(patternStart as isize - (i as isize - patternStart as isize) / 2)
-                                as usize,
-                            patternStart,
-                            false,
-                        )?
-                    {
-                        return Ok([patternStart, i, bestMatch as usize]);
-                    }
-                    patternStart += (counters[0] + counters[1]) as usize;
-
-                    counters.copy_within(2..(counterPosition - 1 + 2), 0);
-                    counters[counterPosition - 1] = 0;
-                    counters[counterPosition] = 0;
-                    counterPosition -= 1;
+        one_d_reader::try_find_pattern_in_row(
+            row,
+            rowOffset,
+            false,
+            &mut counters,
+            |counters, patternStart, i| {
+                let bestMatch = one_d_reader::best_pattern_match::<6, false>(
+                    counters,
+                    CODE_PATTERN_TABLE
+                        .iter()
+                        .skip(CODE_START_A as usize)
+                        .take((CODE_START_C - CODE_START_A) as usize + 1),
+                    MAX_AVG_VARIANCE,
+                    MAX_INDIVIDUAL_VARIANCE,
+                );
+                // Look for whitespace before start pattern, >= 50% of width of start pattern
+                if let Some(best_offset) = bestMatch
+                    && row.isRange(
+                        0.max(patternStart as isize - (i as isize - patternStart as isize) / 2)
+                            as usize,
+                        patternStart,
+                        false,
+                    )?
+                {
+                    Ok(Some([patternStart, i, CODE_START_A as usize + best_offset]))
                 } else {
-                    counterPosition += 1;
+                    Ok(None)
                 }
-                counters[counterPosition] = 1;
-                isWhite = !isWhite;
-            }
-        }
-
-        Err(Exceptions::NOT_FOUND)
+            },
+        )
     }
 
     fn decodeCode(&self, row: &BitArray, counters: &mut [u32; 6], rowOffset: usize) -> Result<u8> {
         one_d_reader::record_pattern(row, rowOffset, counters)?;
-        let mut bestVariance = MAX_AVG_VARIANCE; // worst variance we'll accept
-        let mut bestMatch = -1_isize;
-        for (d, pattern) in CODE_PATTERNS.iter().enumerate() {
-            // for d in 0..CODE_PATTERNS.len() {
-            let variance =
-                one_d_reader::pattern_match_variance(counters, pattern, MAX_INDIVIDUAL_VARIANCE);
-            if variance < bestVariance {
-                bestVariance = variance;
-                bestMatch = d as isize;
-            }
-        }
-        // TODO We're overlooking the fact that the STOP pattern has 7 values, not 6.
-        if bestMatch >= 0 {
-            Ok(bestMatch as u8)
-        } else {
-            Err(Exceptions::NOT_FOUND)
-        }
+        one_d_reader::best_pattern_match::<6, false>(
+            counters,
+            CODE_PATTERN_TABLE.iter(),
+            MAX_AVG_VARIANCE,
+            MAX_INDIVIDUAL_VARIANCE,
+        )
+        .map(|m| m as u8)
+        .ok_or(Exceptions::NOT_FOUND)
     }
 }
 
@@ -428,3 +402,43 @@ const CODE_START_A: u8 = 103;
 const CODE_START_B: u8 = 104;
 const CODE_START_C: u8 = 105;
 const CODE_STOP: u8 = 106;
+
+#[cfg(test)]
+mod table_tests {
+    use super::*;
+    use crate::oned::one_d_reader::tests::row_from_runs;
+
+    #[test]
+    fn every_symbol_is_eleven_modules() {
+        assert!(CODE_PATTERN_TABLE.totals().iter().all(|&t| t == 11));
+    }
+
+    #[test]
+    fn every_symbol_decodes_to_its_own_index() {
+        for scale in 1..=3 {
+            for (index, pattern) in CODE_PATTERNS.iter().enumerate() {
+                let mut runs: Vec<u32> = pattern.iter().map(|w| w * scale).collect();
+                runs.push(scale); // a following bar terminates the final space
+                let row = row_from_runs(&runs, false);
+                let mut counters = [0u32; 6];
+                assert_eq!(
+                    Code128Reader.decodeCode(&row, &mut counters, 0),
+                    Ok(index as u8),
+                    "symbol {index} at scale {scale}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn start_pattern_offset_maps_back_to_start_codes() {
+        for start in CODE_START_A..=CODE_START_C {
+            let mut runs = vec![20]; // leading quiet zone
+            runs.extend(CODE_PATTERNS[start as usize].iter().map(|w| w * 2));
+            runs.push(2);
+            let row = row_from_runs(&runs, true);
+            let [_, _, code] = Code128Reader.findStartPattern(&row).expect("start pattern");
+            assert_eq!(code, start as usize);
+        }
+    }
+}

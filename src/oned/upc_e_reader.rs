@@ -22,7 +22,7 @@ use crate::{
 };
 
 use super::oned_constants::upc_e::*;
-use super::oned_constants::upc_ean_shared::L_AND_G_PATTERNS;
+use super::upc_ean_reader::{L_AND_G_PATTERN_TABLE, decode_digit};
 
 /// Implements decoding of the UPC-E format.
 ///
@@ -55,7 +55,7 @@ impl UPCEANReader for UPCEReader {
 
         let mut x = 0;
         while x < 6 && rowOffset < end {
-            let bestMatch = self.decodeDigit(row, &mut counters, rowOffset, &L_AND_G_PATTERNS)?;
+            let bestMatch = decode_digit(row, &mut counters, rowOffset, &L_AND_G_PATTERN_TABLE)?;
             resultString
                 .push(char::from_u32('0' as u32 + bestMatch as u32 % 10).ok_or(Exceptions::PARSE)?);
             rowOffset += counters.iter().sum::<u32>() as usize;

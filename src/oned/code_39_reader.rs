@@ -201,58 +201,35 @@ impl Code39Reader {
         }
     }
 
-    fn findAsteriskPattern<const N: usize>(
-        row: &BitArray,
-        counters: &mut [u32; N],
-    ) -> Result<[u32; 2]> {
-        let width = row.get_size();
+    fn findAsteriskPattern(row: &BitArray, counters: &mut [u32; 9]) -> Result<[u32; 2]> {
         let rowOffset = row.getNextSet(0);
-
-        let mut counterPosition = 0;
-        let mut patternStart = rowOffset;
-        let mut isWhite = false;
-        let patternLength = N;
-
-        for i in rowOffset..width {
-            // for (int i = rowOffset; i < width; i++) {
-            if row.get(i) != isWhite {
-                counters[counterPosition] += 1;
-            } else {
-                if counterPosition == patternLength - 1 {
-                    // Look for whitespace before start pattern, >= 50% of width of start pattern
-                    if Self::toNarrowWidePattern(counters) == (ASTERISK_ENCODING as i32)
-                        && row.isRange(
-                            0.max(
-                                patternStart as isize - ((i as isize - patternStart as isize) / 2),
-                            ) as usize,
-                            patternStart,
-                            false,
-                        )?
-                    {
-                        return Ok([patternStart as u32, i as u32]);
-                        // return new int[]{patternStart, i};
-                    }
-                    patternStart += (counters[0] + counters[1]) as usize;
-
-                    counters.copy_within(2..(counterPosition - 1 + 2), 0);
-                    // System.arraycopy(counters, 2, counters, 0, counterPosition - 1);
-                    counters[counterPosition - 1] = 0;
-                    counters[counterPosition] = 0;
-                    counterPosition -= 1;
+        one_d_reader::try_find_pattern_in_row(
+            row,
+            rowOffset,
+            false,
+            counters,
+            |counters, patternStart, i| {
+                // Look for whitespace before start pattern, >= 50% of width of start pattern
+                if Self::toNarrowWidePattern(counters) == (ASTERISK_ENCODING as i32)
+                    && row.isRange(
+                        0.max(patternStart as isize - ((i as isize - patternStart as isize) / 2))
+                            as usize,
+                        patternStart,
+                        false,
+                    )?
+                {
+                    Ok(Some([patternStart as u32, i as u32]))
                 } else {
-                    counterPosition += 1;
+                    Ok(None)
                 }
-                counters[counterPosition] = 1;
-                isWhite = !isWhite;
-            }
-        }
-        Err(Exceptions::NOT_FOUND)
+            },
+        )
     }
 
     // For efficiency, returns -1 on failure. Not throwing here saved as many as 700 exceptions
     // per image when using some of our blackbox images.
-    fn toNarrowWidePattern<const N: usize>(counters: &[u32; N]) -> i32 {
-        let numCounters = N;
+    fn toNarrowWidePattern(counters: &[u32; 9]) -> i32 {
+        const NUM_COUNTERS: usize = 9;
         let mut maxNarrowCounter = 0;
         let mut wideCounters;
         loop {
@@ -266,9 +243,9 @@ impl Code39Reader {
             wideCounters = 0;
             let mut totalWideCountersWidth = 0;
             let mut pattern = 0;
-            for (i, counter) in counters.iter().enumerate().take(numCounters) {
+            for (i, counter) in counters.iter().enumerate() {
                 if *counter > maxNarrowCounter {
-                    pattern |= 1 << (numCounters - 1 - i);
+                    pattern |= 1 << (NUM_COUNTERS - 1 - i);
                     wideCounters += 1;
                     totalWideCountersWidth += *counter;
                 }
@@ -278,7 +255,7 @@ impl Code39Reader {
                 // We can perform a cheap, conservative check to see if any individual
                 // counter is more than 1.5 times the average:
                 let mut i = 0;
-                while i < numCounters && wideCounters > 0 {
+                while i < NUM_COUNTERS && wideCounters > 0 {
                     let counter = counters[i];
                     if counter > maxNarrowCounter {
                         wideCounters -= 1;

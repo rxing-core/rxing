@@ -18,6 +18,7 @@ use super::UPCEANReader;
 
 use super::oned_constants::ean_13::FIRST_DIGIT_ENCODINGS;
 use super::oned_constants::upc_ean_shared::*;
+use super::upc_ean_reader::{L_AND_G_PATTERN_TABLE, L_PATTERN_TABLE, decode_digit};
 
 use crate::BarcodeFormat;
 use crate::Exceptions;
@@ -57,7 +58,7 @@ impl UPCEANReader for EAN13Reader {
 
         while x < 6 && rowOffset < end {
             // for (int x = 0; x < 6 && rowOffset < end; x++) {
-            let bestMatch = self.decodeDigit(row, &mut counters, rowOffset, &L_AND_G_PATTERNS)?;
+            let bestMatch = decode_digit(row, &mut counters, rowOffset, &L_AND_G_PATTERN_TABLE)?;
             resultString
                 .push(char::from_u32('0' as u32 + bestMatch as u32 % 10).ok_or(Exceptions::PARSE)?);
 
@@ -78,7 +79,7 @@ impl UPCEANReader for EAN13Reader {
         let mut x = 0;
 
         while x < 6 && rowOffset < end {
-            let bestMatch = self.decodeDigit(row, &mut counters, rowOffset, &L_PATTERNS)?;
+            let bestMatch = decode_digit(row, &mut counters, rowOffset, &L_PATTERN_TABLE)?;
             resultString
                 .push(char::from_u32('0' as u32 + bestMatch as u32).ok_or(Exceptions::PARSE)?);
 

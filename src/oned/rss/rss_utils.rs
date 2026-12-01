@@ -17,6 +17,9 @@
 /* Adapted from listings in ISO/IEC 24724 Appendix B and Appendix G. */
 #[inline]
 pub fn getRSSvalue<const S: usize>(widths: &[u32; S], maxWidth: u32, noNarrow: bool) -> u32 {
+    const {
+        assert!(S >= 2, "getRSSvalue requires S >= 2");
+    }
     let elements = S as u32;
     let mut n = widths.iter().sum::<u32>();
 

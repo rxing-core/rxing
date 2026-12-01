@@ -519,3 +519,55 @@ fn encode(toEncode: &str, compact: bool, expectedLoopback: &str) -> Result<BitMa
     }
     Ok(encRXingResult)
 }
+
+/// Both encoders (fast and compact/minimal) store symbol indices and emit the 7-bar stop pattern
+/// separately from the 6-bar symbol table. Every output must therefore be a whole number of
+/// 11-module symbols followed by the 13-module stop, and must round-trip through the reader.
+#[test]
+fn testEveryEncodingEndsWithFullStopPattern() {
+    let stop: Vec<bool> = STOP.chars().map(|c| c == '1').collect();
+    let cases = [
+        ("A", "HELLO\n"),
+        ("B", "Hello, World"),
+        ("C", "0123456789"),
+        ("", "abc123456def"),
+        ("", "\u{00f1}0101234567890128"),
+    ];
+    for (codeSet, contents) in cases {
+        for compact in [false, true] {
+            if compact && !codeSet.is_empty() {
+                continue; // forcing a code set is a fast-encoder option
+            }
+            let mut hints = EncodeHints::default().with(EncodeHintValue::Code128Compact(compact));
+            if !codeSet.is_empty() {
+                hints = hints.with(EncodeHintValue::ForceCodeSet(codeSet.to_string()));
+            }
+            let code = WRITER
+                .encode_oned_with_hints(contents, &hints)
+                .expect("encode");
+
+            assert!(
+                code.ends_with(&stop),
+                "{contents:?} compact={compact}: missing full stop pattern"
+            );
+            assert_eq!(
+                (code.len() - stop.len()) % 11,
+                0,
+                "{contents:?} compact={compact}: symbols are not 11 modules wide"
+            );
+            // The final bar of the stop must be the 2-module bar that the 6-element decode table
+            // leaves out.
+            assert_eq!(&code[code.len() - 3..], &[false, true, true]);
+
+            let matrix = WRITER
+                .encode_with_hints(contents, &BarcodeFormat::CODE_128, 0, 0, &hints)
+                .expect("encode matrix");
+            let decoded = Code128Reader
+                .decode_row(0, &matrix.getRow(0), &DecodeHints::default())
+                .expect("decode");
+            let expected = contents.replace('\u{00f1}', "\u{1d}");
+            let expected = expected.strip_prefix('\u{1d}').unwrap_or(&expected);
+            assert_eq!(decoded.getText(), expected, "compact={compact}");
+        }
+    }
+}

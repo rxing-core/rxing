@@ -48,7 +48,12 @@ pub fn ReadSymmetricPattern<const N: usize, Cursor: BitMatrixCursorTrait>(
     cur: &mut Cursor,
     range: i32,
 ) -> Option<Pattern<N>> {
-    assert!(N % 2 == 1);
+    const {
+        assert!(
+            N % 2 == 1,
+            "ReadSymmetricPattern requires an odd pattern length"
+        );
+    }
 
     assert!(range > 0);
 
@@ -128,9 +133,9 @@ pub fn CheckSymmetricPattern<
         }
     }
 
-    if IsPattern::<E2E, LEN, SUM, false>(
+    if IsPattern::<E2E, LEN, SUM>(
         &PatternView::from_slice(&res),
-        &FixedPattern::<LEN, SUM, false>::with_reference(pattern),
+        &FixedPattern::<LEN, SUM>::with_reference(pattern),
         None,
         0.0,
         0.0,

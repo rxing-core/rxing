@@ -55,7 +55,7 @@ fn IsPattern<const N: usize, const SUM: usize>(
     const E2E: bool = false;
     *view = view.subView(0, Some(N));
     view.isValid()
-        && crate::common::cpp_essentials::pattern::IsPattern::<E2E, N, SUM, false>(
+        && crate::common::cpp_essentials::pattern::IsPattern::<E2E, N, SUM>(
             view,
             pattern,
             Some(if view.isAtFirstBar() {

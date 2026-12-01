@@ -25,7 +25,6 @@ const CODE_START_C: usize = 105;
 const CODE_CODE_A: usize = 101;
 const CODE_CODE_B: usize = 100;
 const CODE_CODE_C: usize = 99;
-const CODE_STOP: usize = 106;
 
 // Dummy characters used to specify control characters in input
 const ESCAPE_FNC_1: char = '\u{00f1}';
@@ -167,7 +166,7 @@ fn check(contents: &str, hints: &crate::EncodeHints) -> Result<i32> {
 fn encodeFast(contents: &str, forcedCodeSet: i32) -> Result<Vec<bool>> {
     let length = contents.chars().count();
 
-    let mut patterns: Vec<Vec<usize>> = Vec::new(); //new ArrayList<>(); // temporary storage for patterns
+    let mut pattern_indices: Vec<u8> = Vec::with_capacity(length + 3);
     let mut checkSum = 0;
     let mut checkWeight = 1;
     let mut codeSet = 0; // selected code (CODE_CODE_B or CODE_CODE_C)
@@ -265,13 +264,8 @@ fn encodeFast(contents: &str, forcedCodeSet: i32) -> Result<Vec<bool>> {
             codeSet = newCodeSet;
         }
 
-        // Get the pattern
-        patterns.push(
-            code_128::CODE_PATTERNS[patternIndex as usize]
-                .iter()
-                .map(|x| *x as usize)
-                .collect(),
-        );
+        // Record the symbol index; patterns are looked up directly during emission.
+        pattern_indices.push(patternIndex as u8);
 
         // Compute checksum
         checkSum += patternIndex * checkWeight;
@@ -280,41 +274,34 @@ fn encodeFast(contents: &str, forcedCodeSet: i32) -> Result<Vec<bool>> {
         }
     }
 
-    Ok(produceRXingResult(&mut patterns, checkSum as usize))
+    Ok(produceRXingResult(&mut pattern_indices, checkSum as usize))
 }
 
-fn produceRXingResult(patterns: &mut Vec<Vec<usize>>, checkSum: usize) -> Vec<bool> {
-    // Compute and append checksum
-    let mut checkSum = checkSum;
-    checkSum %= 103;
-    patterns.push(
-        code_128::CODE_PATTERNS[checkSum]
-            .iter()
-            .map(|x| *x as usize)
-            .collect(),
-    );
+fn produceRXingResult(pattern_indices: &mut Vec<u8>, checkSum: usize) -> Vec<bool> {
+    // Append checksum symbol index
+    pattern_indices.push((checkSum % 103) as u8);
 
-    // Append stop code
-    patterns.push(
-        code_128::CODE_PATTERNS[CODE_STOP]
+    // Compute code width: each regular symbol plus the 7-bar stop code
+    let mut codeWidth: usize = code_128::STOP_PATTERN.iter().map(|&x| x as usize).sum();
+    for &idx in pattern_indices.iter() {
+        codeWidth += code_128::CODE_PATTERNS[idx as usize]
             .iter()
-            .map(|x| *x as usize)
-            .collect(),
-    );
-
-    // Compute code width
-    let mut codeWidth = 0_usize;
-    for pattern in &mut *patterns {
-        codeWidth += pattern.iter().sum::<usize>();
+            .map(|&x| x as usize)
+            .sum::<usize>();
     }
 
     // Compute result
     let mut result = vec![false; codeWidth];
     let mut pos = 0;
-    for pattern in patterns {
-        // for (int[] pattern : patterns) {
-        pos += Code128Writer::appendPattern(&mut result, pos, pattern, true) as usize;
+    for &idx in pattern_indices.iter() {
+        pos += Code128Writer::appendPattern(
+            &mut result,
+            pos,
+            &code_128::CODE_PATTERNS[idx as usize],
+            true,
+        ) as usize;
     }
+    Code128Writer::appendPattern(&mut result, pos, &code_128::STOP_PATTERN, true);
 
     result
 }
@@ -420,7 +407,7 @@ fn chooseCode(value: &str, start: usize, oldCode: usize) -> Option<usize> {
 //    minPath:Vec<Vec<Latch>>,
 // }
 mod MinimalEncoder {
-    use crate::{Exceptions, common::Result, oned::oned_constants::code_128};
+    use crate::{Exceptions, common::Result};
 
     use super::{
         CODE_CODE_A, CODE_CODE_B, CODE_CODE_C, CODE_FNC_1, CODE_FNC_2, CODE_FNC_3, CODE_FNC_4_A,
@@ -464,9 +451,9 @@ stuvwxyz{|}~\u{007F}\u{00FF}";
 
         compute_min_paths(&chars, &mut memoizedCost, &mut minPath)?;
 
-        let mut patterns: Vec<Vec<usize>> = Vec::new();
-        let mut checkSum = vec![0_usize];
-        let mut checkWeight = vec![1];
+        let mut patterns: Vec<u8> = Vec::with_capacity(length + 3);
+        let mut checkSum = 0_usize;
+        let mut checkWeight = 1_u32;
         let mut charset = Charset::None;
         let mut i = 0;
         while i < length {
@@ -572,26 +559,21 @@ stuvwxyz{|}~\u{007F}\u{00FF}";
             i += 1;
         }
 
-        Ok(produceRXingResult(&mut patterns, checkSum[0]))
+        Ok(produceRXingResult(&mut patterns, checkSum))
     }
 
     fn addPattern(
-        patterns: &mut Vec<Vec<usize>>,
+        patterns: &mut Vec<u8>,
         patternIndex: usize,
-        checkSum: &mut [usize],
-        checkWeight: &mut [u32],
+        checkSum: &mut usize,
+        checkWeight: &mut u32,
         position: usize,
     ) {
-        patterns.push(
-            code_128::CODE_PATTERNS[patternIndex]
-                .iter()
-                .map(|x| *x as usize)
-                .collect(),
-        );
+        patterns.push(patternIndex as u8);
         if position != 0 {
-            checkWeight[0] += 1;
+            *checkWeight += 1;
         }
-        checkSum[0] += patternIndex * checkWeight[0] as usize;
+        *checkSum += patternIndex * *checkWeight as usize;
     }
 
     fn isDigit(c: char) -> bool {

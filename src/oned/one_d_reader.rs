@@ -207,7 +207,46 @@ fn pad_bitarray(bits: &[u8], quiet_zone: usize) -> BitArray {
     new_row
 }
 
-pub use crate::common::pattern_match_variance;
+pub(crate) use crate::common::pattern_match_variance_with_totals;
+pub use crate::common::{
+    pattern_match_variance, pattern_match_variance_fixed, pattern_match_variance_with_total,
+};
+
+/// Finds the index of the lowest-variance matching pattern for `counters` among `candidates`,
+/// given as `(pattern, pattern_total)` pairs (see [`PatternTable::iter`](crate::common::PatternTable::iter)). The `counters` sum is
+/// computed once and pattern totals are taken as given, so nothing is summed inside the loop.
+///
+/// When `REQUIRE_UNAMBIGUOUS` is `true`, a tie for the lowest variance rejects the match (ITF);
+/// when `false`, the first lowest-variance match wins (UPC/EAN, Code 128).
+///
+/// The returned index is the position within `candidates`.
+#[inline]
+pub(crate) fn best_pattern_match<'a, const N: usize, const REQUIRE_UNAMBIGUOUS: bool>(
+    counters: &[u32; N],
+    candidates: impl IntoIterator<Item = (&'a [u32; N], u32)>,
+    max_avg_variance: f32,
+    max_individual_variance: f32,
+) -> Option<usize> {
+    let total: u32 = counters.iter().sum();
+    let mut best_variance = max_avg_variance;
+    let mut best_match = None;
+    for (i, (pattern, pattern_total)) in candidates.into_iter().enumerate() {
+        let variance = pattern_match_variance_with_totals(
+            counters,
+            total,
+            pattern,
+            pattern_total,
+            max_individual_variance,
+        );
+        if variance < best_variance {
+            best_variance = variance;
+            best_match = Some(i);
+        } else if REQUIRE_UNAMBIGUOUS && variance == best_variance {
+            best_match = None;
+        }
+    }
+    best_match
+}
 
 /// Records the size of successive runs of white and black pixels in a row, starting at a given
 /// point. The values are recorded in the given array, and the number of runs recorded is equal to
@@ -230,6 +269,9 @@ pub fn record_pattern<const N: usize>(
     start: usize,
     counters: &mut [u32; N],
 ) -> Result<()> {
+    const {
+        assert!(N > 0, "record_pattern requires N >= 1");
+    }
     let num_counters = N;
     counters.fill(0);
 
@@ -268,6 +310,9 @@ pub fn record_pattern_in_reverse<const N: usize>(
     start: usize,
     counters: &mut [u32; N],
 ) -> Result<()> {
+    const {
+        assert!(N > 0, "record_pattern_in_reverse requires N >= 1");
+    }
     if start >= row.get_size() {
         return Err(Exceptions::NOT_FOUND);
     }
@@ -288,6 +333,68 @@ pub fn record_pattern_in_reverse<const N: usize>(
     record_pattern(row, start + 1, counters)?;
 
     Ok(())
+}
+
+/// Scans `row` starting at `start_offset` with a sliding `N`-element run-length window in
+/// `counters`. Whenever all `N` counters are filled, calls `on_window(counters, start, end)`.
+/// Returning `Some(found)` terminates the search; returning `None` shifts the window forward by
+/// two runs (one bar + one space) and continues.
+#[inline]
+pub(crate) fn find_pattern_in_row<const N: usize, T>(
+    row: &BitArray,
+    start_offset: usize,
+    start_white: bool,
+    counters: &mut [u32; N],
+    mut on_window: impl FnMut(&mut [u32; N], usize, usize) -> Option<T>,
+) -> Result<T> {
+    // The always-`Ok` wrapper inlines away, so this shares the single scan loop below at no cost.
+    try_find_pattern_in_row(row, start_offset, start_white, counters, |c, s, e| {
+        Ok(on_window(c, s, e))
+    })
+}
+
+/// Fallible counterpart of [`find_pattern_in_row`] for window predicates that may propagate an
+/// error (e.g., quiet-zone `BitArray::isRange` checks).
+///
+/// The `N >= 2` requirement is enforced here at compile time, so callers need not repeat it.
+#[inline]
+pub(crate) fn try_find_pattern_in_row<const N: usize, T>(
+    row: &BitArray,
+    start_offset: usize,
+    start_white: bool,
+    counters: &mut [u32; N],
+    mut on_window: impl FnMut(&mut [u32; N], usize, usize) -> Result<Option<T>>,
+) -> Result<T> {
+    const {
+        assert!(N >= 2, "pattern width must be at least 2");
+    }
+    let width = row.get_size();
+    let mut counter_position = 0;
+    let mut pattern_start = start_offset;
+    let mut is_white = start_white;
+
+    for x in start_offset..width {
+        if row.get(x) != is_white {
+            counters[counter_position] += 1;
+        } else {
+            if counter_position == N - 1 {
+                if let Some(found) = on_window(counters, pattern_start, x)? {
+                    return Ok(found);
+                }
+                pattern_start += (counters[0] + counters[1]) as usize;
+                counters.copy_within(2..N, 0);
+                counters[N - 2] = 0;
+                counters[N - 1] = 0;
+                counter_position = N - 2;
+            } else {
+                counter_position += 1;
+            }
+            counters[counter_position] = 1;
+            is_white = !is_white;
+        }
+    }
+
+    Err(Exceptions::NOT_FOUND)
 }
 
 /// Decodes a one-dimensional barcode, retrying on a rotated image when needed.
@@ -342,4 +449,219 @@ pub fn decode_with_rotation<R: OneDReader, B: Binarizer>(
     }
 
     Ok(result)
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+    use crate::common::PatternTable;
+
+    /// Builds a row from alternating run widths, starting with a white run when `start_white`.
+    pub(crate) fn row_from_runs(runs: &[u32], start_white: bool) -> BitArray {
+        let mut row = BitArray::new();
+        let mut black = !start_white;
+        for &width in runs {
+            for _ in 0..width {
+                row.appendBit(black);
+            }
+            black = !black;
+        }
+        row
+    }
+
+    /// Runs `find_pattern_in_row` with a predicate that never matches, returning every window it
+    /// was offered as `(counters, start, end)`.
+    fn windows<const N: usize>(
+        row: &BitArray,
+        start: usize,
+        start_white: bool,
+    ) -> Vec<([u32; N], usize, usize)> {
+        let mut seen = Vec::new();
+        let mut counters = [0u32; N];
+        let res: Result<()> =
+            find_pattern_in_row(row, start, start_white, &mut counters, |c, s, e| {
+                seen.push((*c, s, e));
+                None
+            });
+        assert_eq!(res, Err(Exceptions::NOT_FOUND));
+        seen
+    }
+
+    #[test]
+    fn find_pattern_offers_each_window_and_slides_by_two_runs() {
+        // B1 W2 B3 W4 B5 W1: a 3-run window closes whenever a 4th run begins.
+        let row = row_from_runs(&[1, 2, 3, 4, 5, 1], false);
+        assert_eq!(
+            windows::<3>(&row, 0, false),
+            vec![
+                ([1, 2, 3], 0, 6),  // closes as W4 begins at x = 6
+                ([3, 4, 5], 3, 15), // slid past B1 W2; closes as the final W1 begins
+            ]
+        );
+    }
+
+    #[test]
+    fn find_pattern_never_offers_an_unterminated_window() {
+        // The last run (B5) runs off the row, so the window ending in it is never closed.
+        let row = row_from_runs(&[1, 2, 3, 4, 5], false);
+        assert_eq!(windows::<3>(&row, 0, false), vec![([1, 2, 3], 0, 6)]);
+    }
+
+    #[test]
+    fn find_pattern_honours_start_offset_and_colour() {
+        // W3 B1 W2 B1 W4: starting on the leading white run with `start_white`.
+        let row = row_from_runs(&[3, 1, 2, 1, 4], true);
+        assert_eq!(windows::<4>(&row, 0, true), vec![([3, 1, 2, 1], 0, 7)]);
+        // Starting at the first black module skips the leading white run entirely; the trailing
+        // W4 runs off the row, so only one window closes.
+        assert_eq!(windows::<2>(&row, 3, false), vec![([1, 2], 3, 6)]);
+    }
+
+    #[test]
+    fn find_pattern_returns_the_first_accepted_window() {
+        // A trailing bar terminates the final W2 run so the last window can close.
+        let row = row_from_runs(&[1, 1, 2, 2, 1, 1, 2, 2, 1], false);
+        let mut counters = [0u32; 4];
+        let found = find_pattern_in_row(&row, 0, false, &mut counters, |c, s, e| {
+            (c == &[1, 1, 2, 2] && s > 0).then_some((s, e))
+        });
+        // Windows: [1,1,2,2]@0..6, [2,2,1,1]@2..8, [1,1,2,2]@6..12. The predicate rejects the
+        // first [1,1,2,2] (start 0), so the second one is returned.
+        assert_eq!(found, Ok((6, 12)));
+    }
+
+    #[test]
+    fn find_pattern_on_empty_or_short_rows_is_not_found() {
+        let mut counters = [0u32; 3];
+        let empty = BitArray::new();
+        assert_eq!(
+            find_pattern_in_row(&empty, 0, false, &mut counters, |_, _, _| Some(())),
+            Err(Exceptions::NOT_FOUND)
+        );
+        let short = row_from_runs(&[2, 2], false);
+        assert_eq!(
+            find_pattern_in_row(&short, 0, false, &mut counters, |_, _, _| Some(())),
+            Err(Exceptions::NOT_FOUND)
+        );
+    }
+
+    #[test]
+    fn try_find_pattern_propagates_predicate_errors() {
+        let row = row_from_runs(&[1, 2, 3, 4, 5, 1], false);
+        let mut counters = [0u32; 3];
+        let mut calls = 0;
+        let res: Result<()> = try_find_pattern_in_row(&row, 0, false, &mut counters, |_, _, _| {
+            calls += 1;
+            Err(Exceptions::FORMAT)
+        });
+        assert_eq!(res, Err(Exceptions::FORMAT));
+        assert_eq!(calls, 1, "scanning stops at the first error");
+    }
+
+    #[test]
+    fn find_and_try_find_agree() {
+        let row = row_from_runs(&[2, 1, 1, 3, 1, 2, 2, 1, 1, 3, 4], true);
+        for target in [[1, 1, 3], [1, 2, 2], [9, 9, 9]] {
+            let mut a = [0u32; 3];
+            let mut b = [0u32; 3];
+            let plain = find_pattern_in_row(&row, 0, true, &mut a, |c, s, e| {
+                (*c == target).then_some((s, e))
+            });
+            let tried = try_find_pattern_in_row(&row, 0, true, &mut b, |c, s, e| {
+                Ok((*c == target).then_some((s, e)))
+            });
+            assert_eq!(plain, tried, "target {target:?}");
+        }
+    }
+
+    const MAX_AVG: f32 = 0.5;
+    const MAX_IND: f32 = 0.7;
+
+    fn with_sums<'a, const N: usize>(
+        patterns: &'a [[u32; N]],
+    ) -> impl Iterator<Item = (&'a [u32; N], u32)> + 'a {
+        patterns.iter().map(|p| (p, p.iter().sum()))
+    }
+
+    #[test]
+    fn best_match_picks_the_lowest_variance_pattern() {
+        let patterns = [[3, 2, 1, 1], [2, 2, 2, 1], [1, 1, 1, 4]];
+        // [4, 4, 4, 2] is exactly [2, 2, 2, 1] at twice the width.
+        assert_eq!(
+            best_pattern_match::<4, false>(&[4, 4, 4, 2], with_sums(&patterns), MAX_AVG, MAX_IND),
+            Some(1)
+        );
+        // A slightly noisy observation still matches best.
+        assert_eq!(
+            best_pattern_match::<4, false>(&[7, 4, 2, 2], with_sums(&patterns), MAX_AVG, MAX_IND),
+            Some(0)
+        );
+    }
+
+    #[test]
+    fn best_match_index_is_relative_to_the_candidates() {
+        const TABLE: PatternTable<4, 3> =
+            PatternTable::new([[3, 2, 1, 1], [2, 2, 2, 1], [1, 1, 1, 4]]);
+        assert_eq!(
+            best_pattern_match::<4, false>(&[2, 2, 2, 8], TABLE.iter().skip(1), MAX_AVG, MAX_IND),
+            Some(1) // i.e. TABLE[2]
+        );
+    }
+
+    #[test]
+    fn best_match_requires_variance_strictly_below_the_limit() {
+        let patterns = [[1, 1]];
+        // [3, 1] against [1, 1]: unit 2, variance (1 + 1) / 4 = 0.5.
+        let v = pattern_match_variance_with_total(&[3, 1], 4, &patterns[0], 1.0_f32);
+        assert_eq!(v, 0.5);
+        assert_eq!(
+            best_pattern_match::<2, false>(&[3, 1], with_sums(&patterns), 0.5, 1.0),
+            None
+        );
+        assert_eq!(
+            best_pattern_match::<2, false>(&[3, 1], with_sums(&patterns), 0.5001, 1.0),
+            Some(0)
+        );
+    }
+
+    #[test]
+    fn best_match_tie_handling() {
+        let tied = [[1, 2, 1], [1, 2, 1], [3, 3, 3]];
+        let counters = [2, 4, 2];
+        // First lowest-variance match wins (UPC/EAN, Code 128).
+        assert_eq!(
+            best_pattern_match::<3, false>(&counters, with_sums(&tied), MAX_AVG, MAX_IND),
+            Some(0)
+        );
+        // A tie for the best rejects the match (ITF).
+        assert_eq!(
+            best_pattern_match::<3, true>(&counters, with_sums(&tied), MAX_AVG, MAX_IND),
+            None
+        );
+        // ...unless a strictly better pattern appears after the tie.
+        let better_later = [[1, 3, 1], [1, 3, 1], [1, 2, 1]];
+        assert_eq!(
+            best_pattern_match::<3, true>(&counters, with_sums(&better_later), MAX_AVG, MAX_IND),
+            Some(2)
+        );
+        // ...while a tie that comes after the best does reject it.
+        let tie_later = [[1, 2, 1], [1, 3, 1], [1, 2, 1]];
+        assert_eq!(
+            best_pattern_match::<3, true>(&counters, with_sums(&tie_later), MAX_AVG, MAX_IND),
+            None
+        );
+    }
+
+    #[test]
+    fn best_match_with_no_candidates_or_no_match_is_none() {
+        let none: [[u32; 2]; 0] = [];
+        assert_eq!(
+            best_pattern_match::<2, false>(&[1, 1], with_sums(&none), MAX_AVG, MAX_IND),
+            None
+        );
+        assert_eq!(
+            best_pattern_match::<2, false>(&[9, 1], with_sums(&[[1, 1]]), MAX_AVG, MAX_IND),
+            None
+        );
+    }
 }

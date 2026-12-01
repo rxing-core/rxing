@@ -48,7 +48,7 @@ pub type FinderPatternSets = Vec<FinderPatternSet>;
 
 const LEN: usize = 5;
 const SUM: usize = 7;
-const PATTERN: FixedPattern<LEN, SUM, false> = FixedPattern::new([1, 1, 3, 1, 1]);
+const PATTERN: FixedPattern<LEN, SUM> = FixedPattern::new([1, 1, 3, 1, 1]);
 const E2E: bool = true;
 
 fn FindPattern(view: PatternView<'_>, min_module_size: f32) -> Result<PatternView<'_>> {
@@ -63,7 +63,7 @@ fn FindPattern(view: PatternView<'_>, min_module_size: f32) -> Result<PatternVie
             {
                 return false;
             }
-            IsPattern::<E2E, 5, 7, false>(view, &PATTERN, spaceInPixel, 0.1, 0.0, min_module_size)
+            IsPattern::<E2E, LEN, SUM>(view, &PATTERN, spaceInPixel, 0.1, 0.0, min_module_size)
                 != 0.0
         },
     )
@@ -361,7 +361,7 @@ pub fn EstimateModuleSize(image: &BitMatrix, a: ConcentricPattern, b: Concentric
 
     let pattern = pattern.unwrap();
 
-    if !(IsPattern::<E2E, 5, 7, false>(
+    if !(IsPattern::<E2E, LEN, SUM>(
         &PatternView::from_slice(&pattern),
         &PATTERN,
         None,
@@ -915,7 +915,7 @@ pub fn DetectPureQR(image: &BitMatrix) -> Result<QRCodeDetectorResult> {
             .ok_or(Exceptions::NOT_FOUND)?;
 
         let view = PatternView::from_slice(&diagonal);
-        if !(IsPattern::<E2E, 5, 7, false>(&view, &PATTERN, None, 0.0, 0.0, 0.0) != 0.0) {
+        if !(IsPattern::<E2E, LEN, SUM>(&view, &PATTERN, None, 0.0, 0.0, 0.0) != 0.0) {
             return Err(Exceptions::NOT_FOUND);
         }
     }
@@ -992,7 +992,7 @@ pub fn DetectPureMQR(image: &BitMatrix) -> Result<QRCodeDetectorResult> {
         .readPatternFromBlack(1, None)
         .ok_or(Exceptions::ILLEGAL_STATE)?;
     let view = PatternView::from_slice(&diagonal);
-    if !(IsPattern::<E2E, 5, 7, false>(&view, &PATTERN, None, 0.0, 0.0, 0.0) != 0.0) {
+    if !(IsPattern::<E2E, LEN, SUM>(&view, &PATTERN, None, 0.0, 0.0, 0.0) != 0.0) {
         return Err(Exceptions::NOT_FOUND);
     }
 
@@ -1072,7 +1072,7 @@ pub fn DetectPureRMQR(image: &BitMatrix) -> Result<QRCodeDetectorResult> {
         .readPatternFromBlack(1, None)
         .ok_or(Exceptions::ILLEGAL_STATE)?;
     let view = PatternView::from_slice(&diagonal);
-    if IsPattern::<E2E, 5, 7, false>(&view, &PATTERN, None, 0.0, 0.0, 0.0) == 0.0 {
+    if IsPattern::<E2E, LEN, SUM>(&view, &PATTERN, None, 0.0, 0.0, 0.0) == 0.0 {
         return Err(Exceptions::NOT_FOUND);
     }
 
@@ -1081,7 +1081,7 @@ pub fn DetectPureRMQR(image: &BitMatrix) -> Result<QRCodeDetectorResult> {
         .readPatternFromBlack(1, None)
         .ok_or(Exceptions::ILLEGAL_STATE)?;
     let view = PatternView::from_slice(&subdiagonal);
-    if IsPattern::<false, 4, 4, false>(&view, &SUBPATTERN, None, 0.0, 0.0, 0.0) == 0.0 {
+    if IsPattern::<false, 4, 4>(&view, &SUBPATTERN, None, 0.0, 0.0, 0.0) == 0.0 {
         return Err(Exceptions::NOT_FOUND);
     }
 
@@ -1101,7 +1101,7 @@ pub fn DetectPureRMQR(image: &BitMatrix) -> Result<QRCodeDetectorResult> {
         cur.stepToEdge(Some(2 + i32::from(cur.isWhite())), None, None);
         let timing: TimingPattern = cur.readPattern(None).ok_or(Exceptions::ILLEGAL_STATE)?;
         let view = PatternView::from_slice(&timing);
-        if IsPattern::<E2E, 10, 10, false>(&view, &TIMINGPATTERN, None, 0.0, 0.0, 0.0) == 0.0 {
+        if IsPattern::<E2E, 10, 10>(&view, &TIMINGPATTERN, None, 0.0, 0.0, 0.0) == 0.0 {
             return Err(Exceptions::NOT_FOUND);
         }
         moduleSize += timing.iter().sum::<PatternType>() as f32;

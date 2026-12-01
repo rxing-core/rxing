@@ -17,9 +17,9 @@
 use crate::{
     BarcodeFormat, Binarizer, Exceptions, RXingResult, RXingResultMetadataType,
     RXingResultMetadataValue, Reader,
-    common::{BitArray, Result},
+    common::{BitArray, PatternTable, Result},
     oned::{
-        oned_constants::upc_ean_shared::START_END_PATTERN,
+        oned_constants::upc_ean_shared::{L_AND_G_PATTERNS, L_PATTERNS, START_END_PATTERN},
         upcean_common::checkStandardUPCEANChecksum,
     },
     point,
@@ -28,6 +28,34 @@ use crate::{
 use super::{EANManufacturerOrgSupport, OneDReader, UPCEANExtensionSupport, one_d_reader};
 
 use std::sync::LazyLock;
+
+/// [`L_PATTERNS`] with module totals precomputed for digit matching.
+pub(crate) const L_PATTERN_TABLE: PatternTable<4, 10> = PatternTable::new(L_PATTERNS);
+/// [`L_AND_G_PATTERNS`] with module totals precomputed for digit matching.
+pub(crate) const L_AND_G_PATTERN_TABLE: PatternTable<4, 20> = PatternTable::new(L_AND_G_PATTERNS);
+
+/// Records the run lengths at `row_offset` and returns the index of the best-matching digit
+/// pattern in `table` (see [`UPCEANReader::decodeDigit`]).
+///
+/// # Errors
+///
+/// - `Exceptions::NOT_FOUND` if the runs cannot be recorded or no pattern matches
+#[inline]
+pub(crate) fn decode_digit<const M: usize>(
+    row: &BitArray,
+    counters: &mut [u32; 4],
+    row_offset: usize,
+    table: &PatternTable<4, M>,
+) -> Result<usize> {
+    one_d_reader::record_pattern(row, row_offset, counters)?;
+    one_d_reader::best_pattern_match::<4, false>(
+        counters,
+        table.iter(),
+        MAX_AVG_VARIANCE,
+        MAX_INDIVIDUAL_VARIANCE,
+    )
+    .ok_or(Exceptions::NOT_FOUND)
+}
 
 pub static EAN_MANUFACTURER_SUPPORT: LazyLock<EANManufacturerOrgSupport> =
     LazyLock::new(EANManufacturerOrgSupport::default);
@@ -264,46 +292,29 @@ pub trait UPCEANReader: OneDReader {
         pattern: &[u32; N],
         counters: &mut [u32; N],
     ) -> Result<[usize; 2]> {
-        let width = row.get_size();
         let rowOffset = if whiteFirst {
             row.getNextUnset(rowOffset)
         } else {
             row.getNextSet(rowOffset)
         };
-        let mut counterPosition = 0;
-        let mut patternStart = rowOffset;
-        let patternLength = N;
-        let mut isWhite = whiteFirst;
-        for x in rowOffset..width {
-            // for (int x = rowOffset; x < width; x++) {
-            if row.get(x) != isWhite {
-                counters[counterPosition] += 1;
-            } else {
-                if counterPosition == patternLength - 1 {
-                    if one_d_reader::pattern_match_variance(
-                        counters,
-                        pattern,
-                        MAX_INDIVIDUAL_VARIANCE,
-                    ) < MAX_AVG_VARIANCE
-                    {
-                        return Ok([patternStart, x]);
-                    }
-                    patternStart += (counters[0] + counters[1]) as usize;
-
-                    counters.copy_within(2..(counterPosition - 1 + 2), 0);
-
-                    counters[counterPosition - 1] = 0;
-                    counters[counterPosition] = 0;
-                    counterPosition -= 1;
+        one_d_reader::find_pattern_in_row(
+            row,
+            rowOffset,
+            whiteFirst,
+            counters,
+            |counters, start, end| {
+                if one_d_reader::pattern_match_variance_fixed(
+                    counters,
+                    pattern,
+                    MAX_INDIVIDUAL_VARIANCE,
+                ) < MAX_AVG_VARIANCE
+                {
+                    Some([start, end])
                 } else {
-                    counterPosition += 1;
+                    None
                 }
-                counters[counterPosition] = 1;
-                isWhite = !isWhite;
-            }
-        }
-
-        Err(Exceptions::NOT_FOUND)
+            },
+        )
     }
 
     /// Attempts to decode a single UPC/EAN-encoded digit.
@@ -328,23 +339,16 @@ pub trait UPCEANReader: OneDReader {
         rowOffset: usize,
         patterns: &[[u32; 4]],
     ) -> Result<usize> {
+        // Arbitrary caller-supplied tables have no precomputed totals; the crate's own readers use
+        // `decode_digit` with a `PatternTable` instead.
         one_d_reader::record_pattern(row, rowOffset, counters)?;
-        let mut bestVariance = MAX_AVG_VARIANCE; // worst variance we'll accept
-        let mut bestMatch = -1_isize;
-        let max = patterns.len();
-        for (i, pattern) in patterns.iter().enumerate().take(max) {
-            let variance: f32 =
-                one_d_reader::pattern_match_variance(counters, pattern, MAX_INDIVIDUAL_VARIANCE);
-            if variance < bestVariance {
-                bestVariance = variance;
-                bestMatch = i as isize;
-            }
-        }
-        if bestMatch >= 0 {
-            Ok(bestMatch as usize)
-        } else {
-            Err(Exceptions::NOT_FOUND)
-        }
+        one_d_reader::best_pattern_match::<4, false>(
+            counters,
+            patterns.iter().map(|p| (p, p.iter().sum())),
+            MAX_AVG_VARIANCE,
+            MAX_INDIVIDUAL_VARIANCE,
+        )
+        .ok_or(Exceptions::NOT_FOUND)
     }
 
     /// Get the format of this decoder.
@@ -415,3 +419,62 @@ impl Reader for StandInStruct {
 }
 
 pub(crate) const STAND_IN: StandInStruct = StandInStruct {};
+
+#[cfg(test)]
+mod table_tests {
+    use super::*;
+    use crate::oned::one_d_reader::tests::row_from_runs;
+
+    fn decode_with_both_paths<const M: usize>(
+        table: &PatternTable<4, M>,
+        runs: &[u32],
+    ) -> Result<usize> {
+        let row = row_from_runs(runs, true);
+        let mut counters = [0u32; 4];
+        let via_table = decode_digit(&row, &mut counters, 0, table);
+        // The public trait method takes a plain slice and sums each pattern itself; both paths
+        // must agree.
+        let via_trait = STAND_IN.decodeDigit(&row, &mut counters, 0, table.patterns());
+        assert_eq!(via_table, via_trait, "runs {runs:?}");
+        via_table
+    }
+
+    #[test]
+    fn every_digit_is_seven_modules() {
+        assert!(L_PATTERN_TABLE.totals().iter().all(|&t| t == 7));
+        assert!(L_AND_G_PATTERN_TABLE.totals().iter().all(|&t| t == 7));
+    }
+
+    #[test]
+    fn every_l_and_g_pattern_decodes_to_its_index() {
+        for scale in 1..=3 {
+            for (index, pattern) in L_AND_G_PATTERN_TABLE.patterns().iter().enumerate() {
+                // Digits start on a space; a trailing space terminates the final bar.
+                let mut runs: Vec<u32> = pattern.iter().map(|w| w * scale).collect();
+                runs.push(scale);
+                assert_eq!(
+                    decode_with_both_paths(&L_AND_G_PATTERN_TABLE, &runs),
+                    Ok(index),
+                    "pattern {index} at scale {scale}"
+                );
+            }
+            for (index, pattern) in L_PATTERN_TABLE.patterns().iter().enumerate() {
+                let mut runs: Vec<u32> = pattern.iter().map(|w| w * scale).collect();
+                runs.push(scale);
+                assert_eq!(decode_with_both_paths(&L_PATTERN_TABLE, &runs), Ok(index));
+            }
+        }
+    }
+
+    #[test]
+    fn noise_and_failures_agree_between_paths() {
+        for runs in [
+            [4, 3, 2, 1, 2],
+            [1, 1, 1, 9, 1],
+            [2, 2, 2, 2, 2],
+            [9, 1, 1, 1, 1],
+        ] {
+            let _ = decode_with_both_paths(&L_AND_G_PATTERN_TABLE, &runs);
+        }
+    }
+}

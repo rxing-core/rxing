@@ -19,17 +19,14 @@ use std::collections::HashMap;
 use crate::{
     BarcodeFormat, Exceptions, RXingResult, RXingResultMetadataType, RXingResultMetadataValue,
     common::{BitArray, Result},
-    oned::oned_constants::upc_ean_shared::L_AND_G_PATTERNS,
     point,
 };
 
-use super::{STAND_IN, UPCEANReader};
+use super::upc_ean_extension_support::decode_extension_digits;
 
 /// See also: `UPCEANExtension5Support`
 #[derive(Default)]
-pub struct UPCEANExtension2Support {
-    decodeMiddleCounters: [u32; 4],
-}
+pub struct UPCEANExtension2Support;
 
 impl UPCEANExtension2Support {
     pub fn decodeRow(
@@ -38,14 +35,14 @@ impl UPCEANExtension2Support {
         row: &BitArray,
         extensionStartRange: &[u32; 3],
     ) -> Result<RXingResult> {
-        let mut result = String::new();
-        let end = self.decodeMiddle(row, extensionStartRange, &mut result)?;
+        let (digits, end) = Self::decodeMiddle(row, extensionStartRange)?;
 
-        let resultString = result;
-        let extensionData = Self::parseExtensionString(&resultString);
+        let ascii = digits.map(|d| b'0' + d);
+        let resultString = std::str::from_utf8(&ascii).map_err(|_| Exceptions::PARSE)?;
+        let extensionData = Self::parseExtensionDigits(&digits);
 
         let mut extensionRXingResult = RXingResult::new(
-            &resultString,
+            resultString,
             Vec::new(),
             vec![
                 point(
@@ -56,83 +53,50 @@ impl UPCEANExtension2Support {
             ],
             BarcodeFormat::UPC_EAN_EXTENSION,
         );
-        if let Some(ed) = extensionData {
-            extensionRXingResult.putAllMetadata(ed);
-        }
+        extensionRXingResult.putAllMetadata(extensionData);
 
         Ok(extensionRXingResult)
     }
 
-    fn decodeMiddle(
-        &self,
-        row: &BitArray,
-        startRange: &[u32; 3],
-        resultString: &mut String,
-    ) -> Result<u32> {
-        let mut counters = self.decodeMiddleCounters;
-        counters.fill(0);
+    fn decodeMiddle(row: &BitArray, startRange: &[u32; 3]) -> Result<([u8; 2], u32)> {
+        let (digits, checkParity, rowOffset) =
+            decode_extension_digits::<2>(row, startRange[1] as usize)?;
 
-        let end = row.get_size();
-        let mut rowOffset = startRange[1] as usize;
-
-        let mut checkParity = 0;
-
-        let mut x = 0;
-        while x < 2 && rowOffset < end {
-            // for (int x = 0; x < 2 && rowOffset < end; x++) {
-            let bestMatch =
-                STAND_IN.decodeDigit(row, &mut counters, rowOffset, &L_AND_G_PATTERNS)?;
-            resultString
-                .push(char::from_u32('0' as u32 + bestMatch as u32 % 10).ok_or(Exceptions::PARSE)?);
-
-            rowOffset += counters.iter().sum::<u32>() as usize;
-
-            if bestMatch >= 10 {
-                checkParity |= 1 << (1 - x);
-            }
-            if x != 1 {
-                // Read off separator if not last
-                rowOffset = row.getNextSet(rowOffset);
-                rowOffset = row.getNextUnset(rowOffset);
-            }
-            x += 1;
-        }
-
-        if resultString.chars().count() != 2 {
+        let value = digits[0] as usize * 10 + digits[1] as usize;
+        if value % 4 != checkParity {
             return Err(Exceptions::NOT_FOUND);
         }
 
-        if resultString
-            .parse::<u32>()
-            .map_err(|e| Exceptions::parse_with(format!("could not parse {resultString}: {e}")))?
-            % 4
-            != checkParity
-        {
-            return Err(Exceptions::NOT_FOUND);
-        }
-
-        Ok(rowOffset as u32)
+        Ok((digits, rowOffset as u32))
     }
 
-    /// # Arguments
-    ///
-    /// - `raw`: raw content of extension
-    ///
-    /// Returns formatted interpretation of raw content as a `Map` mapping one
-    /// `RXingResultMetadataType` to appropriate value, or `null` if not known.
-    fn parseExtensionString(
-        raw: &str,
-    ) -> Option<HashMap<RXingResultMetadataType, RXingResultMetadataValue>> {
-        if raw.chars().count() != 2 {
-            return None;
-        }
-        let mut result = HashMap::new();
-
+    /// Formats the 2-digit extension as issue-number metadata directly from decoded digits.
+    fn parseExtensionDigits(
+        digits: &[u8; 2],
+    ) -> HashMap<RXingResultMetadataType, RXingResultMetadataValue> {
+        let mut result = HashMap::with_capacity(1);
+        let issue = digits[0] as i32 * 10 + digits[1] as i32;
         result.insert(
             RXingResultMetadataType::ISSUE_NUMBER,
-            RXingResultMetadataValue::IssueNumber(raw.parse::<i32>().ok()?),
+            RXingResultMetadataValue::IssueNumber(issue),
         );
+        result
+    }
+}
 
-        Some(result)
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn issue_number_for_every_two_digit_value() {
+        for n in 0..100u8 {
+            let md = UPCEANExtension2Support::parseExtensionDigits(&[n / 10, n % 10]);
+            assert_eq!(md.len(), 1);
+            assert_eq!(
+                md.get(&RXingResultMetadataType::ISSUE_NUMBER),
+                Some(&RXingResultMetadataValue::IssueNumber(n as i32)),
+            );
+        }
     }
 }

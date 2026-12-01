@@ -22,7 +22,7 @@
 
 use crate::{
     Binarizer, BinaryBitmap, DecodeHints, Exceptions, Point,
-    common::{BitMatrix, Result, pattern_match_variance},
+    common::{BitMatrix, Result, pattern_match_variance_fixed},
     point,
 };
 
@@ -216,18 +216,21 @@ fn copyToRXingResult(
     }
 }
 
-fn findRowsWithPattern(
+fn findRowsWithPattern<const N: usize>(
     matrix: &BitMatrix,
     height: u32,
     width: u32,
     startRow: u32,
     startColumn: u32,
-    pattern: &[u32],
+    pattern: &[u32; N],
 ) -> Option<[Option<Point>; 4]> {
+    const {
+        assert!(N >= 2, "guard pattern must have at least 2 elements");
+    }
     let mut startRow = startRow;
     let mut result = [None; 4];
     let mut found = false;
-    let mut counters = vec![0_u32; pattern.len()];
+    let mut counters = [0_u32; N];
     while startRow < height {
         let mut loc_store;
         if let Some(loc) =
@@ -313,14 +316,17 @@ fn findRowsWithPattern(
 /// - `counters`: array of counters, as long as pattern, to re-use
 ///
 /// Returns start/end horizontal offset of guard pattern, as an array of two ints.
-fn findGuardPattern(
+fn findGuardPattern<const N: usize>(
     matrix: &BitMatrix,
     column: u32,
     row: u32,
     width: u32,
-    pattern: &[u32],
-    counters: &mut [u32],
+    pattern: &[u32; N],
+    counters: &mut [u32; N],
 ) -> Option<[u32; 2]> {
+    const {
+        assert!(N >= 2, "guard pattern must have at least 2 elements");
+    }
     counters.fill(0);
     let mut patternStart = column;
     let mut pixelDrift = 0;
@@ -332,7 +338,6 @@ fn findGuardPattern(
     }
     let mut x = patternStart;
     let mut counterPosition = 0;
-    let patternLength = pattern.len();
     let mut isWhite = false;
     while x < width {
         // for (boolean isWhite = false; x < width; x++) {
@@ -340,20 +345,20 @@ fn findGuardPattern(
         if pixel != isWhite {
             counters[counterPosition] += 1;
         } else {
-            if counterPosition == patternLength - 1 {
-                if pattern_match_variance(counters, pattern, MAX_INDIVIDUAL_VARIANCE)
+            if counterPosition == N - 1 {
+                if pattern_match_variance_fixed(counters, pattern, MAX_INDIVIDUAL_VARIANCE)
                     < MAX_AVG_VARIANCE
                 {
                     return Some([patternStart, x]);
                 }
                 patternStart += counters[0] + counters[1];
 
-                counters.copy_within(2..counterPosition - 1 + 2, 0);
+                counters.copy_within(2..N, 0);
                 // System.arraycopy(counters, 2, counters, 0, counterPosition - 1);
 
-                counters[counterPosition - 1] = 0;
-                counters[counterPosition] = 0;
-                counterPosition -= 1;
+                counters[N - 2] = 0;
+                counters[N - 1] = 0;
+                counterPosition = N - 2;
             } else {
                 counterPosition += 1;
             }
@@ -362,8 +367,9 @@ fn findGuardPattern(
         }
         x += 1;
     }
-    if counterPosition == patternLength - 1
-        && pattern_match_variance(counters, pattern, MAX_INDIVIDUAL_VARIANCE) < MAX_AVG_VARIANCE
+    if counterPosition == N - 1
+        && pattern_match_variance_fixed(counters, pattern, MAX_INDIVIDUAL_VARIANCE)
+            < MAX_AVG_VARIANCE
     {
         return Some([patternStart, x - 1]);
     }

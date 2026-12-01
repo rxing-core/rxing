@@ -432,33 +432,35 @@ impl<T: Default + std::cmp::PartialEq> std::ops::IndexMut<usize> for BarAndSpace
 ///
 /// - `N`: number of bars/spaces
 /// - `SUM`: sum over all N elements (size of pattern in modules)
-/// - `IS_SPARCE`: whether or not the pattern contains '0's denoting 'wide' bars/spaces
-pub struct FixedPattern<const N: usize, const SUM: usize, const IS_SPARCE: bool = false> {
+#[derive(Copy, Clone, Debug)]
+pub struct FixedPattern<const N: usize, const SUM: usize> {
     data: [PatternType; N],
 }
 
-impl<const N: usize, const SUM: usize, const IS_SPARCE: bool> From<FixedPattern<N, SUM, IS_SPARCE>>
-    for Pattern<N>
-{
-    fn from(val: FixedPattern<N, SUM, IS_SPARCE>) -> Self {
+impl<const N: usize, const SUM: usize> From<FixedPattern<N, SUM>> for Pattern<N> {
+    fn from(val: FixedPattern<N, SUM>) -> Self {
         val.data
     }
 }
 
-impl<const N: usize, const SUM: usize, const IS_SPARCE: bool> FixedPattern<N, SUM, IS_SPARCE> {
+impl<const N: usize, const SUM: usize> FixedPattern<N, SUM> {
     pub const fn new(data: [PatternType; N]) -> Self {
         FixedPattern { data }
     }
 
-    pub fn with_reference(data: &[PatternType; N]) -> Self {
+    pub const fn with_reference(data: &[PatternType; N]) -> Self {
         FixedPattern { data: *data }
+    }
+
+    pub const fn as_array(&self) -> &[PatternType; N] {
+        &self.data
     }
 
     pub fn as_slice(&self) -> &[PatternType] {
         &self.data
     }
 
-    pub fn size(&self) -> usize {
+    pub const fn size(&self) -> usize {
         N
     }
 
@@ -467,9 +469,7 @@ impl<const N: usize, const SUM: usize, const IS_SPARCE: bool> FixedPattern<N, SU
     }
 }
 
-impl<const N: usize, const SUM: usize, const IS_SPARCE: bool> std::ops::Index<usize>
-    for FixedPattern<N, SUM, IS_SPARCE>
-{
+impl<const N: usize, const SUM: usize> std::ops::Index<usize> for FixedPattern<N, SUM> {
     type Output = PatternType;
 
     fn index(&self, index: usize) -> &Self::Output {
@@ -477,24 +477,9 @@ impl<const N: usize, const SUM: usize, const IS_SPARCE: bool> std::ops::Index<us
     }
 }
 
-pub type FixedSparcePattern<const N: usize, const SUM: usize> = FixedPattern<N, SUM, true>;
-
-// template <int N, int SUM, bool IS_SPARCE = false>
-// struct FixedPattern
-// {
-// 	using value_type = PatternRow::value_type;
-// 	value_type _data[N];
-// 	constexpr value_type operator[](int i) const noexcept { return _data[i]; }
-// 	constexpr const value_type* data() const noexcept { return _data; }
-// 	constexpr int size() const noexcept { return N; }
-// };
-
-// template <int N, int SUM>
-// using FixedSparcePattern = FixedPattern<N, SUM, true>;
-
-pub fn IsPattern<const E2E: bool, const LEN: usize, const SUM: usize, const SPARSE: bool>(
+pub fn IsPattern<const E2E: bool, const LEN: usize, const SUM: usize>(
     view: &PatternView,
-    pattern: &FixedPattern<LEN, SUM, SPARSE>,
+    pattern: &FixedPattern<LEN, SUM>,
     space_in_pixel: Option<f32>,
     min_quiet_zone: f32,
     module_size_ref: f32,
@@ -562,7 +547,7 @@ pub fn IsPattern<const E2E: bool, const LEN: usize, const SUM: usize, const SPAR
         module_size_ref = module_size;
     }
 
-    let threshold = module_size_ref * (0.5 + (E2E as u8) as f32 * 0.25) + 0.5;
+    let threshold = module_size_ref * 0.5 + 0.5;
 
     for x in 0..LEN {
         if ((view[x] as f32) - (pattern[x] as f32) * module_size_ref).abs() > threshold {
@@ -573,9 +558,9 @@ pub fn IsPattern<const E2E: bool, const LEN: usize, const SUM: usize, const SPAR
     module_size
 }
 
-pub fn IsRightGuard<const N: usize, const SUM: usize, const IS_SPARCE: bool>(
+pub fn IsRightGuard<const N: usize, const SUM: usize>(
     view: &PatternView,
-    pattern: &FixedPattern<N, SUM, IS_SPARCE>,
+    pattern: &FixedPattern<N, SUM>,
     minQuietZone: f32,
     moduleSizeRef: f32,
 ) -> bool {
@@ -590,7 +575,7 @@ pub fn IsRightGuard<const N: usize, const SUM: usize, const IS_SPARCE: bool>(
 
     const E2E: bool = false;
 
-    IsPattern::<E2E, N, SUM, IS_SPARCE>(
+    IsPattern::<E2E, N, SUM>(
         view,
         pattern,
         spaceInPixel,
@@ -631,10 +616,10 @@ pub fn FindLeftGuardBy<const LEN: usize, Pred: Fn(&PatternView, Option<f32>) -> 
     Err(Exceptions::ILLEGAL_STATE)
 }
 
-pub fn FindLeftGuard<'a, const LEN: usize, const SUM: usize, const IS_SPARCE: bool>(
+pub fn FindLeftGuard<'a, const LEN: usize, const SUM: usize>(
     view: PatternView<'a>,
     minSize: usize,
-    pattern: &FixedPattern<LEN, SUM, IS_SPARCE>,
+    pattern: &FixedPattern<LEN, SUM>,
     minQuietZone: f32,
 ) -> Result<PatternView<'a>> {
     FindLeftGuardBy::<LEN, _>(view, std::cmp::max(minSize, LEN), |window, spaceInPixel| {
@@ -645,14 +630,7 @@ pub fn FindLeftGuard<'a, const LEN: usize, const SUM: usize, const IS_SPARCE: bo
         {
             return false;
         }
-        IsPattern::<false, LEN, SUM, IS_SPARCE>(
-            window,
-            pattern,
-            spaceInPixel,
-            minQuietZone,
-            0.0,
-            0.0,
-        ) != 0.0
+        IsPattern::<false, LEN, SUM>(window, pattern, spaceInPixel, minQuietZone, 0.0, 0.0) != 0.0
     })
 }
 

@@ -18,7 +18,7 @@ use crate::{RXingResultMetadataType, RXingResultMetadataValue};
 
 use crate::{
     BarcodeFormat, Exceptions, RXingResult,
-    common::{BitArray, Result},
+    common::{BitArray, PatternTable, Result},
     point,
 };
 
@@ -47,7 +47,7 @@ const END_PATTERN_REVERSED: [[u32; 3]; 2] = [
 // See ITFWriter.PATTERNS
 
 /// Patterns of Wide / Narrow lines to indicate each digit
-const PATTERNS: [[u32; 5]; 20] = [
+const PATTERNS: PatternTable<5, 20> = PatternTable::new([
     [N, N, W_LOWER, W_LOWER, N], // 0
     [W_LOWER, N, N, N, W_LOWER], // 1
     [N, W_LOWER, N, N, W_LOWER], // 2
@@ -68,7 +68,7 @@ const PATTERNS: [[u32; 5]; 20] = [
     [N, N, N, W, W],             // 7
     [W, N, N, W, N],             // 8
     [N, W, N, W, N],             // 9
-];
+]);
 
 /// Implements decoding of the ITF format, or Interleaved Two of Five.
 ///  This Reader will scan ITF barcodes of certain lengths only. At the moment it reads length 6, 8,
@@ -345,41 +345,25 @@ impl ITFReader {
         rowOffset: usize,
         pattern: &[u32; N],
     ) -> Result<[usize; 2]> {
-        let patternLength = N;
-        let mut counters = [0u32; N]; //new int[patternLength];
-        let width = row.get_size();
-        let mut isWhite = false;
-
-        let mut counterPosition = 0;
-        let mut patternStart = rowOffset;
-        for x in rowOffset..width {
-            // for (int x = rowOffset; x < width; x++) {
-            if row.get(x) != isWhite {
-                counters[counterPosition] += 1;
-            } else {
-                if counterPosition == patternLength - 1 {
-                    if one_d_reader::pattern_match_variance(
-                        &counters,
-                        pattern,
-                        MAX_INDIVIDUAL_VARIANCE,
-                    ) < MAX_AVG_VARIANCE
-                    {
-                        return Ok([patternStart, x]);
-                    }
-                    patternStart += (counters[0] + counters[1]) as usize;
-
-                    counters.copy_within(2..(counterPosition - 1 + 2), 0);
-                    counters[counterPosition - 1] = 0;
-                    counters[counterPosition] = 0;
-                    counterPosition -= 1;
+        let mut counters = [0u32; N];
+        one_d_reader::find_pattern_in_row(
+            row,
+            rowOffset,
+            false,
+            &mut counters,
+            |counters, start, end| {
+                if one_d_reader::pattern_match_variance_fixed(
+                    counters,
+                    pattern,
+                    MAX_INDIVIDUAL_VARIANCE,
+                ) < MAX_AVG_VARIANCE
+                {
+                    Some([start, end])
                 } else {
-                    counterPosition += 1;
+                    None
                 }
-                counters[counterPosition] = 1;
-                isWhite = !isWhite;
-            }
-        }
-        Err(Exceptions::NOT_FOUND)
+            },
+        )
     }
 
     /// Attempts to decode a sequence of ITF black/white lines into single
@@ -395,24 +379,88 @@ impl ITFReader {
     ///
     /// - `Exceptions::NOT_FOUND` if digit cannot be decoded
     fn decodeDigit(&self, counters: &[u32; 5]) -> Result<u32> {
-        let mut bestVariance = MAX_AVG_VARIANCE; // worst variance we'll accept
-        let mut bestMatch = -1_isize;
-        for (i, pattern) in PATTERNS.iter().enumerate() {
-            let variance =
-                one_d_reader::pattern_match_variance(counters, pattern, MAX_INDIVIDUAL_VARIANCE);
-            if variance < bestVariance {
-                bestVariance = variance;
-                bestMatch = i as isize;
-            } else if variance == bestVariance {
-                // if we find a second 'best match' with the same variance, we can not reliably report to have a suitable match
-                bestMatch = -1;
-                continue;
+        one_d_reader::best_pattern_match::<5, true>(
+            counters,
+            PATTERNS.iter(),
+            MAX_AVG_VARIANCE,
+            MAX_INDIVIDUAL_VARIANCE,
+        )
+        .map(|m| m as u32 % 10)
+        .ok_or(Exceptions::NOT_FOUND)
+    }
+}
+
+#[cfg(test)]
+mod table_tests {
+    use super::*;
+
+    #[test]
+    fn every_digit_pattern_decodes_to_its_digit() {
+        let reader = ITFReader::default();
+        for (index, pattern) in PATTERNS.patterns().iter().enumerate() {
+            for scale in 1..=3 {
+                let counters = pattern.map(|w| w * scale);
+                assert_eq!(
+                    reader.decodeDigit(&counters),
+                    Ok(index as u32 % 10),
+                    "pattern {index} at scale {scale}"
+                );
             }
         }
-        if bestMatch >= 0 {
-            Ok(bestMatch as u32 % 10)
-        } else {
-            Err(Exceptions::NOT_FOUND)
+    }
+
+    #[test]
+    fn totals_match_narrow_and_wide_widths() {
+        // Each ITF digit has two wide and three narrow elements.
+        for (i, &total) in PATTERNS.totals().iter().enumerate() {
+            let wide = if i < 10 { W_LOWER } else { W };
+            assert_eq!(total, 2 * wide + 3 * N, "pattern {i}");
         }
+    }
+
+    /// Exhaustively compares the tie-rejecting matcher ITF uses with the first-match-wins one:
+    /// they must agree except where the best variance is tied, where ITF must reject. At least
+    /// one such tie must exist in the search space, so the rejection path is really exercised.
+    #[test]
+    fn ties_are_rejected_and_nothing_else_changes() {
+        let mut ties = 0;
+        let mut matches = 0;
+        let mut counters = [1u32; 5];
+        loop {
+            let strict = one_d_reader::best_pattern_match::<5, true>(
+                &counters,
+                PATTERNS.iter(),
+                MAX_AVG_VARIANCE,
+                MAX_INDIVIDUAL_VARIANCE,
+            );
+            let lenient = one_d_reader::best_pattern_match::<5, false>(
+                &counters,
+                PATTERNS.iter(),
+                MAX_AVG_VARIANCE,
+                MAX_INDIVIDUAL_VARIANCE,
+            );
+            match (strict, lenient) {
+                (Some(a), Some(b)) => {
+                    assert_eq!(a, b, "{counters:?}");
+                    matches += 1;
+                }
+                (None, Some(_)) => ties += 1,
+                (None, None) => {}
+                (Some(_), None) => panic!("strict matched where lenient did not: {counters:?}"),
+            }
+            // Odometer over 1..=7 for each of the five counters.
+            let mut i = 0;
+            while i < 5 && counters[i] == 7 {
+                counters[i] = 1;
+                i += 1;
+            }
+            if i == 5 {
+                break;
+            }
+            counters[i] += 1;
+        }
+        assert!(matches > 0, "search space should contain matches");
+        assert!(ties > 0, "search space should contain at least one tie");
+        assert!(ITFReader::default().decodeDigit(&[4, 4, 4, 4, 4]).is_err());
     }
 }
