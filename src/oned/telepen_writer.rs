@@ -18,7 +18,6 @@ use crate::common::Result;
 use crate::oned::telepen_common;
 use crate::{BarcodeFormat, EncodeHints, Exceptions};
 use regex::Regex;
-use rxing_one_d_proc_derive::OneDWriter;
 
 use std::sync::LazyLock;
 
@@ -29,8 +28,10 @@ static RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^01|10$|01*0|00|1").u
 /// This class renders Telepen as `boolean[]`.
 ///
 /// Author: Chris Wood
-#[derive(OneDWriter, Default)]
+#[derive(Default)]
 pub struct TelepenWriter;
+
+crate::oned::impl_oned_writer!(TelepenWriter);
 
 impl OneDimensionalCodeWriter for TelepenWriter {
     fn encode_oned(&self, contents: &str) -> Result<Vec<bool>> {

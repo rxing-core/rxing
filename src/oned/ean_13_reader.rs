@@ -14,11 +14,8 @@
  * limitations under the License.
  */
 
-use rxing_one_d_proc_derive::{EANReader, OneDReader};
-
 use super::UPCEANReader;
 
-use super::OneDReader;
 use super::oned_constants::ean_13::FIRST_DIGIT_ENCODINGS;
 use super::oned_constants::upc_ean_shared::*;
 
@@ -30,8 +27,11 @@ use crate::common::Result;
 ///
 /// Authors: dswitkin@google.com (Daniel Switkin), Sean Owen, alasdair@google.com (Alasdair
 /// Mackintosh)
-#[derive(OneDReader, EANReader, Default)]
+#[derive(Default)]
 pub struct EAN13Reader;
+
+crate::oned::impl_upcean_reader!(EAN13Reader);
+
 impl UPCEANReader for EAN13Reader {
     fn getBarcodeFormat(&self) -> crate::BarcodeFormat {
         BarcodeFormat::EAN_13

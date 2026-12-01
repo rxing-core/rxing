@@ -146,3 +146,54 @@ pub trait OneDimensionalCodeWriter: Writer {
         10
     }
 }
+
+/// Encodes a one-dimensional barcode and renders it as a [`BitMatrix`].
+///
+/// This is the standard [`Writer::encode_with_hints`] behaviour for 1D writers, and what
+/// [`impl_oned_writer!`](crate::oned::impl_oned_writer) generates. It checks the arguments,
+/// encodes `contents` with [`OneDimensionalCodeWriter::encode_oned_with_hints`], and renders the
+/// result with [`OneDimensionalCodeWriter::renderRXingResult`], using the margin from
+/// [`EncodeHints::Margin`] or else [`OneDimensionalCodeWriter::getDefaultMargin`].
+///
+/// # Errors
+///
+/// Returns `Exceptions::IllegalArgumentException` if `contents` is empty, `width` or `height` is
+/// negative, `format` is not one of the writer's supported formats, or the margin hint is not a
+/// valid number. Also returns any error from encoding or rendering.
+pub fn encode_with_checks<W: OneDimensionalCodeWriter>(
+    writer: &W,
+    contents: &str,
+    format: &BarcodeFormat,
+    width: i32,
+    height: i32,
+    hints: &EncodeHints,
+) -> Result<BitMatrix> {
+    if contents.is_empty() {
+        return Err(Exceptions::illegal_argument_with("Found empty contents"));
+    }
+
+    if width < 0 || height < 0 {
+        return Err(Exceptions::illegal_argument_with(format!(
+            "Negative size is not allowed. Input: {width}x{height}"
+        )));
+    }
+
+    if let Some(supported_formats) = writer.getSupportedWriteFormats()
+        && !supported_formats.contains(format)
+    {
+        return Err(Exceptions::illegal_argument_with(format!(
+            "Can only encode {supported_formats:?}, but got {format:?}"
+        )));
+    }
+
+    let sides_margin = match &hints.Margin {
+        Some(margin) => margin.parse::<u32>().map_err(|_| {
+            Exceptions::illegal_argument_with(format!("Invalid margin value: '{margin}'"))
+        })?,
+        None => writer.getDefaultMargin(),
+    };
+
+    let code = writer.encode_oned_with_hints(contents, hints)?;
+
+    W::renderRXingResult(&code, width, height, sides_margin)
+}

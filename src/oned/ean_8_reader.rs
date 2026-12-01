@@ -14,10 +14,8 @@
  * limitations under the License.
  */
 
-use super::OneDReader;
 use crate::common::Result;
 use crate::{BarcodeFormat, Exceptions};
-use rxing_one_d_proc_derive::{EANReader, OneDReader};
 
 use super::UPCEANReader;
 use super::oned_constants::upc_ean_shared::*;
@@ -25,8 +23,10 @@ use super::oned_constants::upc_ean_shared::*;
 /// Implements decoding of the EAN-8 format.
 ///
 /// Author: Sean Owen
-#[derive(OneDReader, EANReader, Default)]
+#[derive(Default)]
 pub struct EAN8Reader;
+
+crate::oned::impl_upcean_reader!(EAN8Reader);
 
 impl UPCEANReader for EAN8Reader {
     fn getBarcodeFormat(&self) -> crate::BarcodeFormat {

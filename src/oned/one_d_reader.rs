@@ -339,3 +339,57 @@ pub fn record_pattern_in_reverse<const N: usize>(
 
     Ok(())
 }
+
+/// Decodes a one-dimensional barcode, retrying on a rotated image when needed.
+///
+/// This is the standard [`Reader::decode_with_hints`] behaviour for 1D readers, and what
+/// [`impl_oned_reader!`](crate::oned::impl_oned_reader) generates. It first runs
+/// [`OneDReader::_do_decode`] on `image`. If that finds nothing (`Exceptions::NotFoundException`),
+/// [`DecodeHints::TryHarder`] is set, and the image supports rotation, it tries again on the image
+/// rotated 90° counter-clockwise. A rotated result gets its `ORIENTATION` metadata and result
+/// points mapped back to the original image.
+///
+/// Any other error from the first attempt (a checksum or format failure, for example) is returned
+/// as is, without trying the rotated image.
+///
+/// # Errors
+///
+/// Returns the error from the first attempt if no rotated attempt is made, otherwise the error
+/// from the rotated attempt. Also returns an error if the luminance source fails to rotate.
+pub fn decode_with_rotation<R: OneDReader, B: Binarizer>(
+    reader: &mut R,
+    image: &mut BinaryBitmap<B>,
+    hints: &DecodeHints,
+) -> Result<RXingResult> {
+    // Note that we don't try rotation without the try harder flag, even if rotation was supported.
+    match reader._do_decode(image, hints) {
+        Err(Exceptions::NotFoundException(_))
+            if hints.TryHarder.unwrap_or(false) && image.is_rotate_supported() => {}
+        first_attempt => return first_attempt,
+    }
+
+    let mut rotated_image = image.try_rotate_counter_clockwise()?;
+    let mut result = reader._do_decode(&mut rotated_image, hints)?;
+
+    // Record that we found it rotated 90 degrees CCW / 270 degrees CW, adding in any
+    // orientation that _do_decode() found (for example, reversed).
+    let orientation = match result
+        .getRXingResultMetadata()
+        .get(&RXingResultMetadataType::ORIENTATION)
+    {
+        Some(RXingResultMetadataValue::Orientation(found)) => (270 + found) % 360,
+        _ => 270,
+    };
+    result.putMetadata(
+        RXingResultMetadataType::ORIENTATION,
+        RXingResultMetadataValue::Orientation(orientation),
+    );
+
+    // Map result points from the rotated image back to the original one.
+    let height = rotated_image.get_height() as f32;
+    for p in result.getPointsMut() {
+        *p = point(height - p.y - 1.0, p.x);
+    }
+
+    Ok(result)
+}

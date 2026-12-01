@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-use rxing_one_d_proc_derive::OneDReader;
-
 use crate::{RXingResultMetadataType, RXingResultMetadataValue};
 
 use crate::{
@@ -85,11 +83,12 @@ const PATTERNS: [[u32; 5]; 20] = [
 /// is a great reference for Interleaved 2 of 5 information.
 ///
 /// Author: kevin.osullivan@sita.aero, SITA Lab.
-#[derive(OneDReader)]
 pub struct ITFReader {
     // Stores the actual narrow line width of the image being decoded.
     narrowLineWidth: i32,
 }
+
+crate::oned::impl_oned_reader!(ITFReader);
 
 impl Default for ITFReader {
     fn default() -> Self {

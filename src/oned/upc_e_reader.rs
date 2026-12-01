@@ -14,13 +14,12 @@
  * limitations under the License.
  */
 
-use super::{OneDReader, UPCEANReader};
+use super::UPCEANReader;
 use crate::{
     BarcodeFormat, Exceptions,
     common::Result,
     oned::upcean_common::{checkStandardUPCEANChecksum, convertUPCEtoUPCA},
 };
-use rxing_one_d_proc_derive::{EANReader, OneDReader};
 
 use super::oned_constants::upc_e::*;
 use super::oned_constants::upc_ean_shared::L_AND_G_PATTERNS;
@@ -31,8 +30,10 @@ use super::oned_constants::upc_ean_shared::L_AND_G_PATTERNS;
 /// UPC-E information.
 ///
 /// Author: Sean Owen
-#[derive(OneDReader, EANReader, Default)]
+#[derive(Default)]
 pub struct UPCEReader;
+
+crate::oned::impl_upcean_reader!(UPCEReader);
 
 impl UPCEANReader for UPCEReader {
     fn getBarcodeFormat(&self) -> crate::BarcodeFormat {

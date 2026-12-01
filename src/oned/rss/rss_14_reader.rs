@@ -69,52 +69,12 @@ impl OneDReader for RSS14Reader {
     }
 }
 impl Reader for RSS14Reader {
-    fn decode<B: Binarizer>(&mut self, image: &mut crate::BinaryBitmap<B>) -> Result<RXingResult> {
-        self.decode_with_hints(image, &DecodeHints::default())
-    }
-
-    // Note that we don't try rotation without the try harder flag, even if rotation was supported.
     fn decode_with_hints<B: Binarizer>(
         &mut self,
         image: &mut crate::BinaryBitmap<B>,
         hints: &DecodeHints,
-    ) -> Result<crate::RXingResult> {
-        if let Ok(res) = self._do_decode(image, hints) {
-            Ok(res)
-        } else {
-            let tryHarder = hints.TryHarder.unwrap_or(false);
-            if tryHarder && image.is_rotate_supported() {
-                let mut rotatedImage = image.rotate_counter_clockwise();
-                let mut result = self._do_decode(&mut rotatedImage, hints)?;
-                // Record that we found it rotated 90 degrees CCW / 270 degrees CW
-                let metadata = result.getRXingResultMetadata();
-                let mut orientation = 270;
-                if metadata.contains_key(&RXingResultMetadataType::ORIENTATION) {
-                    // But if we found it reversed in doDecode(), add in that result here:
-                    if let Some(RXingResultMetadataValue::Orientation(or)) =
-                        metadata.get(&RXingResultMetadataType::ORIENTATION)
-                    {
-                        orientation = (270 + or) % 360;
-                    }
-                }
-                result.putMetadata(
-                    RXingResultMetadataType::ORIENTATION,
-                    RXingResultMetadataValue::Orientation(orientation),
-                );
-                // Update result points
-                let height = rotatedImage.get_height();
-                // let total_points = result.getPoints().len();
-                // let points = result.getPointsMut();
-                for point in result.getPointsMut() {
-                    std::mem::swap(&mut point.x, &mut point.y);
-                    point.x = height as f32 - point.x - 1.0
-                }
-
-                Ok(result)
-            } else {
-                Err(Exceptions::NOT_FOUND)
-            }
-        }
+    ) -> Result<RXingResult> {
+        crate::oned::decode_with_rotation(self, image, hints)
     }
 
     fn reset(&mut self) {

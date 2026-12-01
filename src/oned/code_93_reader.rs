@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-use rxing_one_d_proc_derive::OneDReader;
-
 use crate::{
     BarcodeFormat, Exceptions, RXingResult,
     common::{BitArray, Result},
@@ -33,11 +31,12 @@ use crate::oned::oned_constants::code_93::*;
 /// See also: `Code39Reader`
 ///
 /// Author: Sean Owen
-#[derive(OneDReader)]
 pub struct Code93Reader {
     decodeRowRXingResult: String,
     counters: [u32; 6],
 }
+
+crate::oned::impl_oned_reader!(Code93Reader);
 
 impl Default for Code93Reader {
     fn default() -> Self {

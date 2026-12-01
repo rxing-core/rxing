@@ -214,21 +214,25 @@ impl<B: Binarizer> BinaryBitmap<B> {
     ///
     /// Returns a rotated version of this object.
     pub fn rotate_counter_clockwise(&mut self) -> Self {
+        self.try_rotate_counter_clockwise()
+            .expect("new lum source expected")
+    }
+
+    /// Like [`BinaryBitmap::rotate_counter_clockwise`], but returns the luminance source's
+    /// error instead of panicking when it cannot rotate.
+    pub(crate) fn try_rotate_counter_clockwise(&mut self) -> Result<Self> {
         let newSource = self
             .binarizer
             .get_luminance_source()
-            .rotate_counter_clockwise();
-        let mut rotated = BinaryBitmap::new(
-            self.binarizer
-                .create_binarizer(newSource.expect("new lum source expected")),
-        );
+            .rotate_counter_clockwise()?;
+        let mut rotated = BinaryBitmap::new(self.binarizer.create_binarizer(newSource));
         // Carry over our inverted view (see `crop`): the 1D TryHarder path
         // rotates the bitmap during an AlsoInverted retry and must keep scanning
         // the inverted image.
         if self.inverted {
             rotated.invert();
         }
-        rotated
+        Ok(rotated)
     }
 
     /// Returns a new object with rotated image data by 45 degrees counterclockwise.

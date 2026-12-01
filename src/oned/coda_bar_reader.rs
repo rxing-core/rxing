@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-use rxing_one_d_proc_derive::OneDReader;
-
 use super::oned_constants::coda_bar::*;
 use crate::Exceptions;
 use crate::RXingResult;
@@ -28,13 +26,14 @@ use super::OneDReader;
 /// Decodes Codabar barcodes.
 ///
 /// Authors: Bas Vijfwinkel, David Walker
-#[derive(OneDReader)]
 pub struct CodaBarReader {
     // Keep some instance variables to avoid reallocations
     decodeRowRXingResult: String,
     counters: Vec<u32>,
     counterLength: usize,
 }
+
+crate::oned::impl_oned_reader!(CodaBarReader);
 
 impl Default for CodaBarReader {
     fn default() -> Self {

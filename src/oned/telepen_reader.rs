@@ -18,8 +18,6 @@ use std::io::Read;
 
 use crate::{RXingResultMetadataType, RXingResultMetadataValue};
 
-use rxing_one_d_proc_derive::OneDReader;
-
 use crate::Exceptions;
 use crate::RXingResult;
 use crate::common::{BitArray, Result};
@@ -31,12 +29,13 @@ use super::OneDReader;
 /// Decodes Telepen barcodes.
 ///
 /// Author: Chris Wood
-#[derive(OneDReader)]
 pub struct TelepenReader {
     // Keep some instance variables to avoid reallocations
     counters: Box<[u32]>,
     counterLength: usize,
 }
+
+crate::oned::impl_oned_reader!(TelepenReader);
 
 impl Default for TelepenReader {
     fn default() -> Self {

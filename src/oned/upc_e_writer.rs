@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-use rxing_one_d_proc_derive::OneDWriter;
-
 use crate::common::Result;
 use crate::{BarcodeFormat, Exceptions};
 
@@ -31,8 +29,10 @@ const CODE_WIDTH: usize = 3 + // start guard
 /// This object renders an UPC-E code as a `BitMatrix`.
 ///
 /// Author: 0979097955s@gmail.com (RX)
-#[derive(OneDWriter, Default)]
+#[derive(Default)]
 pub struct UPCEWriter;
+
+crate::oned::impl_oned_writer!(UPCEWriter);
 
 impl UPCEANWriter for UPCEWriter {}
 

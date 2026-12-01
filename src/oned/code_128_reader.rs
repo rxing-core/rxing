@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-use rxing_one_d_proc_derive::OneDReader;
-
 use crate::{
     BarcodeFormat, Exceptions, RXingResult,
     common::{BitArray, Result},
@@ -29,8 +27,10 @@ use super::{OneDReader, one_d_reader, oned_constants::code_128::CODE_PATTERNS};
 /// Decodes Code 128 barcodes.
 ///
 /// Author: Sean Owen
-#[derive(OneDReader, Default)]
+#[derive(Default)]
 pub struct Code128Reader;
+
+crate::oned::impl_oned_reader!(Code128Reader);
 
 impl OneDReader for Code128Reader {
     fn decode_row(

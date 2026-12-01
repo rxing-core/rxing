@@ -46,13 +46,17 @@ pub trait Writer {
     /// # Errors
     ///
     /// - `Exceptions::WRITER` if contents cannot be encoded legally in a format
+    ///
+    /// The default implementation calls [`Writer::encode_with_hints`] with default hints.
     fn encode(
         &self,
         contents: &str,
         format: &BarcodeFormat,
         width: i32,
         height: i32,
-    ) -> Result<BitMatrix>;
+    ) -> Result<BitMatrix> {
+        self.encode_with_hints(contents, format, width, height, &EncodeHints::default())
+    }
 
     /// # Arguments
     ///

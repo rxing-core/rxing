@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-use rxing_one_d_proc_derive::OneDWriter;
-
 use crate::{BarcodeFormat, Exceptions, common::Result, oned::upcean_common};
 
 use super::{OneDimensionalCodeWriter, UPCEANWriter, oned_constants::upc_ean_shared};
@@ -23,8 +21,10 @@ use super::{OneDimensionalCodeWriter, UPCEANWriter, oned_constants::upc_ean_shar
 /// This object renders an EAN8 code as a `BitMatrix`.
 ///
 /// Author: aripollak@gmail.com (Ari Pollak)
-#[derive(OneDWriter, Default)]
+#[derive(Default)]
 pub struct EAN8Writer;
+
+crate::oned::impl_oned_writer!(EAN8Writer);
 
 const CODE_WIDTH: usize = 3 + // start guard
       (7 * 4) + // left bars

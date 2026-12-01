@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-use rxing_one_d_proc_derive::OneDReader;
 use std::sync::LazyLock;
 
 use crate::common::{BitArray, Result};
@@ -33,13 +32,15 @@ use crate::oned::oned_constants::code_39::*;
 /// See also: `Code93Reader`
 ///
 /// Author: Sean Owen
-#[derive(OneDReader)]
 pub struct Code39Reader {
     usingCheckDigit: bool,
     extendedMode: bool,
     decodeRowRXingResult: String,
     // counters: Vec<u32>,
 }
+
+crate::oned::impl_oned_reader!(Code39Reader);
+
 impl Default for Code39Reader {
     fn default() -> Self {
         Self::with_use_check_digit(false)

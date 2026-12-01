@@ -14,16 +14,16 @@
  * limitations under the License.
  */
 
-use rxing_one_d_proc_derive::OneDWriter;
-
 use crate::common::Result;
 use crate::{BarcodeFormat, Exceptions};
 
 use super::{OneDimensionalCodeWriter, oned_constants::code_93};
 
 /// This object renders a CODE93 code as a BitMatrix
-#[derive(OneDWriter, Default)]
+#[derive(Default)]
 pub struct Code93Writer;
+
+crate::oned::impl_oned_writer!(Code93Writer);
 
 impl OneDimensionalCodeWriter for Code93Writer {
     /// # Arguments

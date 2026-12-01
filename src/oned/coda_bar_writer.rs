@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-use rxing_one_d_proc_derive::OneDWriter;
-
 use crate::common::Result;
 use crate::{BarcodeFormat, Exceptions};
 
@@ -29,8 +27,10 @@ const DEFAULT_GUARD: char = START_END_CHARS[0];
 /// This class renders CodaBar as `boolean[]`.
 ///
 /// Author: dsbnatut@gmail.com (Kazuki Nishiura)
-#[derive(OneDWriter, Default)]
+#[derive(Default)]
 pub struct CodaBarWriter;
+
+crate::oned::impl_oned_writer!(CodaBarWriter);
 
 impl OneDimensionalCodeWriter for CodaBarWriter {
     fn encode_oned(&self, contents: &str) -> Result<Vec<bool>> {

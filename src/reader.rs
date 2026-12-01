@@ -39,7 +39,11 @@ pub trait Reader {
     /// - `Exceptions::NOT_FOUND` if no potential barcode is found
     /// - `Exceptions::CHECKSUM` if a potential barcode is found but does not pass its checksum
     /// - `Exceptions::FORMAT` if a potential barcode is found but format is invalid
-    fn decode<B: Binarizer>(&mut self, image: &mut BinaryBitmap<B>) -> Result<RXingResult>;
+    ///
+    /// The default implementation calls [`Reader::decode_with_hints`] with default hints.
+    fn decode<B: Binarizer>(&mut self, image: &mut BinaryBitmap<B>) -> Result<RXingResult> {
+        self.decode_with_hints(image, &DecodeHints::default())
+    }
 
     /// Locates and decodes a barcode in some format within an image. This method also accepts
     /// hints, each possibly associated to some data, which may help the implementation decode.

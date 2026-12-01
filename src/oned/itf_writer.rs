@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-use rxing_one_d_proc_derive::OneDWriter;
-
 use crate::common::Result;
 use crate::{BarcodeFormat, Exceptions};
 
@@ -24,8 +22,10 @@ use super::OneDimensionalCodeWriter;
 /// This object renders a ITF code as a `BitMatrix`.
 ///
 /// Author: erik.barbara@gmail.com (Erik Barbara)
-#[derive(OneDWriter, Default)]
+#[derive(Default)]
 pub struct ITFWriter;
+
+crate::oned::impl_oned_writer!(ITFWriter);
 
 impl OneDimensionalCodeWriter for ITFWriter {
     fn encode_oned(&self, contents: &str) -> Result<Vec<bool>> {
