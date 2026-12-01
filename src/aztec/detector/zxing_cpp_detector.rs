@@ -40,39 +40,30 @@ pub fn locate_bullseye(image: &BitMatrix, seed: Point) -> Option<BullseyeMatch> 
 
     let range = (image.getWidth().min(image.getHeight()) / 2) as i32;
 
-    if let Some(m) = try_pattern::<11, 11>(
-        image,
-        seed,
-        range,
-        &FULL_BULLSEYE.into(),
-        FULL_NB_CENTER_LAYERS,
-        false,
-    ) {
+    if let Some(m) =
+        try_pattern::<_, _, FULL_NB_CENTER_LAYERS, false>(image, seed, range, &FULL_BULLSEYE)
+    {
         return Some(m);
     }
 
-    try_pattern::<7, 7>(
-        image,
-        seed,
-        range,
-        &COMPACT_BULLSEYE.into(),
-        COMPACT_NB_CENTER_LAYERS,
-        true,
-    )
+    try_pattern::<_, _, COMPACT_NB_CENTER_LAYERS, true>(image, seed, range, &COMPACT_BULLSEYE)
 }
 
-fn try_pattern<const LEN: usize, const SUM: usize>(
+fn try_pattern<
+    const LEN: usize,
+    const SUM: usize,
+    const NB_CENTER_LAYERS: u32,
+    const COMPACT: bool,
+>(
     image: &BitMatrix,
     seed: Point,
     range: i32,
-    pattern: &[PatternType; LEN],
-    nb_center_layers: u32,
-    compact: bool,
+    pattern: &FixedPattern<LEN, SUM>,
 ) -> Option<BullseyeMatch> {
-    let found = LocateConcentricPattern::<E2E, LEN, SUM>(image, pattern, seed, range)?;
+    let found = LocateConcentricPattern::<E2E, LEN, SUM>(image, pattern.as_array(), seed, range)?;
 
-    let module_size = found.size as f32 / LEN as f32;
-    let half_side = nb_center_layers as f32 * module_size;
+    let half_side_ratio: f32 = const { NB_CENTER_LAYERS as f32 / LEN as f32 };
+    let half_side = found.size as f32 * half_side_ratio;
     let center = found.p;
 
     let corners = Quadrilateral::new(
@@ -82,7 +73,10 @@ fn try_pattern<const LEN: usize, const SUM: usize>(
         point(center.x - half_side, center.y - half_side), // top left
     );
 
-    Some(BullseyeMatch { corners, compact })
+    Some(BullseyeMatch {
+        corners,
+        compact: COMPACT,
+    })
 }
 
 /// A candidate bullseye found by [`find_bullseye_candidates`]: its (approximate) center and the

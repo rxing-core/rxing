@@ -290,34 +290,31 @@ impl<'a> Detector<'_> {
     ///
     /// - `Exceptions::NOT_FOUND` if the array contains too many errors
     fn get_corrected_parameter_data(parameterData: u64, compact: bool) -> Result<u32> {
-        let mut parameter_data = parameterData;
-
-        let num_codewords: i32;
-        let num_data_codewords: i32;
-
         if compact {
-            num_codewords = 7;
-            num_data_codewords = 2;
+            Self::decode_parameter_words::<7, 2>(parameterData)
         } else {
-            num_codewords = 10;
-            num_data_codewords = 4;
+            Self::decode_parameter_words::<10, 4>(parameterData)
         }
+    }
 
-        let num_eccodewords = num_codewords - num_data_codewords;
-        let mut parameterWords = vec![0; num_codewords as usize];
-        for i in (0..num_codewords).rev() {
-            // for (int i = numCodewords - 1; i >= 0; --i) {
-            parameterWords[i as usize] = (parameter_data & 0xF) as i32;
+    fn decode_parameter_words<const NUM_CW: usize, const NUM_DATA: usize>(
+        mut parameter_data: u64,
+    ) -> Result<u32> {
+        const {
+            assert!(NUM_CW > NUM_DATA, "Aztec parameter words must include EC");
+        }
+        let mut parameter_words = [0i32; NUM_CW];
+        for slot in parameter_words.iter_mut().rev() {
+            *slot = (parameter_data & 0xF) as i32;
             parameter_data >>= 4;
         }
         let field = reedsolomon::PredefinedGenericGF::AztecParam.into();
         let rs_decoder = ReedSolomonDecoder::new(field);
-        rs_decoder.decode(&mut parameterWords, num_eccodewords)?;
-        // Toss the error correction.  Just return the data as an integer
+        rs_decoder.decode(&mut parameter_words, (NUM_CW - NUM_DATA) as i32)?;
+        // Toss the error correction. Just return the data as an integer
         let mut result: u32 = 0;
-        for i in 0..num_data_codewords {
-            // for (int i = 0; i < numDataCodewords; i++) {
-            result = (result << 4) + parameterWords[i as usize] as u32;
+        for &word in &parameter_words[..NUM_DATA] {
+            result = (result << 4) + word as u32;
         }
         Ok(result)
     }
@@ -733,5 +730,66 @@ impl<'a> Detector<'_> {
         } else {
             4 * self.nb_layers + 2 * ((2 * self.nb_layers + 6) / 15) + 15
         }
+    }
+}
+
+#[cfg(test)]
+mod parameter_tests {
+    use super::*;
+    use crate::common::reedsolomon::ReedSolomonEncoder;
+
+    /// Packs `data` nibbles plus Reed-Solomon check nibbles (GF(16)) into the parameter bits the
+    /// detector reads, most significant nibble first.
+    fn parameter_bits(data: &[i32], total: usize) -> u64 {
+        let mut words = data.to_vec();
+        words.resize(total, 0);
+        ReedSolomonEncoder::new(reedsolomon::PredefinedGenericGF::AztecParam.into())
+            .unwrap()
+            .encode(&mut words, total - data.len())
+            .unwrap();
+        words.iter().fold(0u64, |acc, &w| (acc << 4) | w as u64)
+    }
+
+    #[test]
+    fn compact_parameters_decode_and_correct() {
+        for data in [[0, 0], [0x3, 0xA], [0xF, 0xF]] {
+            let bits = parameter_bits(&data, 7);
+            let expected = ((data[0] << 4) | data[1]) as u32;
+            assert_eq!(
+                Detector::get_corrected_parameter_data(bits, true),
+                Ok(expected)
+            );
+            // Five check words correct two errored nibbles.
+            let corrupted = bits ^ (0x5 << 4) ^ (0xC << 24);
+            assert_eq!(
+                Detector::get_corrected_parameter_data(corrupted, true),
+                Ok(expected)
+            );
+        }
+    }
+
+    #[test]
+    fn full_parameters_decode_and_correct() {
+        for data in [[0, 0, 0, 0], [0x1, 0x2, 0x3, 0x4], [0xF, 0xE, 0xD, 0xC]] {
+            let bits = parameter_bits(&data, 10);
+            let expected = data.iter().fold(0u32, |acc, &d| (acc << 4) | d as u32);
+            assert_eq!(
+                Detector::get_corrected_parameter_data(bits, false),
+                Ok(expected)
+            );
+            // Six check words correct three errored nibbles, including data nibbles.
+            let corrupted = bits ^ (0x9 << 36) ^ (0x1 << 28) ^ (0x7 << 8);
+            assert_eq!(
+                Detector::get_corrected_parameter_data(corrupted, false),
+                Ok(expected)
+            );
+        }
+    }
+
+    #[test]
+    fn too_many_errors_fail() {
+        let bits = parameter_bits(&[0x1, 0x2], 7);
+        let corrupted = bits ^ 0x0FFF_FFFF;
+        assert!(Detector::get_corrected_parameter_data(corrupted, true).is_err());
     }
 }
