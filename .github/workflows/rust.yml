@@ -19,7 +19,7 @@ jobs:
     - name: Format check
       run: cargo fmt --all -- --check
     - name: Clippy
-      run: cargo clippy --workspace --lib -- -D warnings
+      run: cargo clippy --workspace --all-targets -- -D warnings
     - name: Check
       run: cargo check --workspace --release --verbose
     - name: Check feature matrix
