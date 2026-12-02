@@ -316,3 +316,71 @@ fn upscale_layer(source: &Luma8Source<'_>, factor: u32) -> Option<Luma8Luminance
 
     Luma8LuminanceSource::new(resized_raw, target_width as u32, target_height as u32).ok()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{RXingResult, Reader, common::Result};
+
+    /// Fails every decode, recording the largest layer it was handed. Panics on a layer over the
+    /// upscale limit, so a regression fails the test instead of exhausting memory.
+    #[derive(Default)]
+    struct LayerSizeProbe {
+        layers: usize,
+        largest: usize,
+    }
+
+    impl Reader for LayerSizeProbe {
+        fn decode_with_hints<B: Binarizer>(
+            &mut self,
+            image: &mut BinaryBitmap<B>,
+            _hints: &DecodeHints,
+        ) -> Result<RXingResult> {
+            let pixels = image.get_width() * image.get_height();
+            assert!(
+                pixels <= MAX_UPSCALE_PIXELS,
+                "layer of {pixels} pixels exceeds the upscale limit"
+            );
+            self.layers += 1;
+            self.largest = self.largest.max(pixels);
+            Err(Exceptions::NOT_FOUND)
+        }
+    }
+
+    #[test]
+    fn upscale_layer_refuses_layers_over_the_pixel_limit() {
+        // 4000 x 1778 * 9 = 64,008,000 pixels: just over the limit.
+        let over = Luma8LuminanceSource::with_empty_image(4000, 1778);
+        assert!(upscale_layer(&over, 3).is_none());
+
+        // 100 x 100 * 9 = 90,000 pixels.
+        let small = Luma8LuminanceSource::with_empty_image(100, 100);
+        let up = upscale_layer(&small, 3).expect("small layer upscales");
+        assert_eq!((up.get_width(), up.get_height()), (300, 300));
+    }
+
+    #[test]
+    fn upscale_layer_rejects_overflowing_dimensions() {
+        let src = Luma8LuminanceSource::with_empty_image(2, 2);
+        assert!(upscale_layer(&src, u32::MAX).is_none());
+        assert!(upscale_layer(&src, 0).is_none());
+    }
+
+    // A long, thin image keeps its short side under the upscale threshold through every layer.
+    // Without the pixel limit, upscaling 10,000 x 1 by 3 each time reaches 5.3 billion pixels.
+    #[test]
+    fn long_thin_image_stops_upscaling_at_the_pixel_limit() {
+        let pixels = vec![255u8; 10_000];
+        let source = Luma8LuminanceSource::new(pixels, 10_000, 1).unwrap();
+        let mut image = BinaryBitmap::new(HybridBinarizer::new(source));
+
+        let mut reader = FilteredImageReader::new(LayerSizeProbe::default());
+        let result = reader.decode_with_hints(&mut image, &DecodeHints::default());
+
+        assert_eq!(result, Err(Exceptions::NOT_FOUND));
+        // 10,000 x 1 and its upscales to 30,000 x 3, 90,000 x 9 and 270,000 x 27; the next,
+        // 810,000 x 81 (65.6 million pixels), is refused. Each layer is tried plain and closed.
+        assert_eq!(reader.0.largest, 270_000 * 27);
+        assert_eq!(reader.0.layers, 4 * 2);
+    }
+}

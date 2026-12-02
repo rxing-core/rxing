@@ -327,3 +327,45 @@ pub fn fitted_bullseye_corners(
     res.push((false, corners(&inner, 7.0)));
     res
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An image tiled with Aztec bullseyes: concentric squares, dark at even ring distances from
+    /// the center module out to ring 4, with `module` pixels per module and one bullseye every
+    /// `period` modules, starting `offset` modules in from the top-left corner.
+    fn bullseye_tiling(size: u32, module: u32, period: u32, offset: u32) -> BitMatrix {
+        let mut image = BitMatrix::new(size, size).unwrap();
+        for y in 0..size {
+            for x in 0..size {
+                let tile = |v: u32| (v / module + period - offset) % period;
+                let (cx, cy) = (tile(x), tile(y));
+                if cx < 9 && cy < 9 {
+                    let ring = cx.abs_diff(4).max(cy.abs_diff(4));
+                    if ring % 2 == 0 {
+                        image.set(x, y);
+                    }
+                }
+            }
+        }
+        image
+    }
+
+    #[test]
+    fn single_bullseye_is_found() {
+        let image = bullseye_tiling(60, 3, 100, 3);
+        let candidates = find_bullseye_candidates(&image);
+        assert_eq!(candidates.len(), 1, "{candidates:?}");
+    }
+
+    // Each candidate costs up to three grid samples and Reed-Solomon decodes, twice per image
+    // (plain and mirrored), so an image full of bullseyes must not yield one candidate each.
+    #[test]
+    fn bullseye_flood_is_capped() {
+        // 1200 / (3 * 12) = 33 bullseyes per side, over a thousand in all.
+        let image = bullseye_tiling(1200, 3, 12, 0);
+        let candidates = find_bullseye_candidates(&image);
+        assert_eq!(candidates.len(), 64);
+    }
+}
