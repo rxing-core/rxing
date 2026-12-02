@@ -663,7 +663,14 @@ fn issue_69_timed() {
         let _ = tx.send(r);
     });
 
-    match rx.recv_timeout(Duration::from_secs(30)) {
+    // Unoptimized builds run this search several times slower, so they get a longer limit; the
+    // release limit is the one that guards against regressions.
+    let limit = if cfg!(debug_assertions) {
+        Duration::from_secs(180)
+    } else {
+        Duration::from_secs(30)
+    };
+    match rx.recv_timeout(limit) {
         Ok(Ok(())) => {} // finished in time
         Ok(Err(e)) => panic!("search panicked with: {e:?}"),
         Err(_) => panic!("search timed out"), // did not finish in time
