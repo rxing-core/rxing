@@ -33,13 +33,10 @@ use std::collections::HashMap;
 
 use super::{ParsedRXingResult, ParsedRXingResultType};
 
-/**
- * Represents a parsed result that encodes extended product information as encoded
- * by the RSS format, like weight, price, dates, etc.
- *
- * @author Antonio Manuel Benjumea Conde, Servinform, S.A.
- * @author Agustín Delgado, Servinform, S.A.
- */
+/// Represents a parsed result that encodes extended product information as encoded
+/// by the RSS format, like weight, price, dates, etc.
+///
+/// Authors: Antonio Manuel Benjumea Conde, Servinform, S.A., Agustín Delgado, Servinform, S.A.
 #[derive(PartialEq, Eq, Debug)]
 pub struct ExpandedProductParsedRXingResult {
     rawText: String,
@@ -70,9 +67,12 @@ impl ParsedRXingResult for ExpandedProductParsedRXingResult {
 }
 
 impl ExpandedProductParsedRXingResult {
+    /// [`getWeightType`](Self::getWeightType) for a weight in kilograms.
     pub const KILOGRAM: &'static str = "KG";
+    /// [`getWeightType`](Self::getWeightType) for a weight in pounds.
     pub const POUND: &'static str = "LB";
 
+    /// Creates a result. Parsing builds these for you; this is for custom parsers and tests.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         rawText: String,
@@ -110,62 +110,83 @@ impl ExpandedProductParsedRXingResult {
         }
     }
 
+    /// Returns the decoded text the fields were read from.
     pub fn getRawText(&self) -> &str {
         &self.rawText
     }
 
+    /// Returns the GTIN (application identifier 01), or an empty string.
     pub fn getProductID(&self) -> &str {
         &self.productID
     }
 
+    /// Returns the serial shipping container code (AI 00), or an empty string.
     pub fn getSscc(&self) -> &str {
         &self.sscc
     }
 
+    /// Returns the batch or lot number (AI 10), or an empty string.
     pub fn getLotNumber(&self) -> &str {
         &self.lotNumber
     }
 
+    /// Returns the production date (AI 11) as `YYMMDD`, or an empty string.
     pub fn getProductionDate(&self) -> &str {
         &self.productionDate
     }
 
+    /// Returns the packaging date (AI 13) as `YYMMDD`, or an empty string.
     pub fn getPackagingDate(&self) -> &str {
         &self.packagingDate
     }
 
+    /// Returns the best-before date (AI 15) as `YYMMDD`, or an empty string.
     pub fn getBestBeforeDate(&self) -> &str {
         &self.bestBeforeDate
     }
 
+    /// Returns the expiration date (AI 17) as `YYMMDD`, or an empty string.
     pub fn getExpirationDate(&self) -> &str {
         &self.expirationDate
     }
 
+    /// Returns the net weight (AI 310n or 320n) as decoded, without its decimal point; see
+    /// [`getWeightIncrement`](Self::getWeightIncrement). Empty if there is none.
     pub fn getWeight(&self) -> &str {
         &self.weight
     }
 
+    /// Returns [`KILOGRAM`](Self::KILOGRAM) or [`POUND`](Self::POUND), or an empty string if there is
+    /// no weight.
     pub fn getWeightType(&self) -> &str {
         &self.weightType
     }
 
+    /// Returns the number of decimal places in [`getWeight`](Self::getWeight), a digit from `"0"`
+    /// to `"9"` taken from the application identifier.
     pub fn getWeightIncrement(&self) -> &str {
         &self.weightIncrement
     }
 
+    /// Returns the price (AI 392n or 393n) as decoded, without its decimal point; see
+    /// [`getPriceIncrement`](Self::getPriceIncrement). Empty if there is none.
     pub fn getPrice(&self) -> &str {
         &self.price
     }
 
+    /// Returns the number of decimal places in [`getPrice`](Self::getPrice), a digit from `"0"` to
+    /// `"3"` taken from the application identifier.
     pub fn getPriceIncrement(&self) -> &str {
         &self.priceIncrement
     }
 
+    /// Returns the ISO 4217 numeric currency code from AI 393n, such as `"978"` for euros, or an
+    /// empty string.
     pub fn getPriceCurrency(&self) -> &str {
         &self.priceCurrency
     }
 
+    /// Returns every other application identifier found, mapped to its value.
     pub fn getUncommonAIs(&self) -> &HashMap<String, String> {
         &self.uncommonAIs
     }

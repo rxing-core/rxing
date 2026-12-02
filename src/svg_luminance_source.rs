@@ -5,9 +5,17 @@ use crate::{BufferedImageLuminanceSource, Exceptions, LuminanceSource};
 use image::{DynamicImage, RgbaImage};
 use resvg::{self, usvg::Options};
 
+const MAX_SVG_DIMENSION: u32 = 16_384;
+const MAX_SVG_PIXELS: u64 = 64_000_000;
+
+/// A [`LuminanceSource`] that renders an SVG image, composited on white. Requires the `svg_read`
+/// feature.
 pub struct SVGLuminanceSource(BufferedImageLuminanceSource);
 
 impl LuminanceSource for SVGLuminanceSource {
+    const SUPPORTS_CROP: bool = BufferedImageLuminanceSource::SUPPORTS_CROP;
+    const SUPPORTS_ROTATION: bool = BufferedImageLuminanceSource::SUPPORTS_ROTATION;
+
     fn get_row(&'_ self, y: usize) -> Option<Cow<'_, [u8]>> {
         self.0.get_row(y)
     }
@@ -58,20 +66,33 @@ impl LuminanceSource for SVGLuminanceSource {
 }
 
 impl SVGLuminanceSource {
+    /// Renders `svg_data` at its own size. Returns `Exceptions::FORMAT` if the data is not valid SVG,
+    /// or if the image is empty or larger than 16384 pixels on a side or 64 million pixels in all.
     pub fn new(svg_data: &[u8]) -> Result<Self> {
         // Load the SVG file
-        let Ok(tree) = resvg::usvg::Tree::from_data(svg_data, &Options::default()) else {
-            return Err(Exceptions::format_with(format!(
-                "could not parse svg data: {}",
-                "err"
-            )));
-        };
+        let tree = resvg::usvg::Tree::from_data(svg_data, &Options::default())
+            .map_err(|err| Exceptions::format_with(format!("could not parse svg data: {err}")))?;
 
-        let Some(mut pixmap) =
-            resvg::tiny_skia::Pixmap::new(tree.size().width() as u32, tree.size().height() as u32)
-        else {
+        let raw_w = tree.size().width();
+        let raw_h = tree.size().height();
+        if !raw_w.is_finite() || !raw_h.is_finite() || raw_w <= 0.0 || raw_h <= 0.0 {
+            return Err(Exceptions::format_with("invalid svg dimensions"));
+        }
+        let width = raw_w.ceil() as u32;
+        let height = raw_h.ceil() as u32;
+        if width > MAX_SVG_DIMENSION
+            || height > MAX_SVG_DIMENSION
+            || (width as u64).saturating_mul(height as u64) > MAX_SVG_PIXELS
+        {
+            return Err(Exceptions::format_with("svg dimensions exceed limit"));
+        }
+
+        let Some(mut pixmap) = resvg::tiny_skia::Pixmap::new(width, height) else {
             return Err(Exceptions::format_with("could not create pixmap"));
         };
+        // Composite against opaque white so transparent backgrounds stay white and
+        // premultiplied RGBA matches straight RGBA without darkening anti-aliased edges.
+        pixmap.fill(resvg::tiny_skia::Color::WHITE);
 
         resvg::render(
             &tree,
@@ -79,17 +100,9 @@ impl SVGLuminanceSource {
             &mut pixmap.as_mut(),
         );
 
-        let Some(buffer) = RgbaImage::from_raw(
-            tree.size().width() as u32,
-            tree.size().height() as u32,
-            pixmap.data().to_vec(),
-        ) else {
+        let Some(buffer) = RgbaImage::from_raw(width, height, pixmap.take()) else {
             return Err(Exceptions::format_with("could not create image buffer"));
         };
-
-        // let Ok(image) = image::load_from_memory_with_format(pixmap.data(), image::ImageFormat::Bmp)  else {
-        //     return Err(Exceptions::format("could not generate image"));
-        // };
 
         Ok(Self(BufferedImageLuminanceSource::new(DynamicImage::from(
             buffer,

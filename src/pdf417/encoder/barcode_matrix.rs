@@ -16,23 +16,20 @@
 
 use super::BarcodeRow;
 
-/**
- * Holds all of the information for a barcode in a format where it can be easily accessible
- *
- * @author Jacob Haynes
- */
+/// Holds all of the information for a barcode in a format where it can be easily accessible
+///
+/// Author: Jacob Haynes
 pub struct BarcodeMatrix {
     matrix: Vec<BarcodeRow>,
     currentRow: isize,
     height: usize,
-    width: usize,
 }
 impl BarcodeMatrix {
-    /**
-     * @param height the height of the matrix (Rows)
-     * @param width  the width of the matrix (Cols)
-     * @param compact if true, enables compaction
-     */
+    /// # Arguments
+    ///
+    /// - `height`: the height of the matrix (Rows)
+    /// - `width`: the width of the matrix (Cols)
+    /// - `compact`: if true, enables compaction
     pub fn new(height: usize, width: usize, compact: bool) -> Self {
         //Initializes the array to the correct width
         let mut matrix = Vec::with_capacity(height);
@@ -48,7 +45,6 @@ impl BarcodeMatrix {
             matrix,
             currentRow: -1,
             height,
-            width: width * 17,
         }
     }
 
@@ -73,10 +69,10 @@ impl BarcodeMatrix {
     }
 
     pub fn getScaledMatrix(&self, xScale: usize, yScale: usize) -> Vec<Vec<u8>> {
-        let mut matrixOut = vec![vec![0; self.width * xScale]; self.height * yScale];
         let yMax = self.height * yScale;
-        for i in 0..yMax {
-            matrixOut[yMax - i - 1] = self.matrix[i / yScale].getScaledRow(xScale);
+        let mut matrixOut = Vec::with_capacity(yMax);
+        for i in (0..yMax).rev() {
+            matrixOut.push(self.matrix[i / yScale].getScaledRow(xScale));
         }
 
         matrixOut

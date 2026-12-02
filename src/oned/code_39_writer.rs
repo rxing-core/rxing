@@ -14,20 +14,18 @@
  * limitations under the License.
  */
 
-use rxing_one_d_proc_derive::OneDWriter;
-
 use crate::common::Result;
 use crate::{BarcodeFormat, Exceptions};
 
 use super::{OneDimensionalCodeWriter, oned_constants::code_39};
 
-/**
- * This object renders a CODE39 code as a {@link BitMatrix}.
- *
- * @author erik.barbara@gmail.com (Erik Barbara)
- */
-#[derive(OneDWriter, Default)]
+/// This object renders a CODE39 code as a `BitMatrix`.
+///
+/// Author: erik.barbara@gmail.com (Erik Barbara)
+#[derive(Default)]
 pub struct Code39Writer;
+
+crate::oned::impl_oned_writer!(Code39Writer);
 
 impl OneDimensionalCodeWriter for Code39Writer {
     fn encode_oned(&self, contents: &str) -> Result<Vec<bool>> {
@@ -183,11 +181,8 @@ impl Code39Writer {
     }
 }
 
+/// Tests `Code39Writer`.
 #[cfg(test)]
-
-/**
- * Tests {@link Code39Writer}.
- */
 mod Code39WriterTestCase {
     use crate::{BarcodeFormat, Writer, common::bit_matrix_test_case, oned::Code39Writer};
 

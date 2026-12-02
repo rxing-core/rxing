@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
 
 use crate::{
     common::CharacterSet,
@@ -23,10 +23,8 @@ use crate::{
 
 use super::{SymbolInfoLookup, high_level_encoder, minimal_encoder, symbol_info};
 
-/**
- * Tests for {@link HighLevelEncoder} and {@link MinimalEncoder}
- */
-static TEST_SYMBOLS: Lazy<Vec<SymbolInfo>> = Lazy::new(|| {
+/// Tests for `HighLevelEncoder` and `MinimalEncoder`
+static TEST_SYMBOLS: LazyLock<Vec<SymbolInfo>> = LazyLock::new(|| {
     vec![
         SymbolInfo::new(false, 3, 5, 8, 8, 1),
         SymbolInfo::new(false, 5, 7, 10, 10, 1),
@@ -618,13 +616,14 @@ fn encodeHighLevelCompare(msg: &str, compareSizeToMinimalEncoder: bool) -> Strin
     encodeHighLevelCompareSIL(msg, compareSizeToMinimalEncoder, None)
 }
 
-/**
- * Convert a string of char codewords into a different string which lists each character
- * using its decimal value.
- *
- * @param codewords the codewords
- * @return the visualized codewords
- */
+/// Convert a string of char codewords into a different string which lists each character
+/// using its decimal value.
+///
+/// # Arguments
+///
+/// - `codewords`: the codewords
+///
+/// Returns the visualized codewords.
 pub fn visualize(codewords: &str) -> String {
     let mut sb = String::new();
     for i in 0..codewords.chars().count() {

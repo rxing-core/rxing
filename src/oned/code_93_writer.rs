@@ -14,27 +14,27 @@
  * limitations under the License.
  */
 
-use rxing_one_d_proc_derive::OneDWriter;
-
 use crate::common::Result;
 use crate::{BarcodeFormat, Exceptions};
 
 use super::{OneDimensionalCodeWriter, oned_constants::code_93};
 
-/**
- * This object renders a CODE93 code as a BitMatrix
- */
-#[derive(OneDWriter, Default)]
+/// This object renders a CODE93 code as a BitMatrix
+#[derive(Default)]
 pub struct Code93Writer;
 
+crate::oned::impl_oned_writer!(Code93Writer);
+
 impl OneDimensionalCodeWriter for Code93Writer {
-    /**
-     * @param contents barcode contents to encode. It should not be encoded for extended characters.
-     * @return a {@code boolean[]} of horizontal pixels (false = white, true = black)
-     */
+    /// # Arguments
+    ///
+    /// - `contents`: barcode contents to encode. It should not be encoded for extended characters.
+    ///
+    /// Returns a `boolean[]` of horizontal pixels (false = white, true = black).
     fn encode_oned(&self, contents: &str) -> Result<Vec<bool>> {
-        let mut contents = Self::convertToExtended(contents)?;
-        let length = contents.chars().count();
+        let contents = Self::convertToExtended(contents)?;
+        let mut chars: Vec<char> = contents.chars().collect();
+        let length = chars.len();
         if length > 80 {
             return Err(Exceptions::illegal_argument_with(format!(
                 "Requested contents should be less than 80 digits long after converting to extended encoding, but got {length}"
@@ -42,43 +42,33 @@ impl OneDimensionalCodeWriter for Code93Writer {
         }
 
         //length of code + 2 start/stop characters + 2 checksums, each of 9 bits, plus a termination bar
-        let codeWidth = (contents.chars().count() + 2 + 2) * 9 + 1;
+        let codeWidth = (length + 2 + 2) * 9 + 1;
 
         let mut result = vec![false; codeWidth];
 
         //start character (*)
         let mut pos = Self::appendPattern(&mut result, 0, code_93::ASTERISK_ENCODING as u32);
 
-        for i in 0..length {
-            // for (int i = 0; i < length; i++) {
-            let Some(indexInString) = code_93::ALPHABET_STRING.find(
-                contents
-                    .chars()
-                    .nth(i)
-                    .ok_or(Exceptions::INDEX_OUT_OF_BOUNDS)?,
-            ) else {
-                panic!("alphabet")
-            };
-            pos += Self::appendPattern(
-                &mut result,
-                pos,
-                code_93::CHARACTER_ENCODINGS[indexInString],
-            );
+        for &c in &chars {
+            let index = code_93::ALPHABET
+                .iter()
+                .position(|&a| a == c)
+                .ok_or_else(|| {
+                    Exceptions::illegal_argument_with(format!(
+                        "Character '{c}' is not in the Code 93 alphabet"
+                    ))
+                })?;
+            pos += Self::appendPattern(&mut result, pos, code_93::CHARACTER_ENCODINGS[index]);
         }
 
         //add two checksums
-        let check1 = Self::computeChecksumIndex(&contents, 20);
+        let check1 = code_93::checksum_index(&chars, 20).ok_or(Exceptions::ILLEGAL_ARGUMENT)?;
         pos += Self::appendPattern(&mut result, pos, code_93::CHARACTER_ENCODINGS[check1]);
 
-        //append the contents to reflect the first checksum added
-        contents.push(
-            code_93::ALPHABET_STRING
-                .chars()
-                .nth(check1)
-                .ok_or(Exceptions::INDEX_OUT_OF_BOUNDS)?,
-        );
+        // the second check character also covers the first
+        chars.push(code_93::ALPHABET[check1]);
 
-        let check2 = Self::computeChecksumIndex(&contents, 15);
+        let check2 = code_93::checksum_index(&chars, 15).ok_or(Exceptions::ILLEGAL_ARGUMENT)?;
         pos += Self::appendPattern(&mut result, pos, code_93::CHARACTER_ENCODINGS[check2]);
 
         //end character (*)
@@ -96,14 +86,16 @@ impl OneDimensionalCodeWriter for Code93Writer {
 }
 
 impl Code93Writer {
-    /**
-     * @param target output to append to
-     * @param pos start position
-     * @param pattern pattern to append
-     * @param startColor unused
-     * @return 9
-     * @deprecated without replacement; intended as an internal-only method
-     */
+    /// **Deprecated:** without replacement; intended as an internal-only method
+    ///
+    /// # Arguments
+    ///
+    /// - `target`: output to append to
+    /// - `pos`: start position
+    /// - `pattern`: pattern to append
+    /// - `startColor`: unused
+    ///
+    /// Returns 9.
     #[allow(dead_code)]
     #[deprecated]
     fn appendPatternWithPatternStart(
@@ -112,12 +104,8 @@ impl Code93Writer {
         pattern: &[usize],
         _startColor: bool,
     ) -> u32 {
-        let mut pos = pos;
-        for bit in pattern {
-            // for (int bit : pattern) {
-            target[pos] = *bit != 0;
-            pos += 1;
-            // target[pos++] = bit != 0;
+        for (offset, bit) in pattern.iter().enumerate() {
+            target[pos + offset] = *bit != 0;
         }
 
         9
@@ -132,37 +120,13 @@ impl Code93Writer {
         9
     }
 
-    /// Compute the checksum index
-    ///
-    /// Panics if out of bounds or character isn't in the alphabet
-    fn computeChecksumIndex(contents: &str, maxWeight: u32) -> usize {
-        let mut weight = 1_u32;
-        let mut total = 0_u32;
-
-        for i in (0..contents.chars().count()).rev() {
-            // for (int i = contents.length() - 1; i >= 0; i--) {
-            let Some(indexInString) =
-                code_93::ALPHABET_STRING.find(contents.chars().nth(i).unwrap())
-            else {
-                panic!("not in the alphabet");
-            };
-            total += indexInString as u32 * weight;
-            weight += 1;
-            if weight > maxWeight {
-                weight = 1;
-            }
-        }
-
-        total as usize % 47
-    }
-
     fn convertToExtended(contents: &str) -> Result<String> {
         let length = contents.chars().count();
         let mut extendedContent = String::with_capacity(length * 2);
         for character in contents.chars() {
             // for (int i = 0; i < length; i++) {
             //   char character = contents.charAt(i);
-            // ($)=a, (%)=b, (/)=c, (+)=d. see Code93Reader.ALPHABET_STRING
+            // ($)=a, (%)=b, (/)=c, (+)=d. see code_93::ALPHABET
             if character as u32 == 0 {
                 // NUL: (%)U
                 extendedContent.push_str("bU");
@@ -241,9 +205,7 @@ impl Code93Writer {
     }
 }
 
-/**
- * Tests {@link Code93Writer}.
- */
+/// Tests `Code93Writer`.
 #[cfg(test)]
 mod Code93WriterTestCase {
     use crate::{BarcodeFormat, Writer, common::bit_matrix_test_case, oned::Code93Writer};

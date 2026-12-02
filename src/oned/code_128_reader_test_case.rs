@@ -14,12 +14,11 @@
  * limitations under the License.
  */
 
-/**
- * Tests {@link Code128Reader}.
- *
- * Ported from zxing/zxing#2151. rxing does not report reader initialization
- * (FNC3), so the READER_INIT assertions are omitted.
- */
+//! Tests `Code128Reader`.
+//!
+//! Ported from zxing/zxing#2151. rxing does not report reader initialization
+//! (FNC3), so the READER_INIT assertions are omitted.
+
 use crate::{
     BarcodeFormat, DecodeHintValue, DecodeHints, EncodeHintValue, EncodeHints, RXingResult,
     RXingResultMetadataType, RXingResultMetadataValue, Writer,
@@ -109,7 +108,7 @@ fn decode(input: &str, codeSet: Option<&str>, assumeGS1: bool) -> RXingResult {
     if let Some(codeSet) = codeSet {
         encodeHints = encodeHints.with(EncodeHintValue::ForceCodeSet(codeSet.to_owned()));
     }
-    let matrix = Code128Writer::default()
+    let matrix = Code128Writer
         .encode_with_hints(input, &BarcodeFormat::CODE_128, 0, 0, &encodeHints)
         .expect("encode");
     let mut decodeHints = DecodeHints::default();

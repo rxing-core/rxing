@@ -28,34 +28,24 @@ const MAX_MODULE_COUNT_PER_EDGE: f32 = 180_f32;
 // min. legal count per modules per QR code edge (11)
 const MIN_MODULE_COUNT_PER_EDGE: f32 = 9_f32;
 
-/**
- * More or less arbitrary cutoff point for determining if two finder patterns might belong
- * to the same code if they differ less than DIFF_MODSIZE_CUTOFF_PERCENT percent in their
- * estimated modules sizes.
- */
+/// More or less arbitrary cutoff point for determining if two finder patterns might belong
+/// to the same code if they differ less than DIFF_MODSIZE_CUTOFF_PERCENT percent in their
+/// estimated modules sizes.
 const DIFF_MODSIZE_CUTOFF_PERCENT: f32 = 0.05_f32;
 
-/**
- * More or less arbitrary cutoff point for determining if two finder patterns might belong
- * to the same code if they differ less than DIFF_MODSIZE_CUTOFF pixels/module in their
- * estimated modules sizes.
- */
+/// More or less arbitrary cutoff point for determining if two finder patterns might belong
+/// to the same code if they differ less than DIFF_MODSIZE_CUTOFF pixels/module in their
+/// estimated modules sizes.
 const DIFF_MODSIZE_CUTOFF: f32 = 0.5_f32;
 
-/**
- * <p>This class attempts to find finder patterns in a QR Code. Finder patterns are the square
- * markers at three corners of a QR Code.</p>
- *
- * <p>This class is thread-safe but not reentrant. Each thread must allocate its own object.
- *
- * <p>In contrast to {@link FinderPatternFinder}, this class will return an array of all possible
- * QR code locations in the image.</p>
- *
- * <p>Use the TRY_HARDER hint to ask for a more thorough detection.</p>
- *
- * @author Sean Owen
- * @author Hannes Erven
- */
+/// Finds finder patterns in a QR Code: the square markers at three of its corners.
+///
+/// Unlike [`FinderPatternFinder`], it returns every possible QR Code location in the image.
+/// Set [`DecodeHints::TryHarder`](crate::DecodeHints::TryHarder) for a more thorough search.
+///
+/// A finder is not reentrant; each thread must create its own.
+///
+/// Authors: Sean Owen, Hannes Erven
 pub struct MultiFinderPatternFinder<'a>(FinderPatternFinder<'a>);
 
 impl<'a> MultiFinderPatternFinder<'_> {
@@ -76,12 +66,13 @@ impl<'a> MultiFinderPatternFinder<'_> {
         ))
     }
 
-    /**
-     * @return the 3 best {@link FinderPattern}s from our list of candidates. The "best" are
-     *         those that have been detected at least 2 times, and whose module
-     *         size differs from the average among those patterns the least
-     * @throws NotFoundException if 3 such finder patterns do not exist
-     */
+    /// Returns the 3 best `FinderPattern`s from our list of candidates. The "best" are those that
+    /// have been detected at least 2 times, and whose module size differs from the average among
+    /// those patterns the least.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND` if 3 such finder patterns do not exist
     fn selectMultipleBestPatterns(&self) -> Result<Vec<[FinderPattern; 3]>> {
         let mut possibleCenters = Vec::new();
         for fp in self.0.getPossibleCenters() {
@@ -230,9 +221,8 @@ impl<'a> MultiFinderPatternFinder<'_> {
         } else {
             FinderPatternFinder::MIN_SKIP
         };
-        let image = self.0.getImage().clone();
-        let maxI = image.getHeight();
-        let maxJ = image.getWidth();
+        let maxI = self.0.getImage().getHeight();
+        let maxJ = self.0.getImage().getWidth();
         // We are looking for black/white/black/white/black modules in
         // 1:1:3:1:1 ratio; this tracks the number of such modules seen so far
 
@@ -250,13 +240,11 @@ impl<'a> MultiFinderPatternFinder<'_> {
         let mut stateCount = [0_u32; 5]; //new int[5];
         let mut i = iSkip - 1;
         while i < maxI {
-            // for (int i = iSkip - 1; i < maxI; i += iSkip) {
             // Get a row of black/white values
             FinderPatternFinder::doClearCounts(&mut stateCount);
             let mut currentState = 0;
             for j in 0..maxJ {
-                // for (int j = 0; j < maxJ; j++) {
-                if image.get(j, i) {
+                if self.0.getImage().get(j, i) {
                     // Black pixel
                     if (currentState & 1) == 1 {
                         // Counting white pixels
@@ -314,9 +302,7 @@ impl<'a> MultiFinderPatternFinder<'_> {
     }
 }
 
-/**
- * A comparator that orders FinderPatterns by their estimated module size.
- */
+/// A comparator that orders FinderPatterns by their estimated module size.
 // private static final class ModuleSizeComparator implements Comparator<FinderPattern>, Serializable {
 // @Override
 fn compare_finder_patterns(center1: &FinderPattern, center2: &FinderPattern) -> Ordering {

@@ -24,12 +24,10 @@ use crate::{
 
 use super::aztec_detector_result::AztecDetectorRXingResult;
 
-/**
- * <p>The main class which implements Aztec Code decoding -- as opposed to locating and extracting
- * the Aztec Code from an image.</p>
- *
- * @author David Olivier
- */
+/// The main class which implements Aztec Code decoding -- as opposed to locating and extracting
+/// the Aztec Code from an image.
+///
+/// Author: David Olivier
 
 #[derive(PartialEq, Eq, Copy, Clone)]
 enum Table {
@@ -94,11 +92,9 @@ pub fn highLevelDecode(correctedBits: &[bool]) -> Result<String> {
     get_encoded_data(correctedBits)
 }
 
-/**
- * Gets the string encoded in the aztec code bits
- *
- * @return the decoded string
- */
+/// Gets the string encoded in the aztec code bits
+///
+/// Returns the decoded string.
 fn get_encoded_data(corrected_bits: &[bool]) -> Result<String> {
     let end_index = corrected_bits.len();
     let mut latch_table = Table::Upper; // table most recently latched to
@@ -106,7 +102,7 @@ fn get_encoded_data(corrected_bits: &[bool]) -> Result<String> {
 
     // Final decoded string result
     // (correctedBits-5) / 4 is an upper bound on the size (all-digit result)
-    let mut result = String::with_capacity((corrected_bits.len() - 5) / 4);
+    let mut result = String::with_capacity(corrected_bits.len().saturating_sub(5) / 4);
 
     // Intermediary buffer of decoded bytes, which is decoded into a string and flushed
     // when character encoding changes (ECI) or input ends.
@@ -236,9 +232,7 @@ fn get_encoded_data(corrected_bits: &[bool]) -> Result<String> {
     Ok(result)
 }
 
-/**
- * gets the table corresponding to the char passed
- */
+/// gets the table corresponding to the char passed
 fn getTable(t: char) -> Table {
     match t {
         'L' => Table::Lower,
@@ -265,12 +259,12 @@ fn getTable(t: char) -> Table {
     // }
 }
 
-/**
- * Gets the character (or string) corresponding to the passed code in the given table
- *
- * @param table the table used
- * @param code the code of the character
- */
+/// Gets the character (or string) corresponding to the passed code in the given table
+///
+/// # Arguments
+///
+/// - `table`: the table used
+/// - `code`: the code of the character
 fn get_character(table: Table, code: u32) -> Result<&'static str> {
     match table {
         Table::Upper => Ok(UPPER_TABLE[code as usize]),
@@ -309,12 +303,13 @@ impl CorrectedBitsRXingResult {
     }
 }
 
-/**
- * <p>Performs RS error correction on an array of bits.</p>
- *
- * @return the corrected array
- * @throws FormatException if the input contains too many errors
- */
+/// Performs RS error correction on an array of bits.
+///
+/// Returns the corrected array.
+///
+/// # Errors
+///
+/// - `Exceptions::FORMAT` if the input contains too many errors
 fn correct_bits(
     ddata: &AztecDetectorRXingResult,
     rawbits: &[bool],
@@ -388,11 +383,7 @@ fn correct_bits(
         // let data_word = data_words[i];
         if *data_word == 1 || *data_word == mask - 1 {
             // next codewordSize-1 bits are all zeros or all ones
-            corrected_bits.splice(
-                index..index + codeword_size - 1,
-                vec![*data_word > 1; codeword_size - 1],
-            );
-            // Arrays.fill(correctedBits, index, index + codewordSize - 1, dataWord > 1);
+            corrected_bits[index..index + codeword_size - 1].fill(*data_word > 1);
             index += codeword_size - 1;
         } else {
             for bit in (0..codeword_size).rev() {
@@ -409,11 +400,9 @@ fn correct_bits(
     ))
 }
 
-/**
- * Gets the array of bits from an Aztec Code matrix
- *
- * @return the array of bits
- */
+/// Gets the array of bits from an Aztec Code matrix
+///
+/// Returns the array of bits.
 fn extract_bits(ddata: &AztecDetectorRXingResult, matrix: &BitMatrix) -> Vec<bool> {
     let compact = ddata.isCompact();
     let layers = ddata.getNbLayers();
@@ -478,9 +467,7 @@ fn extract_bits(ddata: &AztecDetectorRXingResult, matrix: &BitMatrix) -> Vec<boo
     rawbits
 }
 
-/**
- * Reads a code of given length and at given index in an array of bits
- */
+/// Reads a code of given length and at given index in an array of bits
 fn read_code(rawbits: &[bool], start_index: usize, length: usize) -> u32 {
     let mut res = 0;
     for bit in rawbits.iter().skip(start_index).take(length) {
@@ -494,9 +481,7 @@ fn read_code(rawbits: &[bool], start_index: usize, length: usize) -> u32 {
     res
 }
 
-/**
- * Packs a bit array into bytes, most significant bit first
- */
+/// Packs a bit array into bytes, most significant bit first
 pub fn convertBoolArrayToByteArray(bool_arr: &[bool]) -> Vec<u8> {
     bool_arr
         .chunks(8)

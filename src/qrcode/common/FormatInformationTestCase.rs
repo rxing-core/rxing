@@ -14,11 +14,9 @@
  * limitations under the License.
  */
 
-use super::{ErrorCorrectionLevel, FormatInformation};
+//! Author: Sean Owen
 
-/**
- * @author Sean Owen
- */
+use super::{ErrorCorrectionLevel, FormatInformation};
 
 const MASKED_TEST_FORMAT_INFO: u32 = 0x2BED;
 const UNMASKED_TEST_FORMAT_INFO: u32 = MASKED_TEST_FORMAT_INFO ^ 0x5412;

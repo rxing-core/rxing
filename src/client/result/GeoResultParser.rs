@@ -23,24 +23,22 @@
 
 use super::{GeoParsedRXingResult, ParsedClientResult, ResultParser};
 
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
 
-static GEO_URL: Lazy<regex::Regex> = Lazy::new(|| regex::Regex::new(GEO_URL_PATTERN).unwrap());
+static GEO_URL: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new(GEO_URL_PATTERN).unwrap());
 
-const GEO_URL_PATTERN: &str = "geo:([\\-0-9.]+),([\\-0-9.]+)(?:,([\\-0-9.]+))?(?:\\?(.*))?";
+const GEO_URL_PATTERN: &str = "(?i)^geo:([\\-0-9.]+),([\\-0-9.]+)(?:,([\\-0-9.]+))?(?:\\?(.*))?$";
 
-/**
- * Parses a "geo:" URI result, which specifies a location on the surface of
- * the Earth as well as an optional altitude above the surface. See
- * <a href="http://tools.ietf.org/html/draft-mayrhofer-geo-uri-00">
- * http://tools.ietf.org/html/draft-mayrhofer-geo-uri-00</a>.
- *
- * @author Sean Owen
- */
+/// Parses a "geo:" URI result, which specifies a location on the surface of
+/// the Earth as well as an optional altitude above the surface. See
+/// <http://tools.ietf.org/html/draft-mayrhofer-geo-uri-00>.
+///
+/// Author: Sean Owen
 pub fn parse(theRXingResult: &crate::RXingResult) -> Option<super::ParsedClientResult> {
     let rawText = ResultParser::getMassagedText(theRXingResult);
 
-    if let Some(captures) = GEO_URL.captures(&rawText.to_lowercase()) {
+    if let Some(captures) = GEO_URL.captures(&rawText) {
         let query = if let Some(q) = captures.get(4) {
             q.as_str()
         } else {

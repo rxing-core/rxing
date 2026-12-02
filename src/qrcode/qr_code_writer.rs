@@ -26,11 +26,9 @@ use super::{
 
 const QUIET_ZONE_SIZE: i32 = 4;
 
-/**
- * This object renders a QR Code as a BitMatrix 2D array of greyscale values.
- *
- * @author dswitkin@google.com (Daniel Switkin)
- */
+/// This object renders a QR Code as a BitMatrix 2D array of greyscale values.
+///
+/// Author: dswitkin@google.com (Daniel Switkin)
 #[derive(Default)]
 pub struct QRCodeWriter; // {
 
@@ -38,16 +36,6 @@ pub struct QRCodeWriter; // {
 //}
 
 impl Writer for QRCodeWriter {
-    fn encode(
-        &self,
-        contents: &str,
-        format: &crate::BarcodeFormat,
-        width: i32,
-        height: i32,
-    ) -> Result<crate::common::BitMatrix> {
-        self.encode_with_hints(contents, format, width, height, &EncodeHints::default())
-    }
-
     fn encode_with_hints(
         &self,
         contents: &str,
@@ -80,9 +68,15 @@ impl Writer for QRCodeWriter {
         };
 
         let quietZone = if let Some(margin) = &hints.Margin {
-            margin
+            let parsed = margin
                 .parse::<i32>()
-                .map_err(|e| Exceptions::parse_with(format!("could not parse {margin}: {e}")))?
+                .map_err(|e| Exceptions::parse_with(format!("could not parse {margin}: {e}")))?;
+            if parsed < 0 {
+                return Err(Exceptions::illegal_argument_with(format!(
+                    "Negative margin is not allowed: {parsed}"
+                )));
+            }
+            parsed
         } else {
             QUIET_ZONE_SIZE
         };
@@ -111,8 +105,18 @@ impl QRCodeWriter {
 
         let inputWidth = input.getWidth() as i32;
         let inputHeight = input.getHeight() as i32;
-        let qrWidth = inputWidth + (quietZone * 2);
-        let qrHeight = inputHeight + (quietZone * 2);
+        let margin2 = quietZone
+            .checked_mul(2)
+            .ok_or_else(|| Exceptions::illegal_argument_with("Margin overflow"))?;
+        let qrWidth = inputWidth
+            .checked_add(margin2)
+            .ok_or_else(|| Exceptions::illegal_argument_with("QR width overflow"))?;
+        let qrHeight = inputHeight
+            .checked_add(margin2)
+            .ok_or_else(|| Exceptions::illegal_argument_with("QR height overflow"))?;
+        if qrWidth <= 0 || qrHeight <= 0 {
+            return Err(Exceptions::illegal_argument_with("Invalid QR dimensions"));
+        }
         let outputWidth = width.max(qrWidth);
         let outputHeight = height.max(qrHeight);
 

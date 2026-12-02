@@ -37,9 +37,7 @@ pub trait DetectionRXingResultColumnTrait {
     fn as_indicator_row(&mut self) -> &mut dyn DetectionRXingResultRowIndicatorColumn;
 }
 
-/**
- * @author Guenther Grau
- */
+/// Author: Guenther Grau
 #[derive(Clone)]
 pub struct DetectionRXingResultColumn {
     boundingBox: BoundingBox,

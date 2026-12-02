@@ -26,10 +26,8 @@
 
 use crate::oned::rss::expanded::{binary_util, decoders::abstract_expanded_decoder};
 
-/**
- * @author Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
- * @author Eduardo Castillejo, University of Deusto (eduardo.castillejo@deusto.es)
- */
+/// Authors: Pablo Orduña, University of Deusto (pablo.orduna@deusto.es), Eduardo Castillejo,
+/// University of Deusto (eduardo.castillejo@deusto.es)
 #[test]
 fn testNoAi() {
     let information =

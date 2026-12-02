@@ -16,93 +16,106 @@
 
 use crate::{Exceptions, common::BitMatrix};
 
-/**
- * <p>Encapsulates data masks for the data bits in a QR code, per ISO 18004:2006 6.8. Implementations
- * of this class can un-mask a raw BitMatrix. For simplicity, they will unmask the entire BitMatrix,
- * including areas used for finder patterns, timing patterns, etc. These areas should be unused
- * after the point they are unmasked anyway.</p>
- *
- * <p>Note that the diagram in section 6.8.1 is misleading since it indicates that i is column position
- * and j is row position. In fact, as the text says, i is row position and j is column position.</p>
- *
- * @author Sean Owen
- */
+/// Encapsulates data masks for the data bits in a QR code, per ISO 18004:2006 6.8. Implementations
+/// of this class can un-mask a raw BitMatrix. For simplicity, they will unmask the entire
+/// BitMatrix, including areas used for finder patterns, timing patterns, etc. These areas should be
+/// unused after the point they are unmasked anyway.
+///  Note that the diagram in section 6.8.1 is misleading since it indicates that i is column
+/// position and j is row position. In fact, as the text says, i is row position and j is column
+/// position.
+///
+/// Author: Sean Owen
 #[derive(Copy, Clone, Eq, PartialEq)]
 pub enum DataMask {
     // See ISO 18004:2006 6.8.1
-    /**
-     * 000: mask bits for which (x + y) mod 2 == 0
-     */
+    /// 000: mask bits for which (x + y) mod 2 == 0
     DATA_MASK_000,
 
-    /**
-     * 001: mask bits for which x mod 2 == 0
-     */
+    /// 001: mask bits for which x mod 2 == 0
     DATA_MASK_001,
 
-    /**
-     * 010: mask bits for which y mod 3 == 0
-     */
+    /// 010: mask bits for which y mod 3 == 0
     DATA_MASK_010,
 
-    /**
-     * 011: mask bits for which (x + y) mod 3 == 0
-     */
+    /// 011: mask bits for which (x + y) mod 3 == 0
     DATA_MASK_011,
 
-    /**
-     * 100: mask bits for which (x/2 + y/3) mod 2 == 0
-     */
+    /// 100: mask bits for which (x/2 + y/3) mod 2 == 0
     DATA_MASK_100,
 
-    /**
-     * 101: mask bits for which xy mod 2 + xy mod 3 == 0
-     * equivalently, such that xy mod 6 == 0
-     */
+    /// 101: mask bits for which xy mod 2 + xy mod 3 == 0
+    /// equivalently, such that xy mod 6 == 0
     DATA_MASK_101,
 
-    /**
-     * 110: mask bits for which (xy mod 2 + xy mod 3) mod 2 == 0
-     * equivalently, such that xy mod 6 < 3
-     */
+    /// 110: mask bits for which (xy mod 2 + xy mod 3) mod 2 == 0
+    /// equivalently, such that xy mod 6 < 3
     DATA_MASK_110,
 
-    /**
-     * 111: mask bits for which ((x+y)mod 2 + xy mod 3) mod 2 == 0
-     * equivalently, such that (x + y + xy mod 3) mod 2 == 0
-     */
+    /// 111: mask bits for which ((x+y)mod 2 + xy mod 3) mod 2 == 0
+    /// equivalently, such that (x + y + xy mod 3) mod 2 == 0
     DATA_MASK_111,
     // End of enum constants.
 }
 
 impl DataMask {
-    /**
-     * <p>Implementations of this method reverse the data masking process applied to a QR Code and
-     * make its bits ready to read.</p>
-     *
-     * @param bits representation of QR Code bits
-     * @param dimension dimension of QR Code, represented by bits, being unmasked
-     */
-    pub fn unmaskBitMatrix(&self, bits: &mut BitMatrix, dimension: u32) {
+    #[inline(always)]
+    const fn is_masked_const<const MASK: u8>(i: u32, j: u32) -> bool {
+        const {
+            assert!(MASK < 8, "QR data mask index must be in 0..=7");
+        }
+        match MASK {
+            0 => ((i + j) & 0x01) == 0,
+            1 => (i & 0x01) == 0,
+            2 => j.is_multiple_of(3),
+            3 => (i + j).is_multiple_of(3),
+            4 => (((i / 2) + (j / 3)) & 0x01) == 0,
+            5 => (i * j).is_multiple_of(6),
+            6 => ((i * j) % 6) < 3,
+            7 => ((i + j + ((i * j) % 3)) & 0x01) == 0,
+            _ => unreachable!(),
+        }
+    }
+
+    fn unmask_const<const MASK: u8>(bits: &mut BitMatrix, dimension: u32) {
         for i in 0..dimension {
             for j in 0..dimension {
-                if self.isMasked(i, j) {
+                if Self::is_masked_const::<MASK>(i, j) {
                     bits.flip_coords(j, i);
                 }
             }
         }
     }
 
+    /// Implementations of this method reverse the data masking process applied to a QR Code and
+    /// make its bits ready to read.
+    ///
+    /// # Arguments
+    ///
+    /// - `bits`: representation of QR Code bits
+    /// - `dimension`: dimension of QR Code, represented by bits, being unmasked
+    pub fn unmaskBitMatrix(&self, bits: &mut BitMatrix, dimension: u32) {
+        match self {
+            DataMask::DATA_MASK_000 => Self::unmask_const::<0>(bits, dimension),
+            DataMask::DATA_MASK_001 => Self::unmask_const::<1>(bits, dimension),
+            DataMask::DATA_MASK_010 => Self::unmask_const::<2>(bits, dimension),
+            DataMask::DATA_MASK_011 => Self::unmask_const::<3>(bits, dimension),
+            DataMask::DATA_MASK_100 => Self::unmask_const::<4>(bits, dimension),
+            DataMask::DATA_MASK_101 => Self::unmask_const::<5>(bits, dimension),
+            DataMask::DATA_MASK_110 => Self::unmask_const::<6>(bits, dimension),
+            DataMask::DATA_MASK_111 => Self::unmask_const::<7>(bits, dimension),
+        }
+    }
+
     pub fn isMasked(&self, i: u32, j: u32) -> bool {
         match self {
-            DataMask::DATA_MASK_000 => ((i + j) & 0x01) == 0,
-            DataMask::DATA_MASK_001 => (i & 0x01) == 0,
-            DataMask::DATA_MASK_010 => j.is_multiple_of(3),
-            DataMask::DATA_MASK_011 => (i + j).is_multiple_of(3),
-            DataMask::DATA_MASK_100 => (((i / 2) + (j / 3)) & 0x01) == 0,
-            DataMask::DATA_MASK_101 => (i * j).is_multiple_of(6),
-            DataMask::DATA_MASK_110 => ((i * j) % 6) < 3,
-            DataMask::DATA_MASK_111 => ((i + j + ((i * j) % 3)) & 0x01) == 0,
+            DataMask::DATA_MASK_000 => Self::is_masked_const::<0>(i, j),
+            DataMask::DATA_MASK_001 => Self::is_masked_const::<1>(i, j),
+            DataMask::DATA_MASK_010 => Self::is_masked_const::<2>(i, j),
+            DataMask::DATA_MASK_011 => Self::is_masked_const::<3>(i, j),
+            DataMask::DATA_MASK_100 => Self::is_masked_const::<4>(i, j),
+            DataMask::DATA_MASK_101 => Self::is_masked_const::<5>(i, j),
+            DataMask::DATA_MASK_110 => Self::is_masked_const::<6>(i, j),
+            DataMask::DATA_MASK_111 => Self::is_masked_const::<7>(i, j),
         }
     }
 }

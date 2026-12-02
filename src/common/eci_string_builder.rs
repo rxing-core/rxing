@@ -30,21 +30,19 @@ use crate::DecodeHints;
 
 use super::{CharacterSet, Eci, string_utils};
 
-/**
- * Class that converts a sequence of ECIs and bytes into a string
- *
- * @author Alex Geller
- */
+/// Class that converts a sequence of ECIs and bytes into a string
+///
+/// Author: Alex Geller
 #[derive(Default, PartialEq, Eq, Debug, Clone)]
 pub struct ECIStringBuilder {
     pub has_eci: bool,
     eci_result: Option<String>,
     bytes: Vec<u8>,
-    pub(crate) eci_positions: Vec<(Eci, usize, usize)>, // (Eci, start, end)
+    pub(crate) eci_positions: Vec<(Eci, usize, Option<usize>)>, // (Eci, start, end)
     pub symbology: SymbologyIdentifier,
     eci_list: HashSet<Eci>,
     character_set_hint: Option<String>,
-    positions_before_eci: Vec<(Eci, usize, usize)>, // (Eci, start, end) before the first ECI
+    positions_before_eci: Vec<(Eci, usize, Option<usize>)>, // (Eci, start, end) before the first ECI
 }
 
 impl ECIStringBuilder {
@@ -65,21 +63,21 @@ impl ECIStringBuilder {
         &self.bytes
     }
 
-    /**
-     * Appends {@code value} as a byte value
-     *
-     * @param value character whose lowest byte is to be appended
-     */
+    /// Appends `value` as a byte value
+    ///
+    /// # Arguments
+    ///
+    /// - `value`: character whose lowest byte is to be appended
     pub fn append_char(&mut self, value: char) {
         self.eci_result = None;
         self.bytes.push(value as u8);
     }
 
-    /**
-     * Appends {@code value} as a byte value
-     *
-     * @param value byte to append
-     */
+    /// Appends `value` as a byte value
+    ///
+    /// # Arguments
+    ///
+    /// - `value`: byte to append
     pub fn append_byte(&mut self, value: u8) {
         self.eci_result = None;
         self.bytes.push(value)
@@ -90,11 +88,11 @@ impl ECIStringBuilder {
         self.bytes.extend_from_slice(value)
     }
 
-    /**
-     * Appends the characters in {@code value} as bytes values
-     *
-     * @param value string to append
-     */
+    /// Appends the characters in `value` as bytes values
+    ///
+    /// # Arguments
+    ///
+    /// - `value`: string to append
     pub fn append_string(&mut self, value: &str) {
         if !value.is_ascii() {
             self.append_eci(Eci::UTF8);
@@ -103,21 +101,24 @@ impl ECIStringBuilder {
         self.bytes.extend_from_slice(value.as_bytes());
     }
 
-    /**
-     * Append the string repesentation of {@code value} (short for {@code append(String.valueOf(value))})
-     *
-     * @param value int to append as a string
-     */
+    /// Append the string repesentation of `value` (short for `append(String.valueOf(value))`)
+    ///
+    /// # Arguments
+    ///
+    /// - `value`: int to append as a string
     pub fn append(&mut self, value: i32) {
         self.append_string(&format!("{value}"));
     }
 
-    /**
-     * Appends ECI value to output.
-     *
-     * @param value ECI value to append, as an int
-     * @throws FormatException on invalid ECI value
-     */
+    /// Appends ECI value to output.
+    ///
+    /// # Arguments
+    ///
+    /// - `value`: ECI value to append, as an int
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::FORMAT` on invalid ECI value
     pub fn append_eci(&mut self, eci: Eci) {
         self.eci_result = None;
 
@@ -127,10 +128,10 @@ impl ECIStringBuilder {
 
         if self.has_eci {
             if let Some(last) = self.eci_positions.last_mut() {
-                last.2 = self.bytes.len()
+                last.2 = Some(self.bytes.len());
             }
 
-            self.eci_positions.push((eci, self.bytes.len(), 0));
+            self.eci_positions.push((eci, self.bytes.len(), None));
 
             self.eci_list.insert(eci);
 
@@ -151,24 +152,20 @@ impl ECIStringBuilder {
 
     /// Change the current encoding characterset, finding an eci to do so
     pub fn switch_encoding(&mut self, charset: CharacterSet, is_eci: bool) {
-        //self.append_eci(Eci::from(charset))
         if is_eci && !self.has_eci {
             // Keep the segments before the first ECI: their byte data takes the CharacterSet hint
             if let Some(last) = self.eci_positions.last_mut() {
-                last.2 = self.bytes.len()
+                last.2 = Some(self.bytes.len());
             }
             self.positions_before_eci = std::mem::take(&mut self.eci_positions);
         }
-        if is_eci || !self.has_eci
-        //{self.eci_positions.push_back({eci, Size(bytes)});}
-        {
-            // self.append_eci(Eci::from(charset))
+        if is_eci || !self.has_eci {
             if let Some(last) = self.eci_positions.last_mut() {
-                last.2 = self.bytes.len()
+                last.2 = Some(self.bytes.len());
             }
 
             self.eci_positions
-                .push((Eci::from(charset), self.bytes.len(), 0));
+                .push((Eci::from(charset), self.bytes.len(), None));
         }
 
         self.has_eci |= is_eci;
@@ -184,7 +181,7 @@ impl ECIStringBuilder {
             *self
                 .eci_positions
                 .first()
-                .unwrap_or(&(Eci::ISO8859_1, self.bytes.len(), 0));
+                .unwrap_or(&(Eci::ISO8859_1, self.bytes.len(), None));
 
         encoded_string.push_str(&self.encode_before_first_eci(end));
 
@@ -194,12 +191,10 @@ impl ECIStringBuilder {
 
         // If there are more sets, encode each of them in turn
         for (eci, eci_start, eci_end) in &self.eci_positions {
-            // let (_,end) = *self.eci_positions.first().unwrap_or(&(*eci, self.bytes.len()));
-            let end = if *eci_end == 0 {
-                self.bytes.len()
-            } else {
-                *eci_end
-            };
+            let end = eci_end.unwrap_or(self.bytes.len());
+            if *eci_start >= end {
+                continue;
+            }
             encoded_string.push_str(
                 &self
                     .encode_segment(&self.bytes[*eci_start..end], *eci)
@@ -222,6 +217,7 @@ impl ECIStringBuilder {
         let mut start = 0;
         if let Some(hint) = hint {
             for &(eci, segment_start, segment_end) in &self.positions_before_eci {
+                let segment_end = segment_end.unwrap_or(end);
                 if eci != Eci::Unknown || segment_start >= segment_end || segment_end > end {
                     continue;
                 }
@@ -297,20 +293,19 @@ impl ECIStringBuilder {
         }
     }
 
-    /**
-     * Appends the characters from {@code value} (unlike all other append methods of this class who append bytes)
-     *
-     * @param value characters to append
-     */
+    /// Appends the characters from `value` (unlike all other append methods of this class who
+    /// append bytes)
+    ///
+    /// # Arguments
+    ///
+    /// - `value`: characters to append
     pub fn appendCharacters(&mut self, value: &str) {
         self.append_string(value);
     }
 
-    /**
-     * Short for {@code toString().length()} (if possible, use {@link #isEmpty()} instead)
-     *
-     * @return length of string representation in characters
-     */
+    /// Short for `toString().length()` (if possible, use `isEmpty()` instead)
+    ///
+    /// Returns length of string representation in characters.
     pub fn len(&mut self) -> usize {
         self.bytes.len()
     }
@@ -320,9 +315,7 @@ impl ECIStringBuilder {
         self.bytes.reserve(additional);
     }
 
-    /**
-     * @return true iff nothing has been appended
-     */
+    /// Returns true iff nothing has been appended.
     pub fn is_empty(&mut self) -> bool {
         self.bytes.is_empty()
     }

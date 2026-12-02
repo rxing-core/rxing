@@ -19,9 +19,7 @@ use rxing::{BarcodeFormat, MultiFormatReader};
 
 mod common;
 
-/**
- * @author Sean Owen
- */
+/// Author: Sean Owen
 #[cfg(feature = "image_formats")]
 #[test]
 fn ean13_black_box1_test_case() {
@@ -39,11 +37,9 @@ fn ean13_black_box1_test_case() {
     tester.test_black_box()
 }
 
-/**
- * This is a set of mobile image taken at 480x360 with difficult lighting.
- *
- * @author dswitkin@google.com (Daniel Switkin)
- */
+/// This is a set of mobile image taken at 480x360 with difficult lighting.
+///
+/// Author: dswitkin@google.com (Daniel Switkin)
 #[cfg(feature = "image_formats")]
 #[test]
 fn ean13_black_box2_test_case() {
@@ -61,9 +57,7 @@ fn ean13_black_box2_test_case() {
     tester.test_black_box()
 }
 
-/**
- * @author dswitkin@google.com (Daniel Switkin)
- */
+/// Author: dswitkin@google.com (Daniel Switkin)
 #[cfg(feature = "image_formats")]
 #[test]
 fn ean13_black_box3_test_case() {
@@ -81,10 +75,9 @@ fn ean13_black_box3_test_case() {
     tester.test_black_box()
 }
 
-/**
- * A very difficult set of images taken with extreme shadows and highlights.
- * @author dswitkin@google.com (Daniel Switkin)
- */
+/// A very difficult set of images taken with extreme shadows and highlights.
+///
+/// Author: dswitkin@google.com (Daniel Switkin)
 #[cfg(feature = "image_formats")]
 #[test]
 fn ean13_black_box4_test_case() {
@@ -101,10 +94,9 @@ fn ean13_black_box4_test_case() {
     tester.test_black_box()
 }
 
-/**
- * A set of blurry images taken with a fixed-focus device.
- * @author dswitkin@google.com (Daniel Switkin)
- */
+/// A set of blurry images taken with a fixed-focus device.
+///
+/// Author: dswitkin@google.com (Daniel Switkin)
 #[cfg(feature = "image_formats")]
 #[test]
 fn ean13_black_box5_blurry_test_case() {

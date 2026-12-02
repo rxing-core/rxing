@@ -27,9 +27,10 @@
 // import java.util.regex.Matcher;
 // import java.util.regex.Pattern;
 
-use chrono::{DateTime, NaiveDateTime};
+use std::sync::LazyLock;
+
+use chrono::{DateTime, LocalResult, NaiveDateTime, Offset, TimeZone};
 use chrono_tz::Tz;
-use once_cell::sync::Lazy;
 use regex::Regex;
 
 use crate::common::Result;
@@ -47,9 +48,10 @@ const RFC2445_DURATION_FIELD_UNITS: [i64; 5] = [
     1000,                    // 1 second
 ];
 
-static DATE_TIME: Lazy<Regex> = Lazy::new(|| Regex::new("[0-9]{8}(T[0-9]{6}Z?)?").unwrap());
-static RFC2445_DURATION: Lazy<Regex> = Lazy::new(|| {
-    Regex::new("P(?:(\\d+)W)?(?:(\\d+)D)?(?:T(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+)S)?)?").unwrap()
+static DATE_TIME: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^[0-9]{8}(?:T[0-9]{6}(?:Z|.+)?)?$").unwrap());
+static RFC2445_DURATION: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^P(?:(\\d+)W)?(?:(\\d+)D)?(?:T(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+)S)?)?$").unwrap()
 });
 
 const YMD_THMS_FORMAT: &str = "%Y%m%dT%H%M%S";
@@ -57,12 +59,10 @@ const YMD_THMSZ_FORMAT: &str = "%Y%m%dT%H%M%SZ";
 
 // const DATE_TIME: &'static str = "[0-9]{8}(T[0-9]{6}Z?)?";
 
-/**
- * Represents a parsed result that encodes a calendar event at a certain time, optionally
- * with attendees and a location.
- *
- * @author Sean Owen
- */
+/// Represents a parsed result that encodes a calendar event at a certain time, optionally
+/// with attendees and a location.
+///
+/// Author: Sean Owen
 #[derive(Debug)]
 pub struct CalendarParsedRXingResult {
     summary: String,
@@ -101,6 +101,14 @@ impl ParsedRXingResult for CalendarParsedRXingResult {
 }
 
 impl CalendarParsedRXingResult {
+    /// Creates an event, parsing its dates. Parsing builds these for you; this is for custom parsers
+    /// and tests.
+    ///
+    /// `startString` and `endString` take the iCalendar forms `YYYYMMDD` (a whole day) or
+    /// `YYYYMMDDTHHMMSS`, optionally followed by `Z` or an IANA time zone name, in which the time is
+    /// read. If `endString` is empty,
+    /// the end is the start plus `durationString`, an iCalendar duration such as `PT1H30M`. Returns
+    /// `Exceptions::PARSE` if a date or duration cannot be read.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         summary: String,
@@ -120,7 +128,9 @@ impl CalendarParsedRXingResult {
             if durationMS < 0 {
                 -1
             } else {
-                start + (durationMS / 1000)
+                start
+                    .checked_add(durationMS / 1000)
+                    .ok_or_else(|| Exceptions::parse_with("duration overflow"))?
             }
         } else {
             Self::parseDate(endString.clone())?
@@ -144,13 +154,16 @@ impl CalendarParsedRXingResult {
         })
     }
 
-    /**
-     * Parses a string as a date. RFC 2445 allows the start and end fields to be of type DATE (e.g. 20081021)
-     * or DATE-TIME (e.g. 20081021T123000 for local time, or 20081021T123000Z for UTC).
-     *
-     * @param when The string to parse
-     * @throws ParseException if not able to parse as a date
-     */
+    /// Parses a string as a date. RFC 2445 allows the start and end fields to be of type DATE (e.g.
+    /// 20081021) or DATE-TIME (e.g. 20081021T123000 for local time, or 20081021T123000Z for UTC).
+    ///
+    /// # Arguments
+    ///
+    /// - `when`: The string to parse
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::PARSE` if not able to parse as a date
     fn parseDate(when: String) -> Result<i64> {
         if !DATE_TIME.is_match(&when) {
             return Err(Exceptions::parse_with(when));
@@ -186,7 +199,7 @@ impl CalendarParsedRXingResult {
             };
         }
         // Try once more, with weird tz formatting
-        if when.len() > 16 {
+        if when.len() > 16 && when.is_char_boundary(15) {
             let time_part = &when[..15];
             let tz_part = &when[15..];
             let tz_parsed: Tz = match tz_part.parse() {
@@ -199,7 +212,7 @@ impl CalendarParsedRXingResult {
             };
 
             return match NaiveDateTime::parse_from_str(time_part, YMD_THMS_FORMAT) {
-                Ok(dtm) => Ok(dtm.and_utc().with_timezone(&tz_parsed).timestamp()),
+                Ok(dtm) => Ok(Self::timestamp_in_zone(dtm, tz_parsed)),
                 Err(e) => Err(Exceptions::parse_with(format!(
                     "couldn't parse string: {e}"
                 ))),
@@ -250,7 +263,12 @@ impl CalendarParsedRXingResult {
                         .as_str()
                         .parse::<i64>()
                         .map_err(|e| Exceptions::parse_with(e.to_string()))?;
-                    durationMS += unit * z;
+                    let term = unit
+                        .checked_mul(z)
+                        .ok_or_else(|| Exceptions::parse_with("duration overflow"))?;
+                    durationMS = durationMS
+                        .checked_add(term)
+                        .ok_or_else(|| Exceptions::parse_with("duration overflow"))?;
                 }
             }
             Ok(durationMS)
@@ -259,72 +277,90 @@ impl CalendarParsedRXingResult {
         }
     }
 
+    /// The Unix timestamp of `local`, a wall-clock time in `zone`. A time that occurs twice (when
+    /// clocks go back) takes the earlier instant; a time skipped when clocks go forward is read
+    /// with the offset in effect before the change, so it lands just after the gap.
+    fn timestamp_in_zone(local: NaiveDateTime, zone: Tz) -> i64 {
+        match zone.from_local_datetime(&local) {
+            LocalResult::Single(time) | LocalResult::Ambiguous(time, _) => time.timestamp(),
+            LocalResult::None => {
+                // Use the offset from a day earlier, which is the one in effect before the gap
+                // (RFC 5545 3.3.5).
+                let offset = zone
+                    .offset_from_utc_datetime(&(local - chrono::Duration::days(1)))
+                    .fix();
+                (local - offset).and_utc().timestamp()
+            }
+        }
+    }
+
     fn parseDateTimeString(dateTimeString: &str) -> Result<i64> {
-        if let Ok(dtm) = DateTime::parse_from_str(dateTimeString, YMD_THMS_FORMAT) {
-            Ok(dtm.timestamp())
+        if let Ok(dtm) = NaiveDateTime::parse_from_str(dateTimeString, YMD_THMS_FORMAT) {
+            Ok(dtm.and_utc().timestamp())
         } else {
             Err(Exceptions::parse_with(format!(
                 "Couldn't parse {dateTimeString}"
             )))
         }
-        // DateFormat format = new SimpleDateFormat("yyyyMMdd'T'HHmmss", Locale.ENGLISH);
-        // return format.parse(dateTimeString).getTime();
     }
 
+    /// Returns the event's title (`SUMMARY`), or an empty string.
     pub fn getSummary(&self) -> &String {
         &self.summary
     }
 
-    /**
-     * @return start time
-     * @see #getEndTimestamp()
-     */
+    /// Returns the start time, in seconds since the Unix epoch.
+    ///
+    /// A time with a `TZID` (an IANA time zone such as `Europe/Vienna`) is read as local time in
+    /// that zone. A time ending in `Z`, a whole-day date (midnight) and a time with no zone at all
+    /// ("floating" time in iCalendar) are read as UTC.
     pub fn getStartTimestamp(&self) -> i64 {
         self.start
     }
 
-    /**
-     * @return true if start time was specified as a whole day
-     */
+    /// Returns true if start time was specified as a whole day.
     pub fn isStartAllDay(&self) -> bool {
         self.startAllDay
     }
 
-    /**
-     * @return event end {@link Date}, or -1 if event has no duration
-     * @see #getStartTimestamp()
-     */
+    /// Returns the end time, in seconds since the Unix epoch, read the same way as
+    /// [`getStartTimestamp`](Self::getStartTimestamp); or -1 if the event has neither an end time
+    /// nor a duration.
     pub fn getEndTimestamp(&self) -> i64 {
         self.end
     }
 
-    /**
-     * @return true if end time was specified as a whole day
-     */
+    /// Returns true if end time was specified as a whole day.
     pub fn isEndAllDay(&self) -> bool {
         self.endAllDay
     }
 
+    /// Returns the location (`LOCATION`), or an empty string.
     pub fn getLocation(&self) -> &str {
         &self.location
     }
 
+    /// Returns the organizer (`ORGANIZER`), without a `mailto:` prefix, or an empty string.
     pub fn getOrganizer(&self) -> &str {
         &self.organizer
     }
 
+    /// Returns the attendees (`ATTENDEE`), without `mailto:` prefixes.
     pub fn getAttendees(&self) -> &Vec<String> {
         &self.attendees
     }
 
+    /// Returns the description (`DESCRIPTION`), or an empty string.
     pub fn getDescription(&self) -> &str {
         &self.description
     }
 
+    /// Returns the latitude from the `GEO` field, or NaN if there is none.
     pub fn getLatitude(&self) -> f64 {
         self.latitude
     }
 
+    /// Returns the longitude from the `GEO` field, or NaN if there is none.
     pub fn getLongitude(&self) -> f64 {
         self.longitude
     }
@@ -341,8 +377,10 @@ impl PartialEq for CalendarParsedRXingResult {
             && self.organizer == other.organizer
             && self.attendees == other.attendees
             && self.description == other.description
-            && self.latitude == other.latitude
-            && self.longitude == other.longitude
+            && ((self.latitude.is_nan() && other.latitude.is_nan())
+                || self.latitude == other.latitude)
+            && ((self.longitude.is_nan() && other.longitude.is_nan())
+                || self.longitude == other.longitude)
     }
 }
 

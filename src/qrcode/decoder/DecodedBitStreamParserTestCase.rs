@@ -21,11 +21,9 @@ use crate::{
     qrcode::decoder::decoded_bit_stream_parser,
 };
 
-/**
- * Tests {@link DecodedBitStreamParser}.
- *
- * @author Sean Owen
- */
+/// Tests `DecodedBitStreamParser`.
+///
+/// Author: Sean Owen
 
 #[test]
 fn testSimpleByteMode() {
@@ -66,6 +64,32 @@ fn testSimpleSJIS() {
     .getText()
     .to_owned();
     assert_eq!("\u{ff61}\u{ff62}\u{ff63}\u{ff90}", result);
+}
+
+#[test]
+fn testSpecConformByteModeIgnoresSJISGuess() {
+    // Same bytes as testSimpleSJIS, but QrAssumeSpecConformInput forces ISO-8859-1
+    let mut builder = BitSourceBuilder::new();
+    builder.write(0x04, 4); // Byte mode
+    builder.write(0x04, 8); // 4 bytes
+    builder.write(0xA1, 8);
+    builder.write(0xA2, 8);
+    builder.write(0xA3, 8);
+    builder.write(0xD0, 8);
+    let hints = DecodeHints {
+        QrAssumeSpecConformInput: Some(true),
+        ..Default::default()
+    };
+    let result = decoded_bit_stream_parser::decode(
+        builder.asByteArray(),
+        Version::getVersionForNumber(1).expect("unwrap"),
+        ErrorCorrectionLevel::H,
+        &hints,
+    )
+    .expect("unwrap")
+    .getText()
+    .to_owned();
+    assert_eq!("\u{00a1}\u{00a2}\u{00a3}\u{00d0}", result);
 }
 
 #[test]

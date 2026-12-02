@@ -21,12 +21,10 @@ use crate::exceptions::Exceptions;
 
 use super::{ParsedRXingResult, ParsedRXingResultType, ResultParser};
 
-/**
- * Represents a parsed result that encodes contact information, like that in an address book
- * entry.
- *
- * @author Sean Owen
- */
+/// Represents a parsed result that encodes contact information, like that in an address book
+/// entry.
+///
+/// Author: Sean Owen
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct AddressBookParsedRXingResult {
     names: Vec<String>,
@@ -72,6 +70,7 @@ impl ParsedRXingResult for AddressBookParsedRXingResult {
     }
 }
 impl AddressBookParsedRXingResult {
+    /// Creates a result. Parsing builds these for you; this is for custom parsers and tests.
     pub fn new(
         names: Vec<String>,
         phone_numbers: Vec<String>,
@@ -102,6 +101,7 @@ impl AddressBookParsedRXingResult {
     }
 
     #[allow(clippy::too_many_arguments)]
+    /// Creates a result. Parsing builds these for you; this is for custom parsers and tests.
     pub fn with_details(
         names: Vec<String>,
         nicknames: Vec<String>,
@@ -155,90 +155,88 @@ impl AddressBookParsedRXingResult {
         })
     }
 
+    /// Returns the contact's names.
     pub fn getNames(&self) -> &Vec<String> {
         &self.names
     }
 
+    /// Returns the contact's nicknames.
     pub fn getNicknames(&self) -> &Vec<String> {
         &self.nicknames
     }
 
-    /**
-     * In Japanese, the name is written in kanji, which can have multiple readings. Therefore a hint
-     * is often provided, called furigana, which spells the name phonetically.
-     *
-     * @return The pronunciation of the getNames() field, often in hiragana or katakana.
-     */
+    /// In Japanese, the name is written in kanji, which can have multiple readings. Therefore a
+    /// hint is often provided, called furigana, which spells the name phonetically.
+    ///
+    /// Returns the pronunciation of the getNames() field, often in hiragana or katakana.
     pub fn getPronunciation(&self) -> &str {
         &self.pronunciation
     }
 
+    /// Returns the phone numbers. [`getPhoneTypes`](Self::getPhoneTypes) gives the type of each.
     pub fn getPhoneNumbers(&self) -> &Vec<String> {
         &self.phone_numbers
     }
 
-    /**
-     * @return optional descriptions of the type of each phone number. It could be like "HOME", but,
-     *  there is no guaranteed or standard format.
-     */
+    /// Returns optional descriptions of the type of each phone number. It could be like "HOME",
+    /// but, there is no guaranteed or standard format.
     pub fn getPhoneTypes(&self) -> &Vec<String> {
         &self.phone_types
     }
 
+    /// Returns the email addresses. [`getEmailTypes`](Self::getEmailTypes) gives the type of each.
     pub fn getEmails(&self) -> &Vec<String> {
         &self.emails
     }
 
-    /**
-     * @return optional descriptions of the type of each e-mail. It could be like "WORK", but,
-     *  there is no guaranteed or standard format.
-     */
+    /// Returns optional descriptions of the type of each e-mail. It could be like "WORK", but,
+    /// there is no guaranteed or standard format.
     pub fn getEmailTypes(&self) -> &Vec<String> {
         &self.email_types
     }
 
+    /// Returns the instant messaging handle, or an empty string.
     pub fn getInstantMessenger(&self) -> &str {
         &self.instant_messenger
     }
 
+    /// Returns the note, or an empty string.
     pub fn getNote(&self) -> &str {
         &self.note
     }
 
+    /// Returns the postal addresses. [`getAddressTypes`](Self::getAddressTypes) gives the type of each.
     pub fn getAddresses(&self) -> &Vec<String> {
         &self.addresses
     }
 
-    /**
-     * @return optional descriptions of the type of each e-mail. It could be like "WORK", but,
-     *  there is no guaranteed or standard format.
-     */
+    /// Returns optional descriptions of the type of each address. It could be like "WORK", but,
+    /// there is no guaranteed or standard format.
     pub fn getAddressTypes(&self) -> &Vec<String> {
         &self.address_types
     }
 
+    /// Returns the job title, or an empty string.
     pub fn getTitle(&self) -> &str {
         &self.title
     }
 
+    /// Returns the organization, or an empty string.
     pub fn getOrg(&self) -> &str {
         &self.org
     }
 
+    /// Returns the web addresses.
     pub fn getURLs(&self) -> &Vec<String> {
         &self.urls
     }
 
-    /**
-     * @return birthday formatted as yyyyMMdd (e.g. 19780917)
-     */
+    /// Returns birthday formatted as yyyyMMdd (e.g. 19780917).
     pub fn getBirthday(&self) -> &str {
         &self.birthday
     }
 
-    /**
-     * @return a location as a latitude/longitude pair
-     */
+    /// Returns a location as a latitude/longitude pair.
     pub fn getGeo(&self) -> &Vec<String> {
         &self.geo
     }

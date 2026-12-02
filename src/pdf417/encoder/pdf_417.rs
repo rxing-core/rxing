@@ -25,9 +25,7 @@ use super::{
     BarcodeMatrix, BarcodeRow, Compaction, pdf_417_error_correction, pdf_417_high_level_encoder,
 };
 
-/**
- * Top-level class for the logic part of the PDF417 implementation.
- */
+/// Top-level class for the logic part of the PDF417 implementation.
 pub struct PDF417 {
     barcodeMatrix: Option<BarcodeMatrix>,
     compact: bool,
@@ -67,16 +65,17 @@ impl PDF417 {
         &self.barcodeMatrix
     }
 
-    /**
-     * Calculates the necessary number of rows as described in annex Q of ISO/IEC 15438:2001(E).
-     *
-     * @param m the number of source codewords prior to the additional of the Symbol Length
-     *          Descriptor and any pad codewords
-     * @param k the number of error correction codewords
-     * @param c the number of columns in the symbol in the data region (excluding start, stop and
-     *          row indicator codewords)
-     * @return the number of rows in the symbol (r)
-     */
+    /// Calculates the necessary number of rows as described in annex Q of ISO/IEC 15438:2001(E).
+    ///
+    /// # Arguments
+    ///
+    /// - `m`: the number of source codewords prior to the additional of the Symbol Length
+    ///   Descriptor and any pad codewords
+    /// - `k`: the number of error correction codewords
+    /// - `c`: the number of columns in the symbol in the data region (excluding start, stop and row
+    ///   indicator codewords)
+    ///
+    /// Returns the number of rows in the symbol (r).
     fn calculateNumberOfRows(m: u32, k: u32, c: u32) -> u32 {
         let mut r = ((m + 1 + k) / c) + 1;
         if c * r >= (m + 1 + k + c) {
@@ -86,17 +85,18 @@ impl PDF417 {
         r
     }
 
-    /**
-     * Calculates the number of pad codewords as described in 4.9.2 of ISO/IEC 15438:2001(E).
-     *
-     * @param m the number of source codewords prior to the additional of the Symbol Length
-     *          Descriptor and any pad codewords
-     * @param k the number of error correction codewords
-     * @param c the number of columns in the symbol in the data region (excluding start, stop and
-     *          row indicator codewords)
-     * @param r the number of rows in the symbol
-     * @return the number of pad codewords
-     */
+    /// Calculates the number of pad codewords as described in 4.9.2 of ISO/IEC 15438:2001(E).
+    ///
+    /// # Arguments
+    ///
+    /// - `m`: the number of source codewords prior to the additional of the Symbol Length
+    ///   Descriptor and any pad codewords
+    /// - `k`: the number of error correction codewords
+    /// - `c`: the number of columns in the symbol in the data region (excluding start, stop and row
+    ///   indicator codewords)
+    /// - `r`: the number of rows in the symbol
+    ///
+    /// Returns the number of pad codewords.
     fn getNumberOfPadCodewords(m: u32, k: u32, c: u32, r: u32) -> u32 {
         let n = c * r - k;
         if n > m + 1 { n - m - 1 } else { 0 }
@@ -173,21 +173,27 @@ impl PDF417 {
         Ok(())
     }
 
-    /**
-     * @param msg message to encode
-     * @param errorCorrectionLevel PDF417 error correction level to use
-     * @throws WriterException if the contents cannot be encoded in this format
-     */
+    /// # Arguments
+    ///
+    /// - `msg`: message to encode
+    /// - `errorCorrectionLevel`: PDF417 error correction level to use
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::WRITER` if the contents cannot be encoded in this format
     pub fn generateBarcodeLogic(&mut self, msg: &str, errorCorrectionLevel: u32) -> Result<()> {
         self.generateBarcodeLogicWithAutoECI(msg, errorCorrectionLevel, false)
     }
 
-    /**
-     * @param msg message to encode
-     * @param errorCorrectionLevel PDF417 error correction level to use
-     * @param autoECI automatically insert ECIs if needed
-     * @throws WriterException if the contents cannot be encoded in this format
-     */
+    /// # Arguments
+    ///
+    /// - `msg`: message to encode
+    /// - `errorCorrectionLevel`: PDF417 error correction level to use
+    /// - `autoECI`: automatically insert ECIs if needed
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::WRITER` if the contents cannot be encoded in this format
     pub fn generateBarcodeLogicWithAutoECI(
         &mut self,
         msg: &str,
@@ -209,19 +215,24 @@ impl PDF417 {
 
         let cols = dimension[0];
         let rows = dimension[1];
+        if !(1..=30).contains(&cols) || !(3..=90).contains(&rows) {
+            return Err(Exceptions::writer_with(format!(
+                "Invalid PDF417 dimensions: cols={cols}, rows={rows}"
+            )));
+        }
 
         let pad =
             Self::getNumberOfPadCodewords(sourceCodeWords, errorCorrectionCodeWords, cols, rows);
 
         //2. step: construct data codewords
-        if sourceCodeWords + errorCorrectionCodeWords + 1 > 929 {
+        let n = sourceCodeWords + pad + 1;
+        if sourceCodeWords + errorCorrectionCodeWords + 1 > 928 || n > 928 {
             // +1 for symbol length CW
             return Err(Exceptions::writer_with(format!(
                 "Encoded message contains too many code words, message too big ({} bytes)",
                 msg.chars().count()
             )));
         }
-        let n = sourceCodeWords + pad + 1;
         let mut sb = String::with_capacity(n as usize);
         sb.push(char::from_u32(n).ok_or(Exceptions::PARSE)?);
         sb.push_str(&highLevel);
@@ -250,14 +261,15 @@ impl PDF417 {
         Ok(())
     }
 
-    /**
-     * Determine optimal nr of columns and rows for the specified number of
-     * codewords.
-     *
-     * @param sourceCodeWords number of code words
-     * @param errorCorrectionCodeWords number of error correction code words
-     * @return dimension object containing cols as width and rows as height
-     */
+    /// Determine optimal nr of columns and rows for the specified number of
+    /// codewords.
+    ///
+    /// # Arguments
+    ///
+    /// - `sourceCodeWords`: number of code words
+    /// - `errorCorrectionCodeWords`: number of error correction code words
+    ///
+    /// Returns dimension object containing cols as width and rows as height.
     fn determineDimensions(
         &self,
         sourceCodeWords: u32,
@@ -308,55 +320,49 @@ impl PDF417 {
         dimension.ok_or(Exceptions::writer_with("Unable to fit message in columns"))
     }
 
-    /**
-     * Sets max/min row/col values
-     *
-     * @param maxCols maximum allowed columns
-     * @param minCols minimum allowed columns
-     * @param maxRows maximum allowed rows
-     * @param minRows minimum allowed rows
-     */
+    /// Sets max/min row/col values
+    ///
+    /// # Arguments
+    ///
+    /// - `maxCols`: maximum allowed columns
+    /// - `minCols`: minimum allowed columns
+    /// - `maxRows`: maximum allowed rows
+    /// - `minRows`: minimum allowed rows
     pub fn setDimensions(&mut self, maxCols: u32, minCols: u32, maxRows: u32, minRows: u32) {
-        self.maxCols = maxCols;
-        self.minCols = minCols;
-        self.maxRows = maxRows;
-        self.minRows = minRows;
+        self.maxCols = maxCols.clamp(1, 30);
+        self.minCols = minCols.clamp(1, self.maxCols);
+        self.maxRows = maxRows.clamp(3, 90);
+        self.minRows = minRows.clamp(3, self.maxRows);
     }
 
-    /**
-     * @param compaction compaction mode to use
-     */
+    /// # Arguments
+    ///
+    /// - `compaction`: compaction mode to use
     pub fn setCompaction(&mut self, compaction: Compaction) {
         self.compaction = compaction
     }
 
-    /**
-     * @param compact if true, enables compaction
-     */
+    /// # Arguments
+    ///
+    /// - `compact`: if true, enables compaction
     pub fn setCompact(&mut self, compact: bool) {
         self.compact = compact
     }
 
-    /**
-     * @param encoding sets character encoding to use
-     */
+    /// # Arguments
+    ///
+    /// - `encoding`: sets character encoding to use
     pub fn setEncoding(&mut self, encoding: Option<CharacterSet>) {
         self.encoding = encoding;
     }
 }
 
-/**
- * The start pattern (17 bits)
- */
+/// The start pattern (17 bits)
 const START_PATTERN: u32 = 0x1fea8;
-/**
- * The stop pattern (18 bits)
- */
+/// The stop pattern (18 bits)
 const STOP_PATTERN: u32 = 0x3fa29;
 
-/**
- * The codeword table from the Annex A of ISO/IEC 15438:2001(E).
- */
+/// The codeword table from the Annex A of ISO/IEC 15438:2001(E).
 const CODEWORD_TABLE: [[u32; 929]; 3] = [
     [
         0x1d5c0, 0x1eaf0, 0x1f57c, 0x1d4e0, 0x1ea78, 0x1f53e, 0x1a8c0, 0x1d470, 0x1a860, 0x15040,

@@ -48,7 +48,7 @@ pub type FinderPatternSets = Vec<FinderPatternSet>;
 
 const LEN: usize = 5;
 const SUM: usize = 7;
-const PATTERN: FixedPattern<LEN, SUM, false> = FixedPattern::new([1, 1, 3, 1, 1]);
+const PATTERN: FixedPattern<LEN, SUM> = FixedPattern::new([1, 1, 3, 1, 1]);
 const E2E: bool = true;
 
 fn FindPattern(view: PatternView<'_>, min_module_size: f32) -> Result<PatternView<'_>> {
@@ -63,7 +63,7 @@ fn FindPattern(view: PatternView<'_>, min_module_size: f32) -> Result<PatternVie
             {
                 return false;
             }
-            IsPattern::<E2E, 5, 7, false>(view, &PATTERN, spaceInPixel, 0.1, 0.0, min_module_size)
+            IsPattern::<E2E, LEN, SUM>(view, &PATTERN, spaceInPixel, 0.1, 0.0, min_module_size)
                 != 0.0
         },
     )
@@ -77,11 +77,12 @@ pub fn FindFinderPatterns(
     min_module_size: u32,
 ) -> FinderPatterns {
     let min_skip = if min_module_size > 1 {
-        3 * min_module_size
+        min_module_size.saturating_mul(3)
     } else {
         3
     }; // 1 pixel/module times 3 modules/center
     const MAX_MODULES_FAST: u32 = 20 * 4 + 17; // support up to version 20 for mobile clients
+    const MAX_FINDER_PATTERNS: usize = 512;
 
     // Let's assume that the maximum version QR Code we support takes up 1/4 the height of the
     // image, and then account for the center being 3 modules in size. This gives the smallest
@@ -134,9 +135,10 @@ pub fn FindFinderPatterns(
                 ); // 3 for very skewed samples
                 //    Reduce(next) * 3); // 3 for very skewed samples
                 if let Some(p) = pattern {
-                    // log(*pattern, 3);
-                    // assert!(image.get_point(pattern.as_ref().unwrap().p));
                     res.push(p);
+                    if res.len() >= MAX_FINDER_PATTERNS {
+                        return res;
+                    }
                 }
             }
 
@@ -168,11 +170,13 @@ fn spiral(radius: i32) -> impl Iterator<Item = (i32, i32)> {
         .chain(left)
 }
 
-/**
- * @brief GenerateFinderPatternSets
- * @param patterns list of ConcentricPattern objects, i.e. found finder pattern squares
- * @return list of plausible finder pattern sets, sorted by decreasing plausibility
- */
+/// GenerateFinderPatternSets
+///
+/// # Arguments
+///
+/// - `patterns`: list of ConcentricPattern objects, i.e. found finder pattern squares
+///
+/// Returns list of plausible finder pattern sets, sorted by decreasing plausibility.
 pub fn GenerateFinderPatternSets(patterns: &mut FinderPatterns) -> FinderPatternSets {
     patterns.sort_by_key(|b| std::cmp::Reverse(b.size)); // descending: larger patterns first (less likely to be noise)
 
@@ -237,7 +241,8 @@ pub fn GenerateFinderPatternSets(patterns: &mut FinderPatterns) -> FinderPattern
         let c0 = &patterns[i];
         let max_dist = c0.size as f64 / 7.0 * MAX_MODULE_COUNT;
         let (cx, cy) = bin_idx(c0.p);
-        let bin_radius = (max_dist / bin_size as f64).ceil() as i32;
+        let max_bin_radius = bins_w.max(bins_h) as i32;
+        let bin_radius = ((max_dist / bin_size as f64).ceil() as i32).min(max_bin_radius);
 
         candidates.clear();
 
@@ -356,7 +361,7 @@ pub fn EstimateModuleSize(image: &BitMatrix, a: ConcentricPattern, b: Concentric
 
     let pattern = pattern.unwrap();
 
-    if !(IsPattern::<E2E, 5, 7, false>(
+    if !(IsPattern::<E2E, LEN, SUM>(
         &PatternView::from_slice(&pattern),
         &PATTERN,
         None,
@@ -443,14 +448,15 @@ pub fn TraceLine(image: &BitMatrix, p: Point, d: Point, edge: i32) -> impl Regre
         let mut c = EdgeTracer::new(image, curI.p, curI.direction(dir));
         let mut stepCount = (Point::maxAbsComponent(cur.p - p)) as i32;
         loop {
-            line.add(Point::centered(c.p))
-                .expect("could not add point on line");
+            if line.add(Point::centered(c.p)).is_err() {
+                break;
+            }
 
             stepCount -= 1;
             if !(stepCount > 0 && c.stepAlongEdge(dir, Some(true))) {
                 break;
             }
-        } //while (--stepCount > 0 && c.stepAlongEdge(dir, true));
+        }
     }
 
     line.evaluate_max_distance(Some(1.0), Some(true));
@@ -545,21 +551,18 @@ pub fn ReadVersion(
     for mirror in [false, true] {
         // Read top-right/bottom-left version info: 3 wide by 6 tall (depending on mirrored)
         let mut versionBits = 0;
-        for y in (0..=5).rev() {
-            // for (int y = 5; y >= 0; --y)
+        'read_bits: for y in (0..=5).rev() {
             for x in ((dimension - 11)..=(dimension - 9)).rev() {
-                // for (int x = dimension - 9; x >= dimension - 11; --x) {
                 let mod_ = if mirror { point_i(y, x) } else { point_i(x, y) };
                 let pix = mod2Pix.transform_point((mod_).centered());
                 if !image.is_in(pix) {
                     versionBits = -1;
-                } else {
-                    AppendBit(&mut versionBits, image.get_point(pix));
+                    break 'read_bits;
                 }
-                // log(pix, 3);
+                AppendBit(&mut versionBits, image.get_point(pix));
             }
-            bits[usize::from(mirror)] = versionBits;
         }
+        bits[usize::from(mirror)] = versionBits;
     }
 
     Version::DecodeVersionInformation(bits[0], bits[1])
@@ -783,8 +786,8 @@ pub fn SampleQR(image: &BitMatrix, fp: &FinderPatternSet) -> Result<QRCodeDetect
                 // if we found 2 each, intersect the two lines that are formed by connecting the point pairs
                 if (hori.len()) == 2 && (verti.len()) == 2 {
                     let guessed = RegressionLine::intersect(
-                        &DMRegressionLine::new(hori[0], hori[1]),
-                        &DMRegressionLine::new(verti[0], verti[1]),
+                        &RegressionLine::with_two_points(hori[0], hori[1]),
+                        &RegressionLine::with_two_points(verti[0], verti[1]),
                     )
                     .ok_or(Exceptions::ILLEGAL_STATE)?;
                     let found = LocateAlignmentPattern(image, moduleSize, guessed);
@@ -876,12 +879,10 @@ pub fn SampleQR(image: &BitMatrix, fp: &FinderPatternSet) -> Result<QRCodeDetect
     // return SampleGrid(image, dimension, dimension, mod2Pix);
 }
 
-/**
-* This method detects a code in a "pure" image -- that is, pure monochrome image
-* which contains only an unrotated, unskewed, image of a code, with some white border
-* around it. This is a specialized method that works exceptionally fast in this special
-* case.
-*/
+/// This method detects a code in a "pure" image -- that is, pure monochrome image
+/// which contains only an unrotated, unskewed, image of a code, with some white border
+/// around it. This is a specialized method that works exceptionally fast in this special
+/// case.
 pub fn DetectPureQR(image: &BitMatrix) -> Result<QRCodeDetectorResult> {
     type Pattern = [PatternType; 5];
 
@@ -914,7 +915,7 @@ pub fn DetectPureQR(image: &BitMatrix) -> Result<QRCodeDetectorResult> {
             .ok_or(Exceptions::NOT_FOUND)?;
 
         let view = PatternView::from_slice(&diagonal);
-        if !(IsPattern::<E2E, 5, 7, false>(&view, &PATTERN, None, 0.0, 0.0, 0.0) != 0.0) {
+        if !(IsPattern::<E2E, LEN, SUM>(&view, &PATTERN, None, 0.0, 0.0, 0.0) != 0.0) {
             return Err(Exceptions::NOT_FOUND);
         }
     }
@@ -991,7 +992,7 @@ pub fn DetectPureMQR(image: &BitMatrix) -> Result<QRCodeDetectorResult> {
         .readPatternFromBlack(1, None)
         .ok_or(Exceptions::ILLEGAL_STATE)?;
     let view = PatternView::from_slice(&diagonal);
-    if !(IsPattern::<E2E, 5, 7, false>(&view, &PATTERN, None, 0.0, 0.0, 0.0) != 0.0) {
+    if !(IsPattern::<E2E, LEN, SUM>(&view, &PATTERN, None, 0.0, 0.0, 0.0) != 0.0) {
         return Err(Exceptions::NOT_FOUND);
     }
 
@@ -1071,7 +1072,7 @@ pub fn DetectPureRMQR(image: &BitMatrix) -> Result<QRCodeDetectorResult> {
         .readPatternFromBlack(1, None)
         .ok_or(Exceptions::ILLEGAL_STATE)?;
     let view = PatternView::from_slice(&diagonal);
-    if IsPattern::<E2E, 5, 7, false>(&view, &PATTERN, None, 0.0, 0.0, 0.0) == 0.0 {
+    if IsPattern::<E2E, LEN, SUM>(&view, &PATTERN, None, 0.0, 0.0, 0.0) == 0.0 {
         return Err(Exceptions::NOT_FOUND);
     }
 
@@ -1080,7 +1081,7 @@ pub fn DetectPureRMQR(image: &BitMatrix) -> Result<QRCodeDetectorResult> {
         .readPatternFromBlack(1, None)
         .ok_or(Exceptions::ILLEGAL_STATE)?;
     let view = PatternView::from_slice(&subdiagonal);
-    if IsPattern::<false, 4, 4, false>(&view, &SUBPATTERN, None, 0.0, 0.0, 0.0) == 0.0 {
+    if IsPattern::<false, 4, 4>(&view, &SUBPATTERN, None, 0.0, 0.0, 0.0) == 0.0 {
         return Err(Exceptions::NOT_FOUND);
     }
 
@@ -1100,7 +1101,7 @@ pub fn DetectPureRMQR(image: &BitMatrix) -> Result<QRCodeDetectorResult> {
         cur.stepToEdge(Some(2 + i32::from(cur.isWhite())), None, None);
         let timing: TimingPattern = cur.readPattern(None).ok_or(Exceptions::ILLEGAL_STATE)?;
         let view = PatternView::from_slice(&timing);
-        if IsPattern::<E2E, 10, 10, false>(&view, &TIMINGPATTERN, None, 0.0, 0.0, 0.0) == 0.0 {
+        if IsPattern::<E2E, 10, 10>(&view, &TIMINGPATTERN, None, 0.0, 0.0, 0.0) == 0.0 {
             return Err(Exceptions::NOT_FOUND);
         }
         moduleSize += timing.iter().sum::<PatternType>() as f32;
@@ -1334,25 +1335,15 @@ pub fn SampleRMQR(image: &BitMatrix, fp: ConcentricPattern) -> Result<QRCodeDete
 
         let offsetATarget =
             a.0.iter()
-                .max_by(|a, b| {
-                    Point::distance(**a, br)
-                        .partial_cmp(&Point::distance(**b, br))
-                        .unwrap_or(std::cmp::Ordering::Less)
-                })
+                .max_by(|a, b| Point::distance(**a, br).total_cmp(&Point::distance(**b, br)))
                 .ok_or(Exceptions::FORMAT)?;
         let offsetA =
             a.0.iter()
                 .position(|x| x == offsetATarget)
                 .ok_or(Exceptions::FORMAT)? as i32;
-        // let offsetA = std::max_element(a.begin(), a.end(), dist2B) - a.begin();
-        // let dist2A = /*[c = tl]*/| a,  b| {  Point::distance(a, tl) < Point::distance(b, tl) };
         let offsetBTarget =
             b.0.iter()
-                .min_by(|a, b| {
-                    Point::distance(**a, tl)
-                        .partial_cmp(&Point::distance(**b, tl))
-                        .unwrap_or(std::cmp::Ordering::Less)
-                })
+                .min_by(|a, b| Point::distance(**a, tl).total_cmp(&Point::distance(**b, tl)))
                 .ok_or(Exceptions::FORMAT)?;
         let offsetB =
             b.0.iter()

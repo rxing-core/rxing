@@ -18,8 +18,6 @@ use std::io::Read;
 
 use crate::{RXingResultMetadataType, RXingResultMetadataValue};
 
-use rxing_one_d_proc_derive::OneDReader;
-
 use crate::Exceptions;
 use crate::RXingResult;
 use crate::common::{BitArray, Result};
@@ -28,17 +26,16 @@ use crate::{BarcodeFormat, point};
 
 use super::OneDReader;
 
-/**
- * <p>Decodes Telepen barcodes.</p>
- *
- * @author Chris Wood
- */
-#[derive(OneDReader)]
+/// Decodes Telepen barcodes.
+///
+/// Author: Chris Wood
 pub struct TelepenReader {
     // Keep some instance variables to avoid reallocations
     counters: Box<[u32]>,
     counterLength: usize,
 }
+
+crate::oned::impl_oned_reader!(TelepenReader);
 
 impl Default for TelepenReader {
     fn default() -> Self {
@@ -234,7 +231,7 @@ impl OneDReader for TelepenReader {
             .counters
             .iter()
             .skip(startOffset)
-            .take(self.counterLength - startOffset - end)
+            .take(end.saturating_add(1).saturating_sub(startOffset))
             .sum::<u32>();
 
         let right: f32 = runningCount as f32;
@@ -265,12 +262,13 @@ impl TelepenReader {
         }
     }
 
-    /**
-     * Records the size of all runs of white and black pixels, starting with white.
-     * This is just like recordPattern, except it records all the counters, and
-     * uses our builtin "counters" member for storage.
-     * @param row row to count from
-     */
+    /// Records the size of all runs of white and black pixels, starting with white.
+    /// This is just like recordPattern, except it records all the counters, and
+    /// uses our builtin "counters" member for storage.
+    ///
+    /// # Arguments
+    ///
+    /// - `row`: row to count from
     fn setCounters(&mut self, row: &BitArray, minToleratedWidth: u32) -> Result<()> {
         self.counterLength = 0;
 
@@ -549,7 +547,7 @@ mod tests {
     fn genuine_start_pattern_is_found() {
         let mut runs = vec![2u32; 10];
         runs.push(6);
-        runs.extend(std::iter::repeat(2).take(40));
+        runs.extend(std::iter::repeat_n(2, 40));
 
         let mut reader = TelepenReader::new();
         reader.setCounters(&row_from_runs(&runs), 1).unwrap();
@@ -568,7 +566,7 @@ mod tests {
         let mut runs = vec![2u32; 9];
         runs.push(5);
         runs.push(6);
-        runs.extend(std::iter::repeat(2).take(40));
+        runs.extend(std::iter::repeat_n(2, 40));
 
         let mut reader = TelepenReader::new();
         reader.setCounters(&row_from_runs(&runs), 1).unwrap();
@@ -590,8 +588,8 @@ mod tests {
         // A valid-looking start, then a body that ends wide.
         let mut runs = vec![2u32; 10];
         runs.push(6);
-        runs.extend(std::iter::repeat(2).take(20));
-        runs.extend(std::iter::repeat(6).take(10));
+        runs.extend(std::iter::repeat_n(2, 20));
+        runs.extend(std::iter::repeat_n(6, 10));
 
         let mut reader = TelepenReader::new();
         reader.setCounters(&row_from_runs(&runs), 1).unwrap();

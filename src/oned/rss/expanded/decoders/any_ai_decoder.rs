@@ -28,10 +28,8 @@ use crate::common::{BitArray, Result};
 
 use super::{AbstractExpandedDecoder, GeneralAppIdDecoder};
 
-/**
- * @author Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
- * @author Eduardo Castillejo, University of Deusto (eduardo.castillejo@deusto.es)
- */
+/// Authors: Pablo Orduña, University of Deusto (pablo.orduna@deusto.es), Eduardo Castillejo,
+/// University of Deusto (eduardo.castillejo@deusto.es)
 pub struct AnyAIDecoder<'a> {
     // information: &'a BitArray,
     general_decoder: GeneralAppIdDecoder<'a>,
@@ -58,9 +56,7 @@ impl<'a> AnyAIDecoder<'_> {
     }
 }
 
-/**
- * @author Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
- */
+/// Author: Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
 #[cfg(test)]
 mod AnyAIDecoderTest {
     use crate::oned::rss::expanded::decoders::abstract_decoder_test_utils::*;

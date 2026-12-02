@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+//! Author: Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
+
 /*
  * These authors would like to acknowledge the Spanish Ministry of Industry,
  * Tourism and Trade, for the support in the project TSI020301-2008-2
@@ -25,10 +27,6 @@
  */
 
 use crate::oned::rss::expanded::{binary_util, decoders::abstract_expanded_decoder::createDecoder};
-
-/*
- * @author Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
- */
 
 #[allow(dead_code)]
 pub const NUMERIC10: &str = "..X..XX";

@@ -24,12 +24,11 @@ impl Encoder for TextEncoder {
     }
 
     fn encode(&self, context: &mut super::EncoderContext) -> Result<()> {
-        self.0.encode_with_encode_char_fn(
-            context,
-            &Self::encodeChar,
-            &C40Encoder::handleEOD_c40,
-            &|| self.getEncodingMode(),
-        )
+        self.0
+            .encode_with_mode::<{ high_level_encoder::TEXT_ENCODATION }, _>(
+                context,
+                Self::encodeChar,
+            )
     }
 }
 impl TextEncoder {

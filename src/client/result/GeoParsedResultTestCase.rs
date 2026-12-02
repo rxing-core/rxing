@@ -14,6 +14,10 @@
  * limitations under the License.
  */
 
+//! Tests `GeoParsedRXingResult`.
+//!
+//! Author: Sean Owen
+
 // package com.google.zxing.client.result;
 
 // import java.util.Locale;
@@ -23,11 +27,6 @@
 // import org.junit.Assert;
 // import org.junit.Test;
 
-/**
- * Tests {@link GeoParsedRXingResult}.
- *
- * @author Sean Owen
- */
 // public final class GeoParsedRXingResultTestCase extends Assert {
 use crate::{
     BarcodeFormat, RXingResult,

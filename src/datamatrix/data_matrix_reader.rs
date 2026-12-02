@@ -26,15 +26,13 @@ use super::{
     detector::{Detector, zxing_cpp_detector},
 };
 
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
 
-static DECODER: Lazy<Decoder> = Lazy::new(Decoder::new);
+static DECODER: LazyLock<Decoder> = LazyLock::new(Decoder::new);
 
-/**
- * This implementation can detect and decode Data Matrix codes in an image.
- *
- * @author bbrown@google.com (Brian Brown)
- */
+/// This implementation can detect and decode Data Matrix codes in an image.
+///
+/// Author: bbrown@google.com (Brian Brown)
 #[derive(Default)]
 pub struct DataMatrixReader;
 
@@ -43,29 +41,15 @@ pub struct DataMatrixReader;
 // private final Decoder decoder = new Decoder();
 
 impl Reader for DataMatrixReader {
-    /**
-     * Locates and decodes a Data Matrix code in an image.
-     *
-     * @return a String representing the content encoded by the Data Matrix code
-     * @throws NotFoundException if a Data Matrix code cannot be found
-     * @throws FormatException if a Data Matrix code cannot be decoded
-     * @throws ChecksumException if error correction fails
-     */
-    fn decode<B: Binarizer>(
-        &mut self,
-        image: &mut crate::BinaryBitmap<B>,
-    ) -> Result<crate::RXingResult> {
-        self.decode_with_hints(image, &DecodeHints::default())
-    }
-
-    /**
-     * Locates and decodes a Data Matrix code in an image.
-     *
-     * @return a String representing the content encoded by the Data Matrix code
-     * @throws NotFoundException if a Data Matrix code cannot be found
-     * @throws FormatException if a Data Matrix code cannot be decoded
-     * @throws ChecksumException if error correction fails
-     */
+    /// Locates and decodes a Data Matrix code in an image.
+    ///
+    /// Returns a String representing the content encoded by the Data Matrix code.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND` if a Data Matrix code cannot be found
+    /// - `Exceptions::FORMAT` if a Data Matrix code cannot be decoded
+    /// - `Exceptions::CHECKSUM` if error correction fails
     fn decode_with_hints<B: Binarizer>(
         &mut self,
         image: &mut crate::BinaryBitmap<B>,
@@ -86,12 +70,10 @@ impl ImmutableReader for DataMatrixReader {
 }
 
 impl DataMatrixReader {
-    /**
-     * This method detects a code in a "pure" image -- that is, pure monochrome image
-     * which contains only an unrotated, unskewed, image of a code, with some white border
-     * around it. This is a specialized method that works exceptionally fast in this special
-     * case.
-     */
+    /// This method detects a code in a "pure" image -- that is, pure monochrome image
+    /// which contains only an unrotated, unskewed, image of a code, with some white border
+    /// around it. This is a specialized method that works exceptionally fast in this special
+    /// case.
     fn extractPureBits(&self, image: &BitMatrix) -> Result<BitMatrix> {
         let Some(leftTopBlack) = image.getTopLeftOnBit() else {
             return Err(Exceptions::NOT_FOUND);

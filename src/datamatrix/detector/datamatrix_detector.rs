@@ -25,12 +25,10 @@ use crate::{
 
 use super::DatamatrixDetectorResult;
 
-/**
- * <p>Encapsulates logic that can detect a Data Matrix Code in an image, even if the Data Matrix Code
- * is rotated or skewed, or partially obscured.</p>
- *
- * @author Sean Owen
- */
+/// Encapsulates logic that can detect a Data Matrix Code in an image, even if the Data Matrix Code
+/// is rotated or skewed, or partially obscured.
+///
+/// Author: Sean Owen
 pub struct Detector<'a> {
     image: &'a BitMatrix,
     rectangleDetector: WhiteRectangleDetector<'a>,
@@ -43,12 +41,13 @@ impl<'a> Detector<'_> {
         })
     }
 
-    /**
-     * <p>Detects a Data Matrix Code in an image.</p>
-     *
-     * @return {@link DetectorRXingResult} encapsulating results of detecting a Data Matrix Code
-     * @throws NotFoundException if no Data Matrix Code can be found
-     */
+    /// Detects a Data Matrix Code in an image.
+    ///
+    /// Returns `DetectorRXingResult` encapsulating results of detecting a Data Matrix Code.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND` if no Data Matrix Code can be found
     pub fn detect(&self) -> Result<DatamatrixDetectorResult> {
         let cornerPoints = self.rectangleDetector.detect()?;
 
@@ -128,9 +127,7 @@ impl<'a> Detector<'_> {
         point(x, y)
     }
 
-    /**
-     * Detect a solid side which has minimum transition.
-     */
+    /// Detect a solid side which has minimum transition.
     fn detectSolid1(&self, cornerPoints: [Point; 4]) -> [Point; 4] {
         // 0  2
         // 1  3
@@ -173,9 +170,7 @@ impl<'a> Detector<'_> {
         points
     }
 
-    /**
-     * Detect a second solid side next to first solid side.
-     */
+    /// Detect a second solid side next to first solid side.
     fn detectSolid2(&self, points: [Point; 4]) -> [Point; 4] {
         // A..D
         // :  :
@@ -210,9 +205,7 @@ impl<'a> Detector<'_> {
         }
     }
 
-    /**
-     * Calculates the corner position of the white top right module.
-     */
+    /// Calculates the corner position of the white top right module.
     fn correctTopRight(&self, points: &[Point; 4]) -> Option<Point> {
         // A..D
         // |  :
@@ -224,7 +217,7 @@ impl<'a> Detector<'_> {
 
         // shift points for safe transition detection.
         let mut trTop = self.transitionsBetween(pointA, pointD);
-        let mut trRight = self.transitionsBetween(pointB, pointD);
+        let mut trRight = self.transitionsBetween(pointC, pointD);
         let pointAs = Self::shiftPoint(pointA, pointB, (trRight + 1) * 4);
         let pointCs = Self::shiftPoint(pointC, pointB, (trTop + 1) * 4);
 
@@ -262,9 +255,7 @@ impl<'a> Detector<'_> {
         }
     }
 
-    /**
-     * Shift the edge points to the module center.
-     */
+    /// Shift the edge points to the module center.
     fn shiftToModuleCenter(&self, points: [Point; 4]) -> [Point; 4] {
         // A..D
         // |  :
@@ -318,7 +309,7 @@ impl<'a> Detector<'_> {
     fn isValid(&self, p: Point) -> bool {
         p.x >= 0.0
             && p.x <= self.image.getWidth() as f32 - 1.0
-            && p.y > 0.0
+            && p.y >= 0.0
             && p.y <= self.image.getHeight() as f32 - 1.0
     }
 
@@ -339,15 +330,14 @@ impl<'a> Detector<'_> {
             point(dimensionX as f32 - 0.5, dimensionY as f32 - 0.5),
             point(0.5, dimensionY as f32 - 0.5),
         );
-        let src = Quadrilateral::new(topRight, topLeft, bottomRight, bottomLeft);
+        let src = Quadrilateral::new(topLeft, topRight, bottomRight, bottomLeft);
 
         let (res, _) = sampler.sample_grid_detailed(image, dimensionX, dimensionY, dst, src)?;
         Ok(res)
     }
 
-    /**
-     * Counts the number of black/white transitions between two points, using something like Bresenham's algorithm.
-     */
+    /// Counts the number of black/white transitions between two points, using something like
+    /// Bresenham's algorithm.
     fn transitionsBetween(&self, from: Point, to: Point) -> u32 {
         // See QR Code Detector, sizeOfBlackWhiteBlackRun()
         let mut fromX = from.x.floor() as i32;

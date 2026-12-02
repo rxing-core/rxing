@@ -17,32 +17,18 @@
 use crate::{
     BarcodeFormat, Binarizer, BinaryBitmap, DecodeHints, ImmutableReader, RXingResult,
     RXingResultMetadataType, RXingResultMetadataValue, Reader,
-    common::{DecoderRXingResult, DetectorRXingResult, Result},
-    exceptions::Exceptions,
+    common::{DetectorRXingResult, Result},
 };
 
 use super::{decoder, detector::Detector};
 
-/**
- * This implementation can detect and decode Aztec codes in an image.
- *
- * @author David Olivier
- */
+/// This implementation can detect and decode Aztec codes in an image.
+///
+/// Author: David Olivier
 #[derive(Default)]
 pub struct AztecReader;
 
 impl Reader for AztecReader {
-    /**
-     * Locates and decodes a Data Matrix code in an image.
-     *
-     * @return a String representing the content encoded by the Data Matrix code
-     * @throws NotFoundException if a Data Matrix code cannot be found
-     * @throws FormatException if a Data Matrix code cannot be decoded
-     */
-    fn decode<B: Binarizer>(&mut self, image: &mut BinaryBitmap<B>) -> Result<RXingResult> {
-        self.decode_with_hints(image, &DecodeHints::default())
-    }
-
     fn decode_with_hints<B: Binarizer>(
         &mut self,
         image: &mut BinaryBitmap<B>,
@@ -72,19 +58,20 @@ impl AztecReader {
         // let formatException = None;
         let mut detector = Detector::new(image.get_black_matrix());
 
-        //  try {
-
-        let detectorRXingResult = if let Ok(det) = detector.detect(false) {
-            det
-        } else if let Ok(det) = detector.detect(true) {
-            det
-        } else {
-            return Err(Exceptions::NOT_FOUND);
+        let (detectorRXingResult, decoderRXingResult) = match detector
+            .detect(false)
+            .and_then(|det| decoder::decode(&det).map(|dec| (det, dec)))
+        {
+            Ok(pair) => pair,
+            Err(_) => {
+                let det = detector.detect(true)?;
+                let dec = decoder::decode(&det)?;
+                (det, dec)
+            }
         };
 
         let points = detectorRXingResult.getPoints();
         let reader_init = detectorRXingResult.isReaderInit();
-        let decoderRXingResult: DecoderRXingResult = decoder::decode(&detectorRXingResult)?;
         // } catch (NotFoundException e) {
         //   notFoundException = e;
         // } catch (FormatException e) {

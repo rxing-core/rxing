@@ -38,12 +38,9 @@ use crate::BarcodeFormat;
 
 use super::{ExpandedProductParsedRXingResult, ParsedClientResult, ResultParser};
 
-/**
- * Parses strings of digits that represent a RSS Extended code.
- *
- * @author Antonio Manuel Benjumea Conde, Servinform, S.A.
- * @author Agustín Delgado, Servinform, S.A.
- */
+/// Parses strings of digits that represent a RSS Extended code.
+///
+/// Authors: Antonio Manuel Benjumea Conde, Servinform, S.A., Agustín Delgado, Servinform, S.A.
 pub fn parse(result: &crate::RXingResult) -> Option<super::ParsedClientResult> {
     let barcode_format = result.getBarcodeFormat();
     if barcode_format != &BarcodeFormat::RSS_EXPANDED {
@@ -71,16 +68,11 @@ pub fn parse(result: &crate::RXingResult) -> Option<super::ParsedClientResult> {
 
     let cached_raw_text = rawText.chars().collect::<Vec<_>>();
 
-    while i < rawText.len() {
+    while i < cached_raw_text.len() {
         let ai = findAIvalue(i, &cached_raw_text)?;
-        // if ai == null {
-        // Error. Code doesn't match with RSS expanded pattern
-        // ExtendedProductParsedRXingResult NOT created. Not match with RSS Expanded pattern
-        // return None;
-        // }
-        i += ai.len() + 2;
+        i += ai.chars().count() + 2;
         let value = findValue(i, &cached_raw_text)?;
-        i += value.len();
+        i += value.chars().count();
         match ai.as_str() {
             "00" => sscc = value,
             "01" => productID = value,
@@ -106,14 +98,16 @@ pub fn parse(result: &crate::RXingResult) -> Option<super::ParsedClientResult> {
                 ai[3..].clone_into(&mut priceIncrement)
             }
             "3930" | "3931" | "3932" | "3933" => {
-                if value.len() < 4 {
-                    // The value must have more of 3 symbols (3 for currency and
-                    // 1 at least for the price)
-                    // ExtendedProductParsedRXingResult NOT created. Not match with RSS Expanded pattern
+                let mut chars = value.chars();
+                let currency: String = chars.by_ref().take(3).collect();
+                let price_val: String = chars.collect();
+                if currency.chars().count() < 3 || price_val.is_empty() {
+                    // The value must have more than 3 symbols (3 for currency and
+                    // at least 1 for the price)
                     return None;
                 }
-                value[3..].clone_into(&mut price);
-                value[0..3].clone_into(&mut priceCurrency);
+                price = price_val;
+                priceCurrency = currency;
                 ai[3..].clone_into(&mut priceIncrement);
             }
             _ => {
@@ -259,12 +253,12 @@ fn findAIvalue(i: usize, rawText: &[char]) -> Option<String> {
         buf.push(currentChar);
     }
 
-    Some(buf)
+    None
 }
 
 fn findValue(i: usize, rawText: &[char]) -> Option<String> {
     let mut buf = String::new();
-    let rawTextAux = &rawText[i..];
+    let rawTextAux = rawText.get(i..)?;
 
     for index in 0..rawTextAux.len() {
         // for (int index = 0; index < rawTextAux.length(); index++) {

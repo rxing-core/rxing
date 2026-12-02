@@ -14,7 +14,14 @@
  * limitations under the License.
  */
 
-use once_cell::sync::Lazy;
+//! QR Codes can encode text as bits in one of several modes, and can use multiple modes
+//! in one QR Code. This class decodes the bits back into text.
+//!
+//! See ISO 18004:2006, 6.4.3 - 6.4.7
+//!
+//! Author: Sean Owen
+
+use std::sync::LazyLock;
 
 use crate::{
     DecodeHints, Exceptions,
@@ -25,23 +32,12 @@ use crate::{
 
 use crate::qrcode::common::{ErrorCorrectionLevel, Mode, VersionRef};
 
-/*
- * <p>QR Codes can encode text as bits in one of several modes, and can use multiple modes
- * in one QR Code. This class decodes the bits back into text.</p>
- *
- * <p>See ISO 18004:2006, 6.4.3 - 6.4.7</p>
- *
- * @author Sean Owen
- */
-
-/**
- * See ISO 18004:2006, 6.4.4 Table 5
- */
+/// See ISO 18004:2006, 6.4.4 Table 5
 const ALPHANUMERIC_CHARS: &str = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:";
 const GB2312_SUBSET: u32 = 1;
 
-static CACHED_ALPHANUMERIC_CHARS: Lazy<Vec<char>> =
-    Lazy::new(|| ALPHANUMERIC_CHARS.chars().collect());
+static CACHED_ALPHANUMERIC_CHARS: LazyLock<Vec<char>> =
+    LazyLock::new(|| ALPHANUMERIC_CHARS.chars().collect());
 
 pub fn decode(
     bytes: &[u8],
@@ -95,12 +91,13 @@ pub fn decode(
             Mode::ECI => {
                 // Count doesn't apply to ECI
                 let value = parseECIValue(&mut bits)?;
-                currentCharacterSetECI = CharacterSet::from(value).into(); //CharacterSet::get_character_set_by_eci(value).ok();
-                if currentCharacterSetECI.is_none() {
+                let cs = CharacterSet::from(value);
+                if cs == CharacterSet::Unknown {
                     return Err(Exceptions::format_with(format!(
                         "Value of {value} not valid"
                     )));
                 }
+                currentCharacterSetECI = Some(cs);
             }
             Mode::HANZI => {
                 // First handle Hanzi mode which does not start with character count
@@ -156,7 +153,7 @@ pub fn decode(
         bytes.to_owned(),
         result.build_result().to_string(),
         byteSegments.to_vec(),
-        format!("{}", u8::from(ecLevel)),
+        ecLevel.to_string(),
         symbolSequence,
         parityData,
         symbologyModifier,
@@ -183,9 +180,7 @@ fn get_symbology_identifier(has_charset: bool, hasFNC1first: bool, hasFNC1second
     }
 }
 
-/**
- * See specification GBT 18284-2000
- */
+/// See specification GBT 18284-2000
 fn decodeHanziSegment(
     bits: &mut BitSource,
     result: &mut ECIStringBuilder,
@@ -259,14 +254,6 @@ fn decodeKanjiSegment(
         count -= 1;
     }
 
-    #[cfg(not(feature = "allow_forced_iso_ied_18004_compliance"))]
-    let encoder = {
-        let _ = currentCharacterSetECI;
-        let _ = hints;
-        CharacterSet::Shift_JIS
-    };
-
-    #[cfg(feature = "allow_forced_iso_ied_18004_compliance")]
     let encoder = if let Some(true) = hints.QrAssumeSpecConformInput.as_ref() {
         currentCharacterSetECI.unwrap_or(CharacterSet::ISO8859_1)
     } else {
@@ -303,12 +290,6 @@ fn decodeByteSegment(
         // upon decoding. I have seen ISO-8859-1 used as well as
         // Shift_JIS -- without anything like an ECI designator to
         // give a hint.
-        {
-            #[cfg(not(feature = "allow_forced_iso_ied_18004_compliance"))]
-            string_utils::guessCharset(&readBytes, hints).ok_or(Exceptions::ILLEGAL_STATE)?
-        }
-
-        #[cfg(feature = "allow_forced_iso_ied_18004_compliance")]
         if let Some(true) = hints.QrAssumeSpecConformInput.as_ref() {
             CharacterSet::ISO8859_1
         } else {

@@ -19,12 +19,11 @@ mod common;
 
 use rxing::pdf417::PDF417Reader;
 
-/**
- * This class tests Macro PDF417 barcode specific functionality. It ensures that information, which is split into
- * several barcodes can be properly combined again to yield the original data content.
- *
- * @author Guenther Grau
- */
+/// This class tests Macro PDF417 barcode specific functionality. It ensures that information, which
+/// is split into several barcodes can be properly combined again to yield the original data
+/// content.
+///
+/// Author: Guenther Grau
 #[cfg(all(
     feature = "image_formats",
     feature = "multi_barcode_readers",

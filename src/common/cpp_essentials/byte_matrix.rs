@@ -18,12 +18,10 @@ use std::fmt;
 
 use crate::{Exceptions, common::BitMatrix};
 
-/**
- * JAVAPORT: The original code was a 2D array of ints, but since it only ever gets assigned
- * -1, 0, and 1, I'm going to use less memory and go with bytes.
- *
- * @author dswitkin@google.com (Daniel Switkin)
- */
+/// JAVAPORT: The original code was a 2D array of ints, but since it only ever gets assigned
+/// -1, 0, and 1, I'm going to use less memory and go with bytes.
+///
+/// Author: dswitkin@google.com (Daniel Switkin)
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub struct ByteMatrix {
     bytes: Vec<Vec<u8>>,
@@ -52,9 +50,8 @@ impl ByteMatrix {
         self.bytes[y as usize][x as usize]
     }
 
-    /**
-     * @return an internal representation as bytes, in row-major order. array[y][x] represents point (x,y)
-     */
+    /// Returns the internal representation as bytes, in row-major order: `array[y][x]` is the
+    /// point `(x, y)`.
     pub fn getArray(&self) -> &Vec<Vec<u8>> {
         &self.bytes
     }

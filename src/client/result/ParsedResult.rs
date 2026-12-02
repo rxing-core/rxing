@@ -18,17 +18,15 @@
 
 use super::ParsedRXingResultType;
 
-/**
- * <p>Abstract class representing the result of decoding a barcode, as more than
- * a String -- as some type of structured data. This might be a subclass which represents
- * a URL, or an e-mail address. {@link RXingResultParser#parseRXingResult(com.google.zxing.RXingResult)} will turn a raw
- * decoded string into the most appropriate type of structured representation.</p>
- *
- * <p>Thanks to Jeff Griffin for proposing rewrite of these classes that relies less
- * on exception-based mechanisms during parsing.</p>
- *
- * @author Sean Owen
- */
+/// Abstract class representing the result of decoding a barcode, as more than
+/// a String -- as some type of structured data. This might be a subclass which represents
+/// a URL, or an e-mail address. `parseRXingResult` will turn a raw
+/// decoded string into the most appropriate type of structured representation.
+///
+/// Thanks to Jeff Griffin for proposing rewrite of these classes that relies less
+/// on exception-based mechanisms during parsing.
+///
+/// Author: Sean Owen
 pub trait ParsedRXingResult {
     // private final ParsedRXingResultType type;
 
@@ -36,11 +34,14 @@ pub trait ParsedRXingResult {
     //   this.type = type;
     // }
 
+    /// Returns which kind of data this is.
     fn getType(&self) -> ParsedRXingResultType;
     // fn as_any(&self) -> &dyn Any;
 
+    /// Returns the data as text for display: its fields, one per line.
     fn getDisplayRXingResult(&self) -> String;
 
+    /// Appends `value` to `result` on a new line, unless `value` is empty.
     fn maybe_append(&self, value: &str, result: &mut String) {
         if !value.is_empty() {
             // Don't add a newline before the first value
@@ -51,6 +52,7 @@ pub trait ParsedRXingResult {
         }
     }
 
+    /// Appends each non-empty value of `values` to `result`, one per line.
     fn maybe_append_multiple(&self, values: &[&str], result: &mut String) {
         if !values.is_empty() {
             for value in values {

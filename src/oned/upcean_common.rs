@@ -1,12 +1,16 @@
 use crate::{Exceptions, common::Result};
-/**
- * Computes the UPC/EAN checksum on a string of digits, and reports
- * whether the checksum is correct or not.
- *
- * @param s string of digits to check
- * @return true iff string of digits passes the UPC/EAN checksum algorithm
- * @throws FormatException if the string does not contain only digits
- */
+/// Computes the UPC/EAN checksum on a string of digits, and reports
+/// whether the checksum is correct or not.
+///
+/// # Arguments
+///
+/// - `s`: string of digits to check
+///
+/// Returns true iff string of digits passes the UPC/EAN checksum algorithm.
+///
+/// # Errors
+///
+/// - `Exceptions::FORMAT` if the string does not contain only digits
 pub fn checkStandardUPCEANChecksum(s: &str) -> Result<bool> {
     let s = s.chars().collect::<Vec<_>>();
     let length = s.len();
@@ -55,17 +59,21 @@ pub fn getStandardUPCEANChecksum(s: &[char]) -> Result<u32> {
 
         i -= 2;
     }
-    Ok(((1000 - sum) % 10) as u32)
+    Ok(((10 - (sum % 10)) % 10) as u32)
 }
 
-/**
- * Expands a UPC-E value back into its full, equivalent UPC-A code value.
- *
- * @param upce UPC-E code as string of digits
- * @return equivalent UPC-A code as string of digits
- */
+/// Expands a UPC-E value back into its full, equivalent UPC-A code value.
+///
+/// # Arguments
+///
+/// - `upce`: UPC-E code as string of digits
+///
+/// Returns equivalent UPC-A code as string of digits.
 pub fn convertUPCEtoUPCA(upce: &str) -> Option<String> {
     let upce = upce.chars().collect::<Vec<_>>();
+    if upce.len() < 7 {
+        return None;
+    }
     let upceChars = &upce[1..7];
 
     let mut result = Vec::with_capacity(12);

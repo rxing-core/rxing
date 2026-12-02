@@ -18,12 +18,10 @@
 
 use super::{ParsedRXingResult, ParsedRXingResultType};
 
-/**
- * A simple result type encapsulating a string that has no further
- * interpretation.
- *
- * @author Sean Owen
- */
+/// A simple result type encapsulating a string that has no further
+/// interpretation.
+///
+/// Author: Sean Owen
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct TextParsedRXingResult {
     text: String,
@@ -41,14 +39,17 @@ impl ParsedRXingResult for TextParsedRXingResult {
 }
 
 impl TextParsedRXingResult {
+    /// Creates a result. Parsing builds these for you; this is for custom parsers and tests.
     pub fn new(text: String, language: String) -> Self {
         Self { text, language }
     }
 
+    /// Returns the text.
     pub fn getText(&self) -> &str {
         &self.text
     }
 
+    /// Returns the text's language. Always empty from the built-in parsers.
     pub fn getLanguage(&self) -> &str {
         &self.language
     }

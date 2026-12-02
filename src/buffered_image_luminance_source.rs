@@ -25,23 +25,20 @@ use crate::{Luma8LuminanceSource, LuminanceSource};
 // const MINUS_45_IN_RADIANS: f32 = -0.7853981633974483; // Math.toRadians(-45.0)
 const MINUS_45_IN_RADIANS: f32 = std::f32::consts::FRAC_PI_4;
 
-/**
- * This LuminanceSource implementation is meant for J2SE clients and our blackbox unit tests.
- *
- * The image is converted to greyscale once at construction; everything else
- * delegates to [`Luma8LuminanceSource`], inheriting its zero-copy cropping and
- * shared buffers.
- *
- * @author dswitkin@google.com (Daniel Switkin)
- * @author Sean Owen
- * @author code@elektrowolle.de (Wolfgang Jung)
- */
+/// This LuminanceSource implementation is meant for J2SE clients and our blackbox unit tests.
+///
+/// The image is converted to greyscale once at construction; everything else
+/// delegates to \[`Luma8LuminanceSource`\], inheriting its zero-copy cropping and
+/// shared buffers.
+///
+/// Authors: dswitkin@google.com (Daniel Switkin), Sean Owen, code@elektrowolle.de (Wolfgang Jung)
 #[derive(Debug, Clone)]
 pub struct BufferedImageLuminanceSource {
     source: Luma8LuminanceSource,
 }
 
 impl BufferedImageLuminanceSource {
+    /// Creates a source from any image, converting it to 8-bit grayscale.
     pub fn new(image: DynamicImage) -> Self {
         let grey = build_local_grey_image(image);
         let (width, height) = grey.dimensions();
@@ -135,8 +132,23 @@ fn build_local_grey_image(source: DynamicImage) -> ImageBuffer<Luma<u8>, Vec<u8>
 
             raster
         }
-        // DynamicImage::ImageRgb8(_) => todo!(),
-        // DynamicImage::ImageRgba8(_) => todo!(),
+        DynamicImage::ImageRgb8(img) => {
+            let mut raster: ImageBuffer<_, Vec<_>> = ImageBuffer::new(img.width(), img.height());
+
+            for (x, y, new_pixel) in raster.enumerate_pixels_mut() {
+                let [red, green, blue] = img.get_pixel(x, y).0;
+                // .299R + 0.587G + 0.114B (YUV/YIQ for PAL and NTSC),
+                // (306*R) >> 10 is approximately equal to R*0.299, and so on.
+                // 0x200 >> 10 is 0.5, it implements rounding.
+                *new_pixel = Luma([((306 * (red as u64)
+                    + 601 * (green as u64)
+                    + 117 * (blue as u64)
+                    + 0x200)
+                    >> 10) as u8]);
+            }
+
+            raster
+        }
         DynamicImage::ImageLuma16(img) => {
             let mut raster: ImageBuffer<_, Vec<_>> = ImageBuffer::new(img.width(), img.height());
 

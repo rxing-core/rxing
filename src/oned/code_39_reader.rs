@@ -14,8 +14,7 @@
  * limitations under the License.
  */
 
-use once_cell::sync::Lazy;
-use rxing_one_d_proc_derive::OneDReader;
+use std::sync::LazyLock;
 
 use crate::common::{BitArray, Result};
 use crate::{BarcodeFormat, Exceptions, RXingResult, point};
@@ -28,19 +27,20 @@ use crate::{RXingResultMetadataType, RXingResultMetadataValue};
 
 use crate::oned::oned_constants::code_39::*;
 
-/**
- * <p>Decodes Code 39 barcodes. Supports "Full ASCII Code 39" if USE_CODE_39_EXTENDED_MODE is set.</p>
- *
- * @author Sean Owen
- * @see Code93Reader
- */
-#[derive(OneDReader)]
+/// Decodes Code 39 barcodes. Supports "Full ASCII Code 39" if USE_CODE_39_EXTENDED_MODE is set.
+///
+/// See also: `Code93Reader`
+///
+/// Author: Sean Owen
 pub struct Code39Reader {
     usingCheckDigit: bool,
     extendedMode: bool,
     decodeRowRXingResult: String,
     // counters: Vec<u32>,
 }
+
+crate::oned::impl_oned_reader!(Code39Reader);
+
 impl Default for Code39Reader {
     fn default() -> Self {
         Self::with_use_check_digit(false)
@@ -97,7 +97,15 @@ impl OneDReader for Code39Reader {
 
         let cached_row_result = self.decodeRowRXingResult.chars().collect::<Vec<_>>();
 
+        if cached_row_result.is_empty() {
+            // false positive
+            return Err(Exceptions::NOT_FOUND);
+        }
+
         if self.usingCheckDigit {
+            if cached_row_result.len() < 2 {
+                return Err(Exceptions::NOT_FOUND);
+            }
             let max = cached_row_result.len() - 1;
             let mut total = 0;
             for i in 0..max {
@@ -121,7 +129,7 @@ impl OneDReader for Code39Reader {
             self.decodeRowRXingResult.truncate(max);
         }
 
-        if self.decodeRowRXingResult.chars().count() == 0 {
+        if self.decodeRowRXingResult.is_empty() {
             // false positive
             return Err(Exceptions::NOT_FOUND);
         }
@@ -154,39 +162,36 @@ impl OneDReader for Code39Reader {
     }
 }
 
-pub static C39R_CACHED_ALPHABET_STRING: Lazy<Vec<char>> =
-    Lazy::new(|| ALPHABET_STRING.chars().collect());
+pub static C39R_CACHED_ALPHABET_STRING: LazyLock<Vec<char>> =
+    LazyLock::new(|| ALPHABET_STRING.chars().collect());
 
 impl Code39Reader {
-    /**
-     * Creates a reader that assumes all encoded data is data, and does not treat the final
-     * character as a check digit. It will not decoded "extended Code 39" sequences.
-     */
+    /// Creates a reader that assumes all encoded data is data, and does not treat the final
+    /// character as a check digit. It will not decoded "extended Code 39" sequences.
     pub fn new() -> Self {
         Self::with_use_check_digit(false)
     }
 
-    /**
-     * Creates a reader that can be configured to check the last character as a check digit.
-     * It will not decoded "extended Code 39" sequences.
-     *
-     * @param usingCheckDigit if true, treat the last data character as a check digit, not
-     * data, and verify that the checksum passes.
-     */
+    /// Creates a reader that can be configured to check the last character as a check digit.
+    /// It will not decoded "extended Code 39" sequences.
+    ///
+    /// # Arguments
+    ///
+    /// - `usingCheckDigit`: if true, treat the last data character as a check digit, not data, and
+    ///   verify that the checksum passes.
     pub fn with_use_check_digit(usingCheckDigit: bool) -> Self {
         Self::with_all_config(usingCheckDigit, false)
     }
 
-    /**
-     * Creates a reader that can be configured to check the last character as a check digit,
-     * or optionally attempt to decode "extended Code 39" sequences that are used to encode
-     * the full ASCII character set.
-     *
-     * @param usingCheckDigit if true, treat the last data character as a check digit, not
-     * data, and verify that the checksum passes.
-     * @param extendedMode if true, will attempt to decode extended Code 39 sequences in the
-     * text.
-     */
+    /// Creates a reader that can be configured to check the last character as a check digit,
+    /// or optionally attempt to decode "extended Code 39" sequences that are used to encode
+    /// the full ASCII character set.
+    ///
+    /// # Arguments
+    ///
+    /// - `usingCheckDigit`: if true, treat the last data character as a check digit, not data, and
+    ///   verify that the checksum passes.
+    /// - `extendedMode`: if true, will attempt to decode extended Code 39 sequences in the text.
     pub fn with_all_config(usingCheckDigit: bool, extendedMode: bool) -> Self {
         Self {
             usingCheckDigit,
@@ -196,58 +201,35 @@ impl Code39Reader {
         }
     }
 
-    fn findAsteriskPattern<const N: usize>(
-        row: &BitArray,
-        counters: &mut [u32; N],
-    ) -> Result<[u32; 2]> {
-        let width = row.get_size();
+    fn findAsteriskPattern(row: &BitArray, counters: &mut [u32; 9]) -> Result<[u32; 2]> {
         let rowOffset = row.getNextSet(0);
-
-        let mut counterPosition = 0;
-        let mut patternStart = rowOffset;
-        let mut isWhite = false;
-        let patternLength = N;
-
-        for i in rowOffset..width {
-            // for (int i = rowOffset; i < width; i++) {
-            if row.get(i) != isWhite {
-                counters[counterPosition] += 1;
-            } else {
-                if counterPosition == patternLength - 1 {
-                    // Look for whitespace before start pattern, >= 50% of width of start pattern
-                    if Self::toNarrowWidePattern(counters) == (ASTERISK_ENCODING as i32)
-                        && row.isRange(
-                            0.max(
-                                patternStart as isize - ((i as isize - patternStart as isize) / 2),
-                            ) as usize,
-                            patternStart,
-                            false,
-                        )?
-                    {
-                        return Ok([patternStart as u32, i as u32]);
-                        // return new int[]{patternStart, i};
-                    }
-                    patternStart += (counters[0] + counters[1]) as usize;
-
-                    counters.copy_within(2..(counterPosition - 1 + 2), 0);
-                    // System.arraycopy(counters, 2, counters, 0, counterPosition - 1);
-                    counters[counterPosition - 1] = 0;
-                    counters[counterPosition] = 0;
-                    counterPosition -= 1;
+        one_d_reader::try_find_pattern_in_row(
+            row,
+            rowOffset,
+            false,
+            counters,
+            |counters, patternStart, i| {
+                // Look for whitespace before start pattern, >= 50% of width of start pattern
+                if Self::toNarrowWidePattern(counters) == (ASTERISK_ENCODING as i32)
+                    && row.isRange(
+                        0.max(patternStart as isize - ((i as isize - patternStart as isize) / 2))
+                            as usize,
+                        patternStart,
+                        false,
+                    )?
+                {
+                    Ok(Some([patternStart as u32, i as u32]))
                 } else {
-                    counterPosition += 1;
+                    Ok(None)
                 }
-                counters[counterPosition] = 1;
-                isWhite = !isWhite;
-            }
-        }
-        Err(Exceptions::NOT_FOUND)
+            },
+        )
     }
 
     // For efficiency, returns -1 on failure. Not throwing here saved as many as 700 exceptions
     // per image when using some of our blackbox images.
-    fn toNarrowWidePattern<const N: usize>(counters: &[u32; N]) -> i32 {
-        let numCounters = N;
+    fn toNarrowWidePattern(counters: &[u32; 9]) -> i32 {
+        const NUM_COUNTERS: usize = 9;
         let mut maxNarrowCounter = 0;
         let mut wideCounters;
         loop {
@@ -261,9 +243,9 @@ impl Code39Reader {
             wideCounters = 0;
             let mut totalWideCountersWidth = 0;
             let mut pattern = 0;
-            for (i, counter) in counters.iter().enumerate().take(numCounters) {
+            for (i, counter) in counters.iter().enumerate() {
                 if *counter > maxNarrowCounter {
-                    pattern |= 1 << (numCounters - 1 - i);
+                    pattern |= 1 << (NUM_COUNTERS - 1 - i);
                     wideCounters += 1;
                     totalWideCountersWidth += *counter;
                 }
@@ -273,7 +255,7 @@ impl Code39Reader {
                 // We can perform a cheap, conservative check to see if any individual
                 // counter is more than 1.5 times the average:
                 let mut i = 0;
-                while i < numCounters && wideCounters > 0 {
+                while i < NUM_COUNTERS && wideCounters > 0 {
                     let counter = counters[i];
                     if counter > maxNarrowCounter {
                         wideCounters -= 1;
@@ -296,8 +278,8 @@ impl Code39Reader {
     }
 
     fn patternToChar(pattern: u32) -> Result<char> {
-        for i in 0..CHARACTER_ENCODINGS.len() {
-            if CHARACTER_ENCODINGS[i] == pattern {
+        for (i, &encoding) in CHARACTER_ENCODINGS.iter().enumerate() {
+            if encoding == pattern {
                 return C39R_CACHED_ALPHABET_STRING
                     .get(i)
                     .copied()

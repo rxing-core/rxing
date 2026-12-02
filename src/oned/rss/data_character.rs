@@ -22,9 +22,7 @@ pub(crate) trait DataCharacterTrait: Display + Eq + PartialEq + Hash {
     fn getChecksumPortion(&self) -> u32;
 }
 
-/**
- * Encapsulates a since character value in an RSS barcode, including its checksum information.
- */
+/// Encapsulates a since character value in an RSS barcode, including its checksum information.
 #[derive(Hash, PartialEq, Eq, Debug, Copy, Clone)]
 pub struct DataCharacter {
     value: u32,

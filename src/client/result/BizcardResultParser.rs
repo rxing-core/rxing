@@ -14,6 +14,12 @@
  * limitations under the License.
  */
 
+//! Implements the "BIZCARD" address book entry format, though this has been
+//! largely reverse-engineered from examples observed in the wild -- still
+//! looking for a definitive reference.
+//!
+//! Author: Sean Owen
+
 // package com.google.zxing.client.result;
 
 // import com.google.zxing.RXingResult;
@@ -25,13 +31,6 @@ use crate::RXingResult;
 
 use super::{AddressBookParsedRXingResult, ParsedClientResult, ResultParser};
 
-/**
- * Implements the "BIZCARD" address book entry format, though this has been
- * largely reverse-engineered from examples observed in the wild -- still
- * looking for a definitive reference.
- *
- * @author Sean Owen
- */
 // Yes, we extend AbstractDoCoMoRXingResultParser since the format is very much
 // like the DoCoMo MECARD format, but this is not technically one of
 // DoCoMo's proposed formats

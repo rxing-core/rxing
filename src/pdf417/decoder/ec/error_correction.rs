@@ -14,6 +14,15 @@
  * limitations under the License.
  */
 
+//! PDF417 error correction implementation.
+//!
+//! This [example](http://en.wikipedia.org/wiki/Reed%E2%80%93Solomon_error_correction#Example)
+//! is quite useful in understanding the algorithm.
+//!
+//! See also: `ReedSolomonDecoder`
+//!
+//! Author: Sean Owen
+
 use crate::{
     Exceptions,
     common::Result,
@@ -26,24 +35,18 @@ use super::ModulusPoly;
 
 const FLD_INTERIOR: ModulusGF<MODULUS> = ModulusGF::new(3);
 
-/*
- * <p>PDF417 error correction implementation.</p>
- *
- * <p>This <a href="http://en.wikipedia.org/wiki/Reed%E2%80%93Solomon_error_correction#Example">example</a>
- * is quite useful in understanding the algorithm.</p>
- *
- * @author Sean Owen
- * @see com.google.zxing.common.reedsolomon.ReedSolomonDecoder
- */
-
-/**
- * @param received received codewords
- * @param numECCodewords number of those codewords used for EC
- * @param erasures location of erasures
- * @return number of errors
- * @throws ChecksumException if errors cannot be corrected, maybe because of too many errors
- */
-pub fn decode(received: &mut [u32], numECCodewords: u32, erasures: &mut [u32]) -> Result<usize> {
+/// # Arguments
+///
+/// - `received`: received codewords
+/// - `numECCodewords`: number of those codewords used for EC
+/// - `erasures`: location of erasures
+///
+/// Returns number of errors.
+///
+/// # Errors
+///
+/// - `Exceptions::CHECKSUM` if errors cannot be corrected, maybe because of too many errors
+pub fn decode(received: &mut [u32], numECCodewords: u32, _erasures: &mut [u32]) -> Result<usize> {
     const FIELD: &ModulusGF<MODULUS> = &FLD_INTERIOR;
     let poly = ModulusPoly::new(FIELD, received.to_vec())?;
     let mut S = vec![0u32; numECCodewords as usize];
@@ -60,24 +63,11 @@ pub fn decode(received: &mut [u32], numECCodewords: u32, erasures: &mut [u32]) -
     if !error {
         return Ok(0);
     }
-
-    let mut knownErrors: ModulusPoly<MODULUS> = ModulusPoly::getOne(FIELD);
-    let mut b;
-    let mut term;
-    let mut kE: ModulusPoly<MODULUS>;
-    if !erasures.is_empty() {
-        for erasure in erasures {
-            // for (int erasure : erasures) {
-            b = FIELD.exp(received.len() as u32 - 1 - *erasure);
-            // Add (1 - bx) term:
-            term = ModulusPoly::new(FIELD, vec![FIELD.subtract(0, b), 1])?;
-            kE = knownErrors.clone();
-            knownErrors = kE.multiply(term)?;
-        }
+    if received.len() >= MODULUS {
+        return Err(Exceptions::CHECKSUM);
     }
 
     let syndrome = ModulusPoly::new(FIELD, S)?;
-    //syndrome = syndrome.multiply(knownErrors);
 
     let sigmaOmega = runEuclideanAlgorithm(
         ModulusPoly::buildMonomial(FIELD, numECCodewords as usize, 1),
@@ -87,8 +77,6 @@ pub fn decode(received: &mut [u32], numECCodewords: u32, erasures: &mut [u32]) -
     )?;
     let sigma = sigmaOmega[0].clone();
     let omega = sigmaOmega[1].clone();
-
-    //sigma = sigma.multiply(knownErrors);
 
     let mut errorLocations = findErrorLocations(sigma.clone(), FIELD)?;
     let errorMagnitudes = findErrorMagnitudes(omega, sigma, &mut errorLocations, FIELD);

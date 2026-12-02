@@ -15,10 +15,9 @@
  */
 
 use std::convert::TryFrom;
+use std::sync::LazyLock;
 
 use regex::Regex;
-
-use once_cell::sync::Lazy;
 
 use crate::{RXingResult, common::CharacterSet};
 
@@ -26,33 +25,42 @@ use uriparse::URI;
 
 use super::{AddressBookParsedRXingResult, ParsedClientResult, ResultParser};
 
-static BEGIN_VCARD: Lazy<Regex> = Lazy::new(|| Regex::new("(?i:BEGIN:VCARD)").unwrap());
-static VCARD_LIKE_DATE: Lazy<Regex> = Lazy::new(|| Regex::new("\\d{4}-?\\d{2}-?\\d{2}").unwrap());
-static CR_LF_SPACE_TAB: Lazy<Regex> = Lazy::new(|| Regex::new("\r\n[ \t]").unwrap());
-static NEWLINE_ESCAPE: Lazy<Regex> = Lazy::new(|| Regex::new("\\\\[nN]").unwrap());
-static VCARD_ESCAPE: Lazy<Regex> = Lazy::new(|| Regex::new("\\\\([,;\\\\])").unwrap());
-static EQUALS: Lazy<Regex> = Lazy::new(|| Regex::new("=").unwrap());
-static UNESCAPED_SEMICOLONS: Lazy<fancy_regex::Regex> =
-    Lazy::new(|| fancy_regex::Regex::new("(?<!\\\\);+").unwrap());
-static SEMICOLON_OR_COMMA: Lazy<Regex> = Lazy::new(|| Regex::new("[;,]").unwrap());
+static BEGIN_VCARD: LazyLock<Regex> = LazyLock::new(|| Regex::new("(?i:BEGIN:VCARD)").unwrap());
+static VCARD_LIKE_DATE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("\\d{4}-?\\d{2}-?\\d{2}").unwrap());
+static CR_LF_SPACE_TAB: LazyLock<Regex> = LazyLock::new(|| Regex::new("\r\n[ \t]").unwrap());
+static NEWLINE_ESCAPE: LazyLock<Regex> = LazyLock::new(|| Regex::new("\\\\[nN]").unwrap());
+static VCARD_ESCAPE: LazyLock<Regex> = LazyLock::new(|| Regex::new("\\\\([,;\\\\])").unwrap());
+static EQUALS: LazyLock<Regex> = LazyLock::new(|| Regex::new("=").unwrap());
+static SEMICOLON_OR_COMMA: LazyLock<Regex> = LazyLock::new(|| Regex::new("[;,]").unwrap());
 
-// const BEGIN_VCARD: &'static str = "(?i:BEGIN:VCARD)"; //, Pattern.CASE_INSENSITIVE);
-// const VCARD_LIKE_DATE: &'static str = "\\d{4}-?\\d{2}-?\\d{2}";
-// const CR_LF_SPACE_TAB: &'static str = "\r\n[ \t]";
-// const NEWLINE_ESCAPE: &'static str = "\\\\[nN]";
-// const VCARD_ESCAPES: &'static str = "\\\\([,;\\\\])";
-// const EQUALS: &'static str = "=";
 const SEMICOLON: &str = ";";
-// const UNESCAPED_SEMICOLONS: &'static str = "(?<!\\\\);+";
 const COMMA: &str = ",";
-// const SEMICOLON_OR_COMMA: &'static str = "[;,]";
 
-/**
- * Parses contact information formatted according to the VCard (2.1) format. This is not a complete
- * implementation but should parse information as commonly encoded in 2D barcodes.
- *
- * @author Sean Owen
- */
+fn replace_unescaped_semicolons(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let bytes = input.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b';' && (i == 0 || bytes[i - 1] != b'\\') {
+            out.push('\n');
+            while i < bytes.len() && bytes[i] == b';' {
+                i += 1;
+            }
+        } else if let Some(ch) = input[i..].chars().next() {
+            out.push(ch);
+            i += ch.len_utf8();
+        } else {
+            break;
+        }
+    }
+    out
+}
+
+/// Parses contact information formatted according to the VCard (2.1) format. This is not a complete
+/// implementation but should parse information as commonly encoded in 2D barcodes.
+///
+/// Author: Sean Owen
 pub fn parse(result: &RXingResult) -> Option<ParsedClientResult> {
     // Although we should insist on the raw text ending with "END:VCARD", there's no reason
     // to throw out everything else we parsed just because this was omitted. In fact, Eclair
@@ -82,16 +90,14 @@ pub fn parse(result: &RXingResult) -> Option<ParsedClientResult> {
     // }
     let nicknames = if let Some(nicknameString) =
         matchSingleVCardPrefixedField("NICKNAME", &rawText, true, false)
+        && let Some(val) = nicknameString.last()
     {
-        nicknameString[0]
-            .split(COMMA)
+        val.split(COMMA)
             .map(|x| x.to_owned())
             .collect::<Vec<String>>()
-        // COMMA.split(nicknameString.get(0)
     } else {
         Vec::new()
     };
-    // let nicknames = nicknameString == null ? null : COMMA.split(nicknameString.get(0));
     let phoneNumbers = matchVCardPrefixedField("TEL", &rawText, true, false);
     let emails = matchVCardPrefixedField("EMAIL", &rawText, true, false);
     let note = matchSingleVCardPrefixedField("NOTE", &rawText, false, false);
@@ -99,7 +105,7 @@ pub fn parse(result: &RXingResult) -> Option<ParsedClientResult> {
     let org = matchSingleVCardPrefixedField("ORG", &rawText, true, true);
     let birthday =
         if let Some(bday_array) = matchSingleVCardPrefixedField("BDAY", &rawText, true, false) {
-            if isLikeVCardDate(&bday_array[0]) {
+            if bday_array.last().is_some_and(|v| isLikeVCardDate(v)) {
                 bday_array
             } else {
                 vec![String::default()]
@@ -107,19 +113,17 @@ pub fn parse(result: &RXingResult) -> Option<ParsedClientResult> {
         } else {
             vec![String::default()]
         };
-    // if birthday != null && !isLikeVCardDate(birthday.get(0)) {
-    //   birthday = null;
-    // }
     let title = matchSingleVCardPrefixedField("TITLE", &rawText, true, false);
     let urls = matchVCardPrefixedField("URL", &rawText, true, false);
     let instantMessenger = matchSingleVCardPrefixedField("IMPP", &rawText, true, false);
     let geoString = matchSingleVCardPrefixedField("GEO", &rawText, true, false);
-    let geo = if let Some(geo_string) = geoString {
+    let geo = if let Some(geo_string) = geoString
+        && let Some(val) = geo_string.last()
+    {
         SEMICOLON_OR_COMMA
-            .split(&geo_string[0])
+            .split(val)
             .map(|x| x.to_owned())
             .collect()
-        // SEMICOLON_OR_COMMA.split(geoString.unwrap()[0])
     } else {
         Vec::new()
     };
@@ -157,64 +161,43 @@ pub fn matchVCardPrefixedField(
     parseFieldDivider: bool,
 ) -> Option<Vec<Vec<String>>> {
     let mut matches: Vec<Vec<String>> = Vec::new();
-    let mut i = 0_isize;
-    let max = rawText.len() as isize;
-
-    let cahced_raw_text = rawText.chars().collect::<Vec<_>>();
-
-    // let equals_regex = Regex::new(EQUALS).unwrap();
-    // let unescaped_semis = fancy_regex::Regex::new(UNESCAPED_SEMICOLONS).unwrap();
-    // let cr_lf_space_tab = Regex::new(CR_LF_SPACE_TAB).unwrap();
-    // let newline_esc = Regex::new(NEWLINE_ESCAPE).unwrap();
-    // let vcard_esc = Regex::new(VCARD_ESCAPES).unwrap();
+    let mut i = 0_usize;
+    let max = rawText.len();
+    let raw_bytes = rawText.as_bytes();
 
     // At start or after newline, match prefix, followed by optional metadata
     // (led by ;) ultimately ending in colon
-    let matcher_primary = Regex::new(&format!("(?:^|\\n)(?i:{prefix})(?:;([^:]*))?:")).unwrap();
-    // let matcher_primary = Regex::new(&format!("(?:^|\n){}(.*)", prefix)).unwrap();
-
-    //let lower_case_raw_text = rawText.to_lowercase();
+    let escaped_prefix = regex::escape(prefix);
+    let matcher_primary =
+        Regex::new(&format!("(?:^|\\n)(?i:{escaped_prefix})(?:;([^:]*))?:")).ok()?;
 
     while i < max {
-        //let rawText = rawText.to_lowercase();
-        // Pattern.CASE_INSENSITIVE).matcher(rawText);
-        if i > 0 {
-            i -= 1; // Find from i-1 not i since looking at the preceding character
-        }
-        let cap_text = &rawText[i as usize..];
-        let cap_maybe = matcher_primary.captures(cap_text);
-        //let matcher_maybe = matcher_primary.find_at(&lower_case_raw_text, i);
-        if cap_maybe.is_none() {
+        let cap_text = &rawText[i..];
+        let Some(matcher) = matcher_primary.captures(cap_text) else {
             break;
-        }
-        let matcher = cap_maybe?;
-        i += matcher.get(0)?.end() as isize; // group 0 = whole pattern; end(0) is past final colon
+        };
+        i += matcher.get(0)?.end(); // group 0 = whole pattern; end(0) is past final colon
 
         let metadataString = matcher.get(1); // group 1 = metadata substring
         let mut metadata: Vec<String> = Vec::new();
         let mut quotedPrintable = false;
         let mut quotedPrintableCharset = "";
         let mut valueType = "";
-        if metadataString.is_some() {
-            // let mds = metadataString?.as_str().split(SEMICOLON).collect();
-            for metadatum in metadataString?.as_str().split(SEMICOLON) {
-                // for (String metadatum : SEMICOLON.split(metadataString)) {
-                // if (metadata == null) {
-                //   metadata = new ArrayList<>(1);
-                // }
+        if let Some(mds) = metadataString {
+            for metadatum in mds.as_str().split(SEMICOLON) {
                 metadata.push(metadatum.to_owned());
 
                 let metadatumTokens = EQUALS.splitn(metadatum, 2).collect::<Vec<&str>>();
                 if metadatumTokens.len() > 1 {
                     let key = metadatumTokens[0];
                     let value = metadatumTokens[1];
-                    if "ENCODING" == key.to_uppercase()
-                        && "QUOTED-PRINTABLE" == value.to_uppercase()
+                    if key.eq_ignore_ascii_case("ENCODING")
+                        && value.eq_ignore_ascii_case("QUOTED-PRINTABLE")
                     {
                         quotedPrintable = true;
-                    } else if "CHARSET" == key.to_uppercase() {
+                    } else if key.eq_ignore_ascii_case("CHARSET") {
                         quotedPrintableCharset = value;
-                    } else if "VALUE" == key.to_uppercase() {
+                    } else if key.eq_ignore_ascii_case("VALUE") {
                         valueType = value;
                     }
                 }
@@ -222,37 +205,33 @@ pub fn matchVCardPrefixedField(
         }
 
         let matchStart = i; // Found the start of a match here
-        while let Some(pos) = rawText[i as usize..].find('\n') {
+        let mut found_newline = false;
+        while let Some(pos) = rawText[i..].find('\n') {
             // Really, end in \r\n
-            i += pos as isize; // + i;
-            // while (i = rawText.indexOf('\n', i)) >= 0 { // Really, end in \r\n
-            if i < rawText.len() as isize- 1 &&           // But if followed by tab or space,
-            (*cahced_raw_text.get(i as usize+ 1)? == ' ' ||        // this is only a continuation
-            *cahced_raw_text.get(i as usize+ 1)? == '\t')
-            {
-                i += 2; // Skip \n and continutation whitespace
-            } else if quotedPrintable &&             // If preceded by = in quoted printable
-                   ((i >= 1 && *cahced_raw_text.get(i as usize- 1)? == '=') || // this is a continuation
-                    (i >= 2 && *cahced_raw_text.get(i as usize - 2)? == '='))
+            i += pos;
+            if i + 1 < max && (raw_bytes[i + 1] == b' ' || raw_bytes[i + 1] == b'\t') {
+                i += 2; // Skip \n and continuation whitespace
+            } else if quotedPrintable
+                && ((i >= 1 && raw_bytes[i - 1] == b'=') || (i >= 2 && raw_bytes[i - 2] == b'='))
             {
                 i += 1; // Skip \n
             } else {
+                found_newline = true;
                 break;
             }
         }
 
-        if i < 0 {
-            // No terminating end character? uh, done. Set i such that loop terminates and break
+        if !found_newline {
             i = max;
-        } else if i > matchStart {
-            // found a match
-            // if matches == null {
-            //   matches = new ArrayList<>(1); // lazy init
-            // }
-            if i >= 1 && *cahced_raw_text.get(i as usize - 1)? == '\r' {
-                i -= 1; // Back up over \r, which really should be there
-            }
-            let mut element = rawText[matchStart as usize..i as usize].to_owned();
+        }
+
+        let mut match_end = i;
+        if match_end > matchStart && raw_bytes[match_end - 1] == b'\r' {
+            match_end -= 1; // Back up over \r, which really should be there
+        }
+
+        if match_end > matchStart {
+            let mut element = rawText[matchStart..match_end].to_owned();
             if trim {
                 element = element.trim().to_owned();
             }
@@ -260,59 +239,26 @@ pub fn matchVCardPrefixedField(
             if quotedPrintable {
                 element = decodeQuotedPrintable(&element, quotedPrintableCharset);
                 if parseFieldDivider {
-                    element = UNESCAPED_SEMICOLONS
-                        .replace_all(&element, "\n")
-                        .to_mut()
-                        .trim()
-                        .to_owned();
-                    // element = UNESCAPED_SEMICOLONS.matcher(element).replaceAll("\n").trim();
+                    element = replace_unescaped_semicolons(&element).trim().to_owned();
                 }
             } else {
                 if parseFieldDivider {
-                    element = UNESCAPED_SEMICOLONS
-                        .replace_all(&element, "\n")
-                        .to_mut()
-                        .trim()
-                        .to_owned();
-                    // element = UNESCAPED_SEMICOLONS.matcher(element).replaceAll("\n").trim();
+                    element = replace_unescaped_semicolons(&element).trim().to_owned();
                 }
-                element = CR_LF_SPACE_TAB
-                    .replace_all(&element, "")
-                    .to_mut()
-                    .to_owned();
-                element = NEWLINE_ESCAPE
-                    .replace_all(&element, "\n")
-                    .to_mut()
-                    .to_owned();
-                element = VCARD_ESCAPE.replace_all(&element, "$1").to_mut().to_owned();
-                // element = CR_LF_SPACE_TAB.matcher(element).replaceAll("");
-                // element = NEWLINE_ESCAPE.matcher(element).replaceAll("\n");
-                // element = VCARD_ESCAPES.matcher(element).replaceAll("$1");
+                element = CR_LF_SPACE_TAB.replace_all(&element, "").into_owned();
+                element = NEWLINE_ESCAPE.replace_all(&element, "\n").into_owned();
+                element = VCARD_ESCAPE.replace_all(&element, "$1").into_owned();
             }
             // Only handle VALUE=uri specially
-            if "uri" == valueType.to_lowercase() {
+            if valueType.eq_ignore_ascii_case("uri")
+                && let Ok(uri) = URI::try_from(element.as_str())
+            {
                 // Don't actually support dereferencing URIs, but use scheme-specific part not URI
                 // as value, to support tel: and mailto:
-                if let Ok(uri) = URI::try_from(element.as_str()) {
-                    element = uri.path().to_string();
-                }
-                // try {
-                //   element = URI.create(element).getSchemeSpecificPart();
-                // } catch (IllegalArgumentException iae) {
-                //   // ignore
-                // }
+                element = uri.path().to_string();
             }
-            // if metadata == null {
-            //   List<String> match = new ArrayList<>(1);
-            //   match.add(element);
-            //   matches.add(match);
-            // } else {
             metadata.push(element);
-            matches.push(metadata.into_iter().collect());
-            // }
-            i += 1;
-        } else {
-            i += 1;
+            matches.push(metadata);
         }
     }
     if matches.is_empty() {
@@ -323,29 +269,26 @@ pub fn matchVCardPrefixedField(
 }
 
 fn decodeQuotedPrintable(value: &str, charset: &str) -> String {
-    let length = value.len();
-    let mut result = String::with_capacity(length);
-    let mut fragmentBuffer: Vec<u8> = Vec::new(); //new ByteArrayOutputStream();
+    let cached_value: Vec<char> = value.chars().collect();
+    let length = cached_value.len();
+    let mut result = String::with_capacity(value.len());
+    let mut fragmentBuffer: Vec<u8> = Vec::new();
     let mut i = 0;
 
-    let cached_value = value.chars().collect::<Vec<_>>();
-
     while i < length {
-        // for (int i = 0; i < length; i++) {
-        let c = cached_value.get(i).copied().unwrap_or_default();
+        let c = cached_value[i];
         if c == '\r' || c == '\n' {
             i += 1;
             continue;
         }
-        if c == '=' && i < length - 2 {
-            let nextChar = cached_value.get(i + 1).copied().unwrap();
+        if c == '=' && i + 2 < length {
+            let nextChar = cached_value[i + 1];
             if nextChar != '\r' && nextChar != '\n' {
-                let nextNextChar = cached_value.get(i + 2).copied().unwrap();
-                let firstDigit =
-                    ResultParser::parseHexDigit(nextChar).map_or_else(|| -1, |d| d as i32);
-                let secondDigit =
-                    ResultParser::parseHexDigit(nextNextChar).map_or_else(|| -1, |d| d as i32);
-                if firstDigit >= 0 && secondDigit >= 0 {
+                let nextNextChar = cached_value[i + 2];
+                if let (Some(firstDigit), Some(secondDigit)) = (
+                    ResultParser::parseHexDigit(nextChar),
+                    ResultParser::parseHexDigit(nextNextChar),
+                ) {
                     fragmentBuffer.push(((firstDigit << 4) + secondDigit) as u8);
                 } // else ignore it, assume it was incorrectly encoded
                 i += 2;
@@ -398,15 +341,7 @@ pub fn matchSingleVCardPrefixedField(
 }
 
 fn toPrimaryValue(list: Option<Vec<String>>) -> String {
-    if let Some(l) = list {
-        if l.is_empty() {
-            String::default()
-        } else {
-            l.first().unwrap_or(&String::default()).clone()
-        }
-    } else {
-        String::default()
-    }
+    list.and_then(|mut l| l.pop()).unwrap_or_default()
 }
 
 fn toPrimaryValues(lists: Option<Vec<Vec<String>>>) -> Vec<String> {
@@ -476,45 +411,41 @@ fn isLikeVCardDate(value: &str) -> bool {
     value.is_empty() || matches
 }
 
-/**
- * Formats name fields of the form "Public;John;Q.;Reverend;III" into a form like
- * "Reverend John Q. Public III".
- *
- * @param names name values to format, in place
- */
+/// Formats name fields of the form "Public;John;Q.;Reverend;III" into a form like
+/// "Reverend John Q. Public III".
+///
+/// # Arguments
+///
+/// - `names`: name values to format, in place
 fn formatNames(names: &mut Vec<Vec<String>>) {
-    if !names.is_empty() {
-        for list in names {
-            // for (List<String> list : names) {
-            let mut pos = 0;
-            while let Some(_fnd) = list.get(pos).unwrap_or(&String::default()).find('=') {
-                pos += 1;
-            }
-            let name = list.get(pos).unwrap_or(&String::default()).clone();
+    for list in names {
+        let Some(name_slot) = list.last_mut() else {
+            continue;
+        };
+        let name = name_slot.clone();
 
-            let mut components = vec![String::default(); 5];
-            let mut start = 0;
-            let mut end = 0;
-            let mut componentIndex = 0;
-            while componentIndex < components.len() - 1 && end < name.len() {
-                end = if let Some(pos) = name[start..].find(';') {
-                    pos + start
-                } else {
-                    break;
-                };
-                name[start..end].clone_into(&mut components[componentIndex]);
-                componentIndex += 1;
-                start = end + 1;
-            }
-            name[start..].clone_into(&mut components[componentIndex]);
-            let mut newName = String::with_capacity(100);
-            maybeAppendComponent(&components, 3, &mut newName);
-            maybeAppendComponent(&components, 1, &mut newName);
-            maybeAppendComponent(&components, 2, &mut newName);
-            maybeAppendComponent(&components, 0, &mut newName);
-            maybeAppendComponent(&components, 4, &mut newName);
-            newName.trim().clone_into(&mut list[pos]);
+        let mut components = vec![String::default(); 5];
+        let mut start = 0;
+        let mut end = 0;
+        let mut componentIndex = 0;
+        while componentIndex < components.len() - 1 && end < name.len() {
+            end = if let Some(pos) = name[start..].find(';') {
+                pos + start
+            } else {
+                break;
+            };
+            name[start..end].clone_into(&mut components[componentIndex]);
+            componentIndex += 1;
+            start = end + 1;
         }
+        name[start..].clone_into(&mut components[componentIndex]);
+        let mut newName = String::with_capacity(100);
+        maybeAppendComponent(&components, 3, &mut newName);
+        maybeAppendComponent(&components, 1, &mut newName);
+        maybeAppendComponent(&components, 2, &mut newName);
+        maybeAppendComponent(&components, 0, &mut newName);
+        maybeAppendComponent(&components, 4, &mut newName);
+        newName.trim().clone_into(name_slot);
     }
 }
 

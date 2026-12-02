@@ -14,15 +14,14 @@
  * limitations under the License.
  */
 
+//! The main class which implements QR Code decoding -- as opposed to locating and extracting
+//! the QR Code from an image.
+//!
+//! Author: Sean Owen
+
 use std::sync::Arc;
 
-/**
- * <p>The main class which implements QR Code decoding -- as opposed to locating and extracting
- * the QR Code from an image.</p>
- *
- * @author Sean Owen
- */
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
 
 use crate::{
     DecodeHints, Exceptions,
@@ -35,23 +34,27 @@ use crate::{
 use super::{BitMatrixParser, DataBlock, QRCodeDecoderMetaData, decoded_bit_stream_parser};
 
 //rsDecoder = new ReedSolomonDecoder(GenericGF.QR_CODE_FIELD_256);
-static RS_DECODER: Lazy<ReedSolomonDecoder> =
-    Lazy::new(|| ReedSolomonDecoder::new(PredefinedGenericGF::QrCodeField256.into()));
+static RS_DECODER: LazyLock<ReedSolomonDecoder> =
+    LazyLock::new(|| ReedSolomonDecoder::new(PredefinedGenericGF::QrCodeField256.into()));
 
 pub fn decode_bool_array(image: &[Vec<bool>]) -> Result<DecoderRXingResult> {
     decode_bool_array_with_hints(image, &DecodeHints::default())
 }
 
-/**
- * <p>Convenience method that can decode a QR Code represented as a 2D array of booleans.
- * "true" is taken to mean a black module.</p>
- *
- * @param image booleans representing white/black QR Code modules
- * @param hints decoding hints that should be used to influence decoding
- * @return text and bytes encoded within the QR Code
- * @throws FormatException if the QR Code cannot be decoded
- * @throws ChecksumException if error correction fails
- */
+/// Convenience method that can decode a QR Code represented as a 2D array of booleans.
+/// "true" is taken to mean a black module.
+///
+/// # Arguments
+///
+/// - `image`: booleans representing white/black QR Code modules
+/// - `hints`: decoding hints that should be used to influence decoding
+///
+/// Returns text and bytes encoded within the QR Code.
+///
+/// # Errors
+///
+/// - `Exceptions::FORMAT` if the QR Code cannot be decoded
+/// - `Exceptions::CHECKSUM` if error correction fails
 pub fn decode_bool_array_with_hints(
     image: &[Vec<bool>],
     hints: &DecodeHints,
@@ -63,15 +66,19 @@ pub fn decode_bitmatrix(bits: &BitMatrix) -> Result<DecoderRXingResult> {
     decode_bitmatrix_with_hints(bits, &DecodeHints::default())
 }
 
-/**
- * <p>Decodes a QR Code represented as a {@link BitMatrix}. A 1 or "true" is taken to mean a black module.</p>
- *
- * @param bits booleans representing white/black QR Code modules
- * @param hints decoding hints that should be used to influence decoding
- * @return text and bytes encoded within the QR Code
- * @throws FormatException if the QR Code cannot be decoded
- * @throws ChecksumException if error correction fails
- */
+/// Decodes a QR Code represented as a `BitMatrix`. A 1 or "true" is taken to mean a black module.
+///
+/// # Arguments
+///
+/// - `bits`: booleans representing white/black QR Code modules
+/// - `hints`: decoding hints that should be used to influence decoding
+///
+/// Returns text and bytes encoded within the QR Code.
+///
+/// # Errors
+///
+/// - `Exceptions::FORMAT` if the QR Code cannot be decoded
+/// - `Exceptions::CHECKSUM` if error correction fails
 pub fn decode_bitmatrix_with_hints(
     bits: &BitMatrix,
     hints: &DecodeHints,
@@ -169,14 +176,17 @@ fn decode_bitmatrix_parser_with_hints(
     decoded_bit_stream_parser::decode(&resultBytes, version, ecLevel, hints)
 }
 
-/**
- * <p>Given data and error-correction codewords received, possibly corrupted by errors, attempts to
- * correct the errors in-place using Reed-Solomon error correction.</p>
- *
- * @param codewordBytes data and error correction codewords
- * @param numDataCodewords number of codewords that are data bytes
- * @throws ChecksumException if error correction fails
- */
+/// Given data and error-correction codewords received, possibly corrupted by errors, attempts to
+/// correct the errors in-place using Reed-Solomon error correction.
+///
+/// # Arguments
+///
+/// - `codewordBytes`: data and error correction codewords
+/// - `numDataCodewords`: number of codewords that are data bytes
+///
+/// # Errors
+///
+/// - `Exceptions::CHECKSUM` if error correction fails
 fn correctErrors(codewordBytes: &mut [u8], numDataCodewords: usize) -> Result<()> {
     // Decode in place. We don't care about errors in the error-correction codewords.
     if let Err(Exceptions::ReedSolomonException(error_str)) = RS_DECODER.decode(

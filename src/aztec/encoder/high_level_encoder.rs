@@ -18,18 +18,15 @@ use crate::common::{BitArray, CharacterSet, Result};
 
 use super::{State, Token};
 
-/**
- * This produces nearly optimal encodings of text into the first-level of
- * encoding used by Aztec code.
- *
- * It uses a dynamic algorithm.  For each prefix of the string, it determines
- * a set of encodings that could lead to this prefix.  We repeatedly add a
- * character and generate a new set of optimal encodings until we have read
- * through the entire input.
- *
- * @author Frank Yellin
- * @author Rustam Abdullaev
- */
+/// This produces nearly optimal encodings of text into the first-level of
+/// encoding used by Aztec code.
+///
+/// It uses a dynamic algorithm.  For each prefix of the string, it determines
+/// a set of encodings that could lead to this prefix.  We repeatedly add a
+/// character and generate a new set of optimal encodings until we have read
+/// through the entire input.
+///
+/// Authors: Frank Yellin, Rustam Abdullaev
 pub struct HighLevelEncoder {
     text: Vec<u8>,
     charset: CharacterSet,
@@ -134,7 +131,7 @@ impl HighLevelEncoder {
         //   CHAR_MAP[MODE_MIXED][mixedTable[i]] = i;
         // }
         let punct_table = [
-            b'\0', b'\r', b'\0', b'\0', b'\0', b'\0', b'!', b'\'', b'#', b'$', b'%', b'&', b'\'',
+            b'\0', b'\r', b'\0', b'\0', b'\0', b'\0', b'!', b'"', b'#', b'$', b'%', b'&', b'\'',
             b'(', b')', b'*', b'+', b',', b'-', b'.', b'/', b':', b';', b'<', b'=', b'>', b'?',
             b'[', b']', b'{', b'}',
         ];
@@ -234,9 +231,7 @@ impl HighLevelEncoder {
         Self { text, charset }
     }
 
-    /**
-     * @return text represented by this encoder encoded as a {@link BitArray}
-     */
+    /// Returns text represented by this encoder encoded as a `BitArray`.
     pub fn encode(&self) -> Result<BitArray> {
         let mut initial_state = State::new(Token::new(), Self::MODE_UPPER as u32, 0, 0);
         //if let Some(eci) = CharacterSetECI::getCharacterSetECI(self.charset) {

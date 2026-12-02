@@ -14,13 +14,11 @@
  * limitations under the License.
  */
 
+//! Test adapter for PDF417HighLevelEncoder to be called solely from unit tests.
+
 use crate::common::{CharacterSet, Result};
 
 use super::{Compaction, pdf_417_high_level_encoder};
-
-/**
- * Test adapter for PDF417HighLevelEncoder to be called solely from unit tests.
- */
 
 pub fn encodeHighLevel(
     msg: &str,

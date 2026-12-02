@@ -29,15 +29,12 @@ use crate::Exceptions;
 use crate::common::Result;
 use crate::{BarcodeFormat, Binarizer, RXingResult};
 
-/**
- * @author dswitkin@google.com (Daniel Switkin)
- * @author Sean Owen
- */
+/// Authors: dswitkin@google.com (Daniel Switkin), Sean Owen
 #[derive(Default)]
 pub struct MultiFormatOneDReader {
-    internal_hints: DecodeHints,
     possible_formats: HashSet<BarcodeFormat>,
     use_code_39_check_digit: bool,
+    upcean_reader: MultiFormatUPCEANReader,
     rss_14_reader: RSS14Reader,
     rss_expanded_reader: RSSExpandedReader,
 }
@@ -51,23 +48,31 @@ impl OneDReader for MultiFormatOneDReader {
         let Self {
             possible_formats,
             use_code_39_check_digit,
-            internal_hints,
+            upcean_reader,
             rss_14_reader,
             rss_expanded_reader,
         } = self;
+
+        let possible_formats = hints
+            .PossibleFormats
+            .as_ref()
+            .filter(|f| !f.is_empty())
+            .unwrap_or(possible_formats);
+        let use_code_39_check_digit = hints
+            .AssumeCode39CheckDigit
+            .unwrap_or(*use_code_39_check_digit);
 
         if !possible_formats.is_empty() {
             if (possible_formats.contains(&BarcodeFormat::EAN_13)
                 || possible_formats.contains(&BarcodeFormat::UPC_A)
                 || possible_formats.contains(&BarcodeFormat::EAN_8)
                 || possible_formats.contains(&BarcodeFormat::UPC_E))
-                && let Ok(res) =
-                    MultiFormatUPCEANReader::new(internal_hints).decode_row(row_number, row, hints)
+                && let Ok(res) = upcean_reader.decode_row(row_number, row, hints)
             {
                 return Ok(res);
             }
             if possible_formats.contains(&BarcodeFormat::CODE_39)
-                && let Ok(res) = Code39Reader::with_use_check_digit(*use_code_39_check_digit)
+                && let Ok(res) = Code39Reader::with_use_check_digit(use_code_39_check_digit)
                     .decode_row(row_number, row, hints)
             {
                 return Ok(res);
@@ -108,12 +113,10 @@ impl OneDReader for MultiFormatOneDReader {
                 return Ok(res);
             }
         } else {
-            if let Ok(res) =
-                MultiFormatUPCEANReader::new(internal_hints).decode_row(row_number, row, hints)
-            {
+            if let Ok(res) = upcean_reader.decode_row(row_number, row, hints) {
                 return Ok(res);
             }
-            if let Ok(res) = Code39Reader::with_use_check_digit(*use_code_39_check_digit)
+            if let Ok(res) = Code39Reader::with_use_check_digit(use_code_39_check_digit)
                 .decode_row(row_number, row, hints)
             {
                 return Ok(res);
@@ -156,70 +159,23 @@ impl MultiFormatOneDReader {
         Self {
             possible_formats,
             use_code_39_check_digit,
+            upcean_reader: MultiFormatUPCEANReader::new(hints),
             rss_14_reader: RSS14Reader::default(),
-            internal_hints: hints.clone(),
             rss_expanded_reader: RSSExpandedReader::default(),
         }
     }
 }
 
-use crate::RXingResultMetadataType;
-use crate::RXingResultMetadataValue;
 use crate::Reader;
 use std::collections::HashSet;
 
 impl Reader for MultiFormatOneDReader {
-    fn decode<B: Binarizer>(&mut self, image: &mut crate::BinaryBitmap<B>) -> Result<RXingResult> {
-        self.decode_with_hints(image, &DecodeHints::default())
-    }
-
-    // Note that we don't try rotation without the try harder flag, even if rotation was supported.
     fn decode_with_hints<B: Binarizer>(
         &mut self,
         image: &mut crate::BinaryBitmap<B>,
         hints: &DecodeHints,
     ) -> Result<RXingResult> {
-        let first_try = self._do_decode(image, hints);
-        if first_try.is_ok() {
-            return first_try;
-        }
-
-        let tryHarder = hints.TryHarder.unwrap_or(false);
-        if tryHarder && image.is_rotate_supported() {
-            let mut rotatedImage = image.rotate_counter_clockwise();
-            let mut result = self._do_decode(&mut rotatedImage, hints)?;
-            // Record that we found it rotated 90 degrees CCW / 270 degrees CW
-            let metadata = result.getRXingResultMetadata();
-            let mut orientation = 270;
-            if metadata.contains_key(&RXingResultMetadataType::ORIENTATION) {
-                // But if we found it reversed in doDecode(), add in that result here:
-                orientation = (orientation
-                    + if let Some(crate::RXingResultMetadataValue::Orientation(or)) =
-                        metadata.get(&RXingResultMetadataType::ORIENTATION)
-                    {
-                        *or
-                    } else {
-                        0
-                    })
-                    % 360;
-            }
-            result.putMetadata(
-                RXingResultMetadataType::ORIENTATION,
-                RXingResultMetadataValue::Orientation(orientation),
-            );
-            // Update result points
-            let height = rotatedImage.get_height();
-            let total_points = result.getPoints().len();
-            let points = result.getPointsMut();
-            for point in points.iter_mut().take(total_points) {
-                std::mem::swap(&mut point.x, &mut point.y);
-                point.x = height as f32 - point.x - 1.0;
-            }
-
-            Ok(result)
-        } else {
-            Err(Exceptions::NOT_FOUND)
-        }
+        crate::oned::decode_with_rotation(self, image, hints)
     }
 
     fn reset(&mut self) {

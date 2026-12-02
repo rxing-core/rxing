@@ -19,29 +19,32 @@ use crate::{
     common::{BitMatrix, Result},
 };
 
-/**
- * <p>Encapsulates functionality and implementation that is common to one-dimensional barcodes.</p>
- *
- * @author dsbnatut@gmail.com (Kazuki Nishiura)
- */
+/// Encapsulates functionality and implementation that is common to one-dimensional barcodes.
+///
+/// Author: dsbnatut@gmail.com (Kazuki Nishiura)
 pub trait OneDimensionalCodeWriter: Writer {
     // private static final Pattern NUMERIC = Pattern.compile("[0-9]+");
 
-    /**
-     * Encode the contents to boolean array expression of one-dimensional barcode.
-     * Start code and end code should be included in result, and side margins should not be included.
-     *
-     * @param contents barcode contents to encode
-     * @return a {@code boolean[]} of horizontal pixels (false = white, true = black)
-     */
+    /// Encode the contents to boolean array expression of one-dimensional barcode.
+    /// Start code and end code should be included in result, and side margins should not be
+    /// included.
+    ///
+    /// # Arguments
+    ///
+    /// - `contents`: barcode contents to encode
+    ///
+    /// Returns a `boolean[]` of horizontal pixels (false = white, true = black).
     fn encode_oned(&self, contents: &str) -> Result<Vec<bool>>;
 
-    /**
-     * Can be overwritten if the encode requires to read the hints map. Otherwise it defaults to {@code encode}.
-     * @param contents barcode contents to encode
-     * @param hints encoding hints
-     * @return a {@code boolean[]} of horizontal pixels (false = white, true = black)
-     */
+    /// Can be overwritten if the encode requires to read the hints map. Otherwise it defaults to
+    /// `encode`.
+    ///
+    /// # Arguments
+    ///
+    /// - `contents`: barcode contents to encode
+    /// - `hints`: encoding hints
+    ///
+    /// Returns a `boolean[]` of horizontal pixels (false = white, true = black).
     fn encode_oned_with_hints(&self, contents: &str, _hints: &EncodeHints) -> Result<Vec<bool>> {
         self.encode_oned(contents)
     }
@@ -50,9 +53,7 @@ pub trait OneDimensionalCodeWriter: Writer {
         None
     }
 
-    /**
-     * @return a byte array of horizontal pixels (0 = white, 1 = black)
-     */
+    /// Returns a byte array of horizontal pixels (0 = white, 1 = black).
     fn renderRXingResult(
         code: &[bool],
         width: i32,
@@ -61,8 +62,17 @@ pub trait OneDimensionalCodeWriter: Writer {
     ) -> Result<BitMatrix> {
         let inputWidth = code.len();
         // Add quiet zone on both sides.
-        let fullWidth = inputWidth + sidesMargin as usize;
-        let outputWidth = width.max(fullWidth as i32);
+        let fullWidth = inputWidth
+            .checked_add(sidesMargin as usize)
+            .ok_or_else(|| Exceptions::illegal_argument_with("Barcode width overflow"))?;
+        if fullWidth == 0 {
+            return Err(Exceptions::illegal_argument_with(
+                "Barcode width must be greater than 0",
+            ));
+        }
+        let full_width_i32 = i32::try_from(fullWidth)
+            .map_err(|_| Exceptions::illegal_argument_with("Barcode width exceeds i32::MAX"))?;
+        let outputWidth = width.max(full_width_i32);
         let outputHeight = 1.max(height);
 
         let multiple = outputWidth as usize / fullWidth;
@@ -84,12 +94,15 @@ pub trait OneDimensionalCodeWriter: Writer {
         Ok(output)
     }
 
-    /**
-     * @param contents string to check for numeric characters
-     * @throws IllegalArgumentException if input contains characters other than digits 0-9.
-     */
+    /// # Arguments
+    ///
+    /// - `contents`: string to check for numeric characters
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::ILLEGAL_ARGUMENT` if input contains characters other than digits 0-9.
     fn checkNumeric(contents: &str) -> Result<()> {
-        let is_numeric = contents.chars().all(|c| c.is_numeric());
+        let is_numeric = contents.chars().all(|c| c.is_ascii_digit());
         if !is_numeric {
             Err(Exceptions::illegal_argument_with(
                 "Input should only contain digits 0-9",
@@ -99,13 +112,14 @@ pub trait OneDimensionalCodeWriter: Writer {
         }
     }
 
-    /**
-     * @param target encode black/white pattern into this array
-     * @param pos position to start encoding at in {@code target}
-     * @param pattern lengths of black/white runs to encode
-     * @param startColor starting color - false for white, true for black
-     * @return the number of elements added to target.
-     */
+    /// # Arguments
+    ///
+    /// - `target`: encode black/white pattern into this array
+    /// - `pos`: position to start encoding at in `target`
+    /// - `pattern`: lengths of black/white runs to encode
+    /// - `startColor`: starting color - false for white, true for black
+    ///
+    /// Returns the number of elements added to target.
     fn appendPattern<T: TryInto<usize> + Copy>(
         target: &mut [bool],
         pos: usize,
@@ -131,4 +145,55 @@ pub trait OneDimensionalCodeWriter: Writer {
         // This seems like a decent idea for a default for all formats.
         10
     }
+}
+
+/// Encodes a one-dimensional barcode and renders it as a [`BitMatrix`].
+///
+/// This is the standard [`Writer::encode_with_hints`] behaviour for 1D writers, and what
+/// [`impl_oned_writer!`](crate::oned::impl_oned_writer) generates. It checks the arguments,
+/// encodes `contents` with [`OneDimensionalCodeWriter::encode_oned_with_hints`], and renders the
+/// result with [`OneDimensionalCodeWriter::renderRXingResult`], using the margin from
+/// [`EncodeHints::Margin`] or else [`OneDimensionalCodeWriter::getDefaultMargin`].
+///
+/// # Errors
+///
+/// Returns `Exceptions::IllegalArgumentException` if `contents` is empty, `width` or `height` is
+/// negative, `format` is not one of the writer's supported formats, or the margin hint is not a
+/// valid number. Also returns any error from encoding or rendering.
+pub fn encode_with_checks<W: OneDimensionalCodeWriter>(
+    writer: &W,
+    contents: &str,
+    format: &BarcodeFormat,
+    width: i32,
+    height: i32,
+    hints: &EncodeHints,
+) -> Result<BitMatrix> {
+    if contents.is_empty() {
+        return Err(Exceptions::illegal_argument_with("Found empty contents"));
+    }
+
+    if width < 0 || height < 0 {
+        return Err(Exceptions::illegal_argument_with(format!(
+            "Negative size is not allowed. Input: {width}x{height}"
+        )));
+    }
+
+    if let Some(supported_formats) = writer.getSupportedWriteFormats()
+        && !supported_formats.contains(format)
+    {
+        return Err(Exceptions::illegal_argument_with(format!(
+            "Can only encode {supported_formats:?}, but got {format:?}"
+        )));
+    }
+
+    let sides_margin = match &hints.Margin {
+        Some(margin) => margin.parse::<u32>().map_err(|_| {
+            Exceptions::illegal_argument_with(format!("Invalid margin value: '{margin}'"))
+        })?,
+        None => writer.getDefaultMargin(),
+    };
+
+    let code = writer.encode_oned_with_hints(contents, hints)?;
+
+    W::renderRXingResult(&code, width, height, sides_margin)
 }

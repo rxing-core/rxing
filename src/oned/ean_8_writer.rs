@@ -14,19 +14,17 @@
  * limitations under the License.
  */
 
-use rxing_one_d_proc_derive::OneDWriter;
-
 use crate::{BarcodeFormat, Exceptions, common::Result, oned::upcean_common};
 
 use super::{OneDimensionalCodeWriter, UPCEANWriter, oned_constants::upc_ean_shared};
 
-/**
- * This object renders an EAN8 code as a {@link BitMatrix}.
- *
- * @author aripollak@gmail.com (Ari Pollak)
- */
-#[derive(OneDWriter, Default)]
+/// This object renders an EAN8 code as a `BitMatrix`.
+///
+/// Author: aripollak@gmail.com (Ari Pollak)
+#[derive(Default)]
 pub struct EAN8Writer;
+
+crate::oned::impl_oned_writer!(EAN8Writer);
 
 const CODE_WIDTH: usize = 3 + // start guard
       (7 * 4) + // left bars
@@ -36,9 +34,7 @@ const CODE_WIDTH: usize = 3 + // start guard
 
 impl UPCEANWriter for EAN8Writer {}
 impl OneDimensionalCodeWriter for EAN8Writer {
-    /**
-     * @return a byte array of horizontal pixels (false = white, true = black)
-     */
+    /// Returns a byte array of horizontal pixels (false = white, true = black).
     fn encode_oned(&self, contents: &str) -> Result<Vec<bool>> {
         let length = contents.chars().count();
         let mut contents = contents.to_owned();
@@ -113,9 +109,7 @@ impl OneDimensionalCodeWriter for EAN8Writer {
     }
 }
 
-/**
- * @author Ari Pollak
- */
+/// Author: Ari Pollak
 #[cfg(test)]
 mod EAN8WriterTestCase {
     use crate::{BarcodeFormat, Writer, common::bit_matrix_test_case};

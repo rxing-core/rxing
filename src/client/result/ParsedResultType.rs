@@ -16,25 +16,36 @@
 
 // package com.google.zxing.client.result;
 
-/**
- * Represents the type of data encoded by a barcode -- from plain text, to a
- * URI, to an e-mail address, etc.
- *
- * @author Sean Owen
- */
+/// Represents the type of data encoded by a barcode -- from plain text, to a
+/// URI, to an e-mail address, etc.
+///
+/// Author: Sean Owen
 #[derive(Debug, PartialEq, Eq, Hash)]
 pub enum ParsedRXingResultType {
+    /// Contact details: [`AddressBookParsedRXingResult`](super::AddressBookParsedRXingResult).
     Addressbook,
+    /// An email message: [`EmailAddressParsedRXingResult`](super::EmailAddressParsedRXingResult).
     EmailAddress,
+    /// A product code: `ProductParsedRXingResult` or [`ExpandedProductParsedRXingResult`](super::ExpandedProductParsedRXingResult).
     Product,
+    /// A URI: [`URIParsedRXingResult`](super::URIParsedRXingResult).
     Uri,
+    /// Plain text: [`TextParsedRXingResult`](super::TextParsedRXingResult).
     Text,
+    /// A location: [`GeoParsedRXingResult`](super::GeoParsedRXingResult).
     Geo,
+    /// A phone number: [`TelParsedRXingResult`](super::TelParsedRXingResult).
     Tel,
+    /// An SMS or MMS message: [`SMSParsedRXingResult`](super::SMSParsedRXingResult).
     Sms,
+    /// A calendar event: [`CalendarParsedRXingResult`](super::CalendarParsedRXingResult).
     Calendar,
+    /// Wi-Fi network settings: [`WifiParsedRXingResult`](super::WifiParsedRXingResult).
     Wifi,
+    /// A book's ISBN: [`ISBNParsedRXingResult`](super::ISBNParsedRXingResult).
     Isbn,
+    /// A vehicle identification number: [`VINParsedRXingResult`](super::VINParsedRXingResult).
     Vin,
+    /// Data from a custom parser: [`OtherParsedResult`](super::OtherParsedResult).
     Other,
 }

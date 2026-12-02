@@ -17,18 +17,17 @@
 use crate::{
     BarcodeFormat, Binarizer, DecodeHints, Exceptions, RXingResult, RXingResultMetadataType,
     RXingResultMetadataValue, Reader,
-    common::{BitArray, Result},
-    oned::{OneDReader, one_d_reader},
+    common::{BitArray, PatternTable, Result},
+    oned::{OneDReader, one_d_reader, upcean_common::getStandardUPCEANChecksum},
     point,
 };
 
 use super::{
-    AbstractRSSReaderTrait, DataCharacter, DataCharacterTrait, FinderPattern, Pair, rss_utils,
+    AbstractRSSReaderTrait, DataCharacter, DataCharacterTrait, FinderPattern, Pair,
+    parse_finder_value, rss_utils,
 };
 
-/**
- * Decodes RSS-14, including truncated and stacked variants. See ISO/IEC 24724:2006.
- */
+/// Decodes RSS-14, including truncated and stacked variants. See ISO/IEC 24724:2006.
 #[derive(Default)]
 pub struct RSS14Reader {
     possibleLeftPairs: Vec<Pair>,
@@ -71,52 +70,12 @@ impl OneDReader for RSS14Reader {
     }
 }
 impl Reader for RSS14Reader {
-    fn decode<B: Binarizer>(&mut self, image: &mut crate::BinaryBitmap<B>) -> Result<RXingResult> {
-        self.decode_with_hints(image, &DecodeHints::default())
-    }
-
-    // Note that we don't try rotation without the try harder flag, even if rotation was supported.
     fn decode_with_hints<B: Binarizer>(
         &mut self,
         image: &mut crate::BinaryBitmap<B>,
         hints: &DecodeHints,
-    ) -> Result<crate::RXingResult> {
-        if let Ok(res) = self._do_decode(image, hints) {
-            Ok(res)
-        } else {
-            let tryHarder = hints.TryHarder.unwrap_or(false);
-            if tryHarder && image.is_rotate_supported() {
-                let mut rotatedImage = image.rotate_counter_clockwise();
-                let mut result = self._do_decode(&mut rotatedImage, hints)?;
-                // Record that we found it rotated 90 degrees CCW / 270 degrees CW
-                let metadata = result.getRXingResultMetadata();
-                let mut orientation = 270;
-                if metadata.contains_key(&RXingResultMetadataType::ORIENTATION) {
-                    // But if we found it reversed in doDecode(), add in that result here:
-                    if let Some(RXingResultMetadataValue::Orientation(or)) =
-                        metadata.get(&RXingResultMetadataType::ORIENTATION)
-                    {
-                        orientation = 270 + or;
-                    }
-                }
-                result.putMetadata(
-                    RXingResultMetadataType::ORIENTATION,
-                    RXingResultMetadataValue::Orientation(orientation),
-                );
-                // Update result points
-                let height = rotatedImage.get_height();
-                // let total_points = result.getPoints().len();
-                // let points = result.getPointsMut();
-                for point in result.getPointsMut() {
-                    std::mem::swap(&mut point.x, &mut point.y);
-                    point.x = height as f32 - point.x - 1.0
-                }
-
-                Ok(result)
-            } else {
-                Err(Exceptions::NOT_FOUND)
-            }
-        }
+    ) -> Result<RXingResult> {
+        crate::oned::decode_with_rotation(self, image, hints)
     }
 
     fn reset(&mut self) {
@@ -133,7 +92,7 @@ impl RSS14Reader {
     const OUTSIDE_ODD_WIDEST: [u32; 5] = [8, 6, 4, 3, 1];
     const INSIDE_ODD_WIDEST: [u32; 4] = [2, 4, 6, 8];
 
-    const FINDER_PATTERNS: [[u32; 4]; 9] = [
+    pub(crate) const FINDER_PATTERNS: PatternTable<4, 9> = PatternTable::new([
         [3, 8, 2, 1],
         [3, 5, 5, 1],
         [3, 3, 7, 1],
@@ -143,7 +102,7 @@ impl RSS14Reader {
         [2, 3, 8, 1],
         [1, 5, 7, 1],
         [1, 3, 9, 1],
-    ];
+    ]);
 
     pub const fn new() -> Self {
         Self {
@@ -187,19 +146,10 @@ impl RSS14Reader {
         }
         buffer.push_str(&text);
 
-        let mut checkDigit = 0;
-        for (i, digit) in buffer
-            .chars()
-            .map(|c| c.to_digit(10).unwrap_or(0))
-            .enumerate()
-        {
-            checkDigit += if (i & 0x01) == 0 { 3 * digit } else { digit };
-        }
-        checkDigit = 10 - (checkDigit % 10);
-        if checkDigit == 10 {
-            checkDigit = 0;
-        }
-        buffer.push(char::from_digit(checkDigit, 10).unwrap());
+        // GS1 uses the standard UPC/EAN mod-10 check digit.
+        let digits: Vec<char> = buffer.chars().collect();
+        let check_digit = getStandardUPCEANChecksum(&digits).ok()?;
+        buffer.push_str(&check_digit.to_string());
 
         let leftPoints = leftPair.getFinderPattern().getPoints();
         let rightPoints = rightPair.getFinderPattern().getPoints();
@@ -374,32 +324,19 @@ impl RSS14Reader {
             rowOffset += 1;
         }
 
-        let mut counterPosition = 0;
-        let mut patternStart = rowOffset;
-        for x in rowOffset..width {
-            if row.get(x) != isWhite {
-                counters[counterPosition] += 1;
-            } else {
-                if counterPosition == 3 {
-                    if Self::isFinderPattern(counters) {
-                        return Ok([patternStart, x]);
-                    }
-                    patternStart += (counters[0] + counters[1]) as usize;
-                    counters.rotate_left(2);
-                    counters[2..3].fill(0);
-                    // counters[0] = counters[2];
-                    // counters[1] = counters[3];
-                    // counters[2] = 0;
-                    // counters[3] = 0;
-                    counterPosition -= 1;
+        one_d_reader::find_pattern_in_row(
+            row,
+            rowOffset,
+            isWhite,
+            counters,
+            |counters, patternStart, x| {
+                if Self::isFinderPattern(counters) {
+                    Some([patternStart, x])
                 } else {
-                    counterPosition += 1;
+                    None
                 }
-                counters[counterPosition] = 1;
-                isWhite = !isWhite;
-            }
-        }
-        Err(Exceptions::NOT_FOUND)
+            },
+        )
     }
 
     fn parseFoundFinderPattern(
@@ -425,7 +362,12 @@ impl RSS14Reader {
         // Make 'counters' hold 1-4
 
         counters[0] = firstCounter as u32;
-        let value = Self::parseFinderValue(counters, &Self::FINDER_PATTERNS)?;
+        let value = parse_finder_value(
+            counters,
+            &Self::FINDER_PATTERNS,
+            Self::MAX_INDIVIDUAL_VARIANCE,
+            Self::MAX_AVG_VARIANCE,
+        )?;
         let mut start = firstElementStart as usize;
         let mut end = startEnd[1];
         if right {

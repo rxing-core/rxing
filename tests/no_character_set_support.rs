@@ -1,5 +1,9 @@
+// A table backend takes precedence over `no_character_set_support`, so these tests only
+// describe builds with neither `encoding_rs` nor `legacy_encoding`.
 #![cfg(all(
     feature = "no_character_set_support",
+    not(feature = "encoding_rs"),
+    not(feature = "legacy_encoding"),
     feature = "encoders",
     feature = "decoders",
     feature = "qrcode"

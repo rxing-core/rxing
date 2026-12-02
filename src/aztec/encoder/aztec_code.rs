@@ -16,11 +16,9 @@
 
 use crate::common::BitMatrix;
 
-/**
- * Aztec 2D code representation
- *
- * @author Rustam Abdullaev
- */
+/// Aztec 2D code representation
+///
+/// Author: Rustam Abdullaev
 pub struct AztecCode {
     compact: bool,
     size: u32,
@@ -40,9 +38,7 @@ impl AztecCode {
         }
     }
 
-    /**
-     * @return {@code true} if compact instead of full mode
-     */
+    /// Returns `true` if compact instead of full mode.
     pub fn isCompact(&self) -> bool {
         self.compact
     }
@@ -51,9 +47,7 @@ impl AztecCode {
         self.compact = compact;
     }
 
-    /**
-     * @return size in pixels (width and height)
-     */
+    /// Returns size in pixels (width and height).
     pub fn getSize(&self) -> u32 {
         self.size
     }
@@ -62,9 +56,7 @@ impl AztecCode {
         self.size = size;
     }
 
-    /**
-     * @return number of levels
-     */
+    /// Returns number of levels.
     pub fn getLayers(&self) -> u32 {
         self.layers
     }
@@ -73,9 +65,7 @@ impl AztecCode {
         self.layers = layers;
     }
 
-    /**
-     * @return number of data codewords
-     */
+    /// Returns number of data codewords.
     pub fn getCodeWords(&self) -> u32 {
         self.code_words
     }
@@ -84,9 +74,7 @@ impl AztecCode {
         self.code_words = code_words;
     }
 
-    /**
-     * @return the symbol image
-     */
+    /// Returns the symbol image.
     pub fn getMatrix(&self) -> &BitMatrix {
         &self.matrix
     }

@@ -31,26 +31,13 @@ use super::encoder::error_correction;
 // make default 0 to match previous behavior
 const MARGINS_SIZE: u32 = 0;
 
-/**
- * This object renders a Data Matrix code as a BitMatrix 2D array of greyscale values.
- *
- * @author dswitkin@google.com (Daniel Switkin)
- * @author Guillaume Le Biller Added to zxing lib.
- */
+/// This object renders a Data Matrix code as a BitMatrix 2D array of greyscale values.
+///
+/// Authors: dswitkin@google.com (Daniel Switkin), Guillaume Le Biller Added to zxing lib.
 #[derive(Default)]
 pub struct DataMatrixWriter;
 
 impl Writer for DataMatrixWriter {
-    fn encode(
-        &self,
-        contents: &str,
-        format: &crate::BarcodeFormat,
-        width: i32,
-        height: i32,
-    ) -> Result<crate::common::BitMatrix> {
-        self.encode_with_hints(contents, format, width, height, &EncodeHints::default())
-    }
-
     fn encode_with_hints(
         &self,
         contents: &str,
@@ -149,13 +136,14 @@ impl Writer for DataMatrixWriter {
 }
 
 impl DataMatrixWriter {
-    /**
-     * Encode the given symbol info to a bit matrix.
-     *
-     * @param placement  The DataMatrix placement.
-     * @param symbolInfo The symbol info to encode.
-     * @return The bit matrix generated.
-     */
+    /// Encode the given symbol info to a bit matrix.
+    ///
+    /// # Arguments
+    ///
+    /// - `placement`: The DataMatrix placement.
+    /// - `symbolInfo`: The symbol info to encode.
+    ///
+    /// Returns the bit matrix generated.
     fn encodeLowLevel(
         placement: &DefaultPlacement,
         symbolInfo: &SymbolInfo,
@@ -216,14 +204,15 @@ impl DataMatrixWriter {
         Self::convertByteMatrixToBitMatrix(&matrix, width, height, margins)
     }
 
-    /**
-     * Convert the ByteMatrix to BitMatrix.
-     *
-     * @param reqHeight The requested height of the image (in pixels) with the Datamatrix code
-     * @param reqWidth The requested width of the image (in pixels) with the Datamatrix code
-     * @param matrix The input matrix.
-     * @return The output matrix.
-     */
+    /// Convert the ByteMatrix to BitMatrix.
+    ///
+    /// # Arguments
+    ///
+    /// - `reqHeight`: The requested height of the image (in pixels) with the Datamatrix code
+    /// - `reqWidth`: The requested width of the image (in pixels) with the Datamatrix code
+    /// - `matrix`: The input matrix.
+    ///
+    /// Returns the output matrix.
     fn convertByteMatrixToBitMatrix(
         matrix: &ByteMatrix,
         reqWidth: u32,
@@ -232,8 +221,15 @@ impl DataMatrixWriter {
     ) -> Result<BitMatrix> {
         let matrixWidth = matrix.getWidth();
         let matrixHeight = matrix.getHeight();
-        let paddedWidth = matrixWidth + (margins * 2);
-        let paddedHeight = matrixHeight + (margins * 2);
+        let margins2 = margins
+            .checked_mul(2)
+            .ok_or_else(|| Exceptions::illegal_argument_with("Margin overflow"))?;
+        let paddedWidth = matrixWidth
+            .checked_add(margins2)
+            .ok_or_else(|| Exceptions::illegal_argument_with("Width overflow"))?;
+        let paddedHeight = matrixHeight
+            .checked_add(margins2)
+            .ok_or_else(|| Exceptions::illegal_argument_with("Height overflow"))?;
         let outputWidth = reqWidth.max(paddedWidth);
         let outputHeight = reqHeight.max(paddedHeight);
 
@@ -250,7 +246,7 @@ impl DataMatrixWriter {
             topPadding = 0;
             output = BitMatrix::new(matrixWidth, matrixHeight)?;
         } else {
-            output = BitMatrix::new(reqWidth, reqHeight)?;
+            output = BitMatrix::new(outputWidth, outputHeight)?;
         }
 
         output.clear();

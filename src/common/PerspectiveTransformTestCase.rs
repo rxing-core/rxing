@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+//! Author: Sean Owen
+
 // package com.google.zxing.common;
 
 // import org.junit.Assert;
@@ -21,9 +23,6 @@
 
 use crate::point;
 
-/**
- * @author Sean Owen
- */
 // public final class PerspectiveTransformTestCase extends Assert {
 use super::{PerspectiveTransform, Quadrilateral};
 

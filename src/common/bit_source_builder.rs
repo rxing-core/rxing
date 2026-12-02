@@ -20,11 +20,9 @@
 
 use std::io::Write;
 
-/**
- * Class that lets one easily build an array of bytes by appending bits at a time.
- *
- * @author Sean Owen
- */
+/// Class that lets one easily build an array of bytes by appending bits at a time.
+///
+/// Author: Sean Owen
 pub struct BitSourceBuilder {
     output: Vec<u8>,
     nextByte: u32,

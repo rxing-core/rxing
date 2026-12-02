@@ -14,12 +14,10 @@
  * limitations under the License.
  */
 
-use crate::common::{BitArray, BitFieldBaseType};
+//! Authors: satorux@google.com (Satoru Takabayashi) - creator, dswitkin@google.com (Daniel Switkin)
+//! - ported from C++
 
-/**
- * @author satorux@google.com (Satoru Takabayashi) - creator
- * @author dswitkin@google.com (Daniel Switkin) - ported from C++
- */
+use crate::common::{BitArray, BitFieldBaseType};
 
 fn getUnsignedInt(v: &BitArray) -> u64 {
     let mut result: u64 = 0;

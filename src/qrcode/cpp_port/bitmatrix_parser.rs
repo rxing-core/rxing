@@ -11,16 +11,46 @@ use crate::{
     qrcode::common::{ErrorCorrectionLevel, FormatInformation, Version, VersionRef},
 };
 
-use super::{Type, data_mask::GetDataMaskBit};
+use super::{Type, data_mask::get_data_mask_bit_const};
 use crate::common::cpp_essentials::AppendBit;
 
-pub fn getBit(bitMatrix: &BitMatrix, x: u32, y: u32, mirrored: Option<bool>) -> bool {
-    let mirrored = mirrored.unwrap_or(false);
+#[inline(always)]
+fn get_bit_direct(bitMatrix: &BitMatrix, x: u32, y: u32, mirrored: bool) -> bool {
     if mirrored {
         bitMatrix.get(y, x)
     } else {
         bitMatrix.get(x, y)
     }
+}
+
+pub fn getBit(bitMatrix: &BitMatrix, x: u32, y: u32, mirrored: Option<bool>) -> bool {
+    get_bit_direct(bitMatrix, x, y, mirrored.unwrap_or(false))
+}
+
+/// Calls the `MASK`-specialised `$func::<MASK>(args...)` for a runtime QR data-mask index.
+///
+/// Evaluates to `Ok` of the call's result, or to an `IllegalArgument` error (without calling
+/// anything) when the index is outside `0..=7`. This is the only mask-range check, so callers
+/// just apply `?`.
+macro_rules! dispatch_qr_mask {
+    ($mask:expr, $func:ident $(, $arg:expr)*) => {
+        match $mask {
+            0 => Ok($func::<0>($($arg),*)),
+            1 => Ok($func::<1>($($arg),*)),
+            2 => Ok($func::<2>($($arg),*)),
+            3 => Ok($func::<3>($($arg),*)),
+            4 => Ok($func::<4>($($arg),*)),
+            5 => Ok($func::<5>($($arg),*)),
+            6 => Ok($func::<6>($($arg),*)),
+            7 => Ok($func::<7>($($arg),*)),
+            _ => Err(mask_out_of_range()),
+        }
+    };
+}
+
+#[cold]
+fn mask_out_of_range() -> Exceptions {
+    Exceptions::illegal_argument_with("QRCode maskIndex out of range")
 }
 
 pub fn ReadVersion(bitMatrix: &BitMatrix, qr_type: Type) -> Result<VersionRef> {
@@ -115,6 +145,9 @@ pub fn ReadFormatInformation(bitMatrix: &BitMatrix) -> Result<FormatInformation>
     // part that has to be considered separately when looking for mirrored symbols.
     // See also FormatInformation::DecodeQR
     let dimension = bitMatrix.height();
+    if dimension < 8 {
+        return Err(Exceptions::FORMAT);
+    }
     let mut formatInfoBits2 = 0;
     for y in ((dimension - 8)..=(dimension - 1)).rev() {
         // for (int y = dimension - 1; y >= dimension - 8; y--)
@@ -137,8 +170,28 @@ pub fn ReadQRCodewords(
     formatInfo: &FormatInformation,
 ) -> Result<Vec<u8>> {
     let functionPattern: BitMatrix = version.buildFunctionPattern()?;
+    let total_codewords = version.getTotalCodewords() as usize;
+    let result = dispatch_qr_mask!(
+        formatInfo.data_mask,
+        read_qr_codewords_masked,
+        bitMatrix,
+        &functionPattern,
+        formatInfo.isMirrored,
+        total_codewords
+    )?;
+    if result.len() != total_codewords {
+        return Err(Exceptions::FORMAT);
+    }
+    Ok(result)
+}
 
-    let mut result = Vec::with_capacity(version.getTotalCodewords() as usize);
+fn read_qr_codewords_masked<const MASK: u8>(
+    bitMatrix: &BitMatrix,
+    functionPattern: &BitMatrix,
+    mirrored: bool,
+    capacity: usize,
+) -> Vec<u8> {
+    let mut result = Vec::with_capacity(capacity);
     let mut currentByte = 0;
     let mut readingUp = true;
     let mut bitsRead = 0;
@@ -163,8 +216,8 @@ pub fn ReadQRCodewords(
                     // Read a bit
                     AppendBit(
                         &mut currentByte,
-                        GetDataMaskBit(formatInfo.data_mask as u32, xx, y, None)?
-                            != getBit(bitMatrix, xx, y, Some(formatInfo.isMirrored)),
+                        get_data_mask_bit_const::<MASK>(xx, y)
+                            != get_bit_direct(bitMatrix, xx, y, mirrored),
                     );
                     // If we've made a whole byte, save it off
                     bitsRead += 1;
@@ -178,11 +231,7 @@ pub fn ReadQRCodewords(
 
         x -= 2;
     }
-    if (result.len()) != version.getTotalCodewords() as usize {
-        return Err(Exceptions::FORMAT);
-    }
-
-    Ok(result)
+    result
 }
 
 pub fn ReadMQRCodewords(
@@ -191,6 +240,7 @@ pub fn ReadMQRCodewords(
     formatInfo: &FormatInformation,
 ) -> Result<Vec<u8>> {
     let functionPattern = version.buildFunctionPattern()?;
+    let total_codewords = version.getTotalCodewords() as usize;
 
     // D3 in a Version M1 symbol, D11 in a Version M3-L symbol and D9
     // in a Version M3-M symbol is a 2x2 square 4-module block.
@@ -204,29 +254,79 @@ pub fn ReadMQRCodewords(
         9
     };
 
-    let mut result = Vec::with_capacity(version.getTotalCodewords() as usize);
+    // Micro QR data masks 0..=3 map onto standard QR masks 1, 4, 6, 7.
+    // Like `dispatch_qr_mask!`, the `_` arm is the only mask-range check.
+    let result = match formatInfo.data_mask {
+        0 => Ok(read_mqr_codewords_masked::<1>(
+            bitMatrix,
+            &functionPattern,
+            formatInfo.isMirrored,
+            hasD4mBlock,
+            d4mBlockIndex,
+            total_codewords,
+        )),
+        1 => Ok(read_mqr_codewords_masked::<4>(
+            bitMatrix,
+            &functionPattern,
+            formatInfo.isMirrored,
+            hasD4mBlock,
+            d4mBlockIndex,
+            total_codewords,
+        )),
+        2 => Ok(read_mqr_codewords_masked::<6>(
+            bitMatrix,
+            &functionPattern,
+            formatInfo.isMirrored,
+            hasD4mBlock,
+            d4mBlockIndex,
+            total_codewords,
+        )),
+        3 => Ok(read_mqr_codewords_masked::<7>(
+            bitMatrix,
+            &functionPattern,
+            formatInfo.isMirrored,
+            hasD4mBlock,
+            d4mBlockIndex,
+            total_codewords,
+        )),
+        _ => Err(mask_out_of_range()),
+    }?;
+
+    if result.len() != total_codewords {
+        return Err(Exceptions::FORMAT);
+    }
+
+    Ok(result)
+}
+
+fn read_mqr_codewords_masked<const MASK: u8>(
+    bitMatrix: &BitMatrix,
+    functionPattern: &BitMatrix,
+    mirrored: bool,
+    hasD4mBlock: bool,
+    d4mBlockIndex: usize,
+    capacity: usize,
+) -> Vec<u8> {
+    let mut result = Vec::with_capacity(capacity);
     let mut currentByte = 0;
     let mut readingUp = true;
     let mut bitsRead = 0;
     let dimension = bitMatrix.height();
     // Read columns in pairs, from right to left
-    let mut x = dimension - 1;
+    let mut x = (dimension as i32) - 1;
     while x > 0 {
-        // for (int x = dimension - 1; x > 0; x -= 2) {
         // Read alternatingly from bottom to top then top to bottom
         for row in 0..dimension {
-            // for (int row = 0; row < dimension; row++) {
             let y = if readingUp { dimension - 1 - row } else { row };
             for col in 0..2 {
-                // for (int col = 0; col < 2; col++) {
-                let xx = x - col;
+                let xx = (x - col) as u32;
                 // Ignore bits covered by the function pattern
                 if !functionPattern.get(xx, y) {
                     // Read a bit
                     AppendBit(
                         &mut currentByte,
-                        GetDataMaskBit(formatInfo.data_mask as u32, xx, y, Some(true))?
-                            != getBit(bitMatrix, xx, y, Some(formatInfo.isMirrored)),
+                        get_data_mask_bit_const::<MASK>(xx, y)
+                            != get_bit_direct(bitMatrix, xx, y, mirrored),
                     );
                     bitsRead += 1;
                     // If we've made a whole byte, save it off; save early if 2x2 data block.
@@ -243,11 +343,7 @@ pub fn ReadMQRCodewords(
 
         x -= 2;
     }
-    if (result.len()) != version.getTotalCodewords() as usize {
-        return Err(Exceptions::FORMAT);
-    }
-
-    Ok(result)
+    result
 }
 
 pub fn ReadQRCodewordsModel1(
@@ -255,7 +351,31 @@ pub fn ReadQRCodewordsModel1(
     version: VersionRef,
     formatInfo: &FormatInformation,
 ) -> Result<Vec<u8>> {
-    let mut result = Vec::with_capacity(version.getTotalCodewords() as usize);
+    let total_codewords = version.getTotalCodewords() as usize;
+    let mut result = dispatch_qr_mask!(
+        formatInfo.data_mask,
+        read_qr_codewords_model1_masked,
+        bitMatrix,
+        formatInfo.isMirrored,
+        total_codewords
+    )?;
+
+    if result.len() != total_codewords {
+        return Err(Exceptions::FORMAT);
+    }
+    if let Some(first) = result.first_mut() {
+        *first &= 0xf; // ignore corner
+    }
+
+    Ok(result)
+}
+
+fn read_qr_codewords_model1_masked<const MASK: u8>(
+    bitMatrix: &BitMatrix,
+    mirrored: bool,
+    capacity: usize,
+) -> Vec<u8> {
+    let mut result = Vec::with_capacity(capacity);
     let dimension = bitMatrix.height();
     let columns = dimension / 4 + 1 + 2;
     for j in 0..columns {
@@ -277,13 +397,8 @@ pub fn ReadQRCodewordsModel1(
                     // for (int b = 0; b < 8; b++) {
                     AppendBit(
                         &mut currentByte,
-                        GetDataMaskBit(formatInfo.data_mask as u32, x - b % 2, y - (b / 2), None)?
-                            != getBit(
-                                bitMatrix,
-                                x - b % 2,
-                                y - (b / 2),
-                                Some(formatInfo.isMirrored),
-                            ),
+                        get_data_mask_bit_const::<MASK>(x - b % 2, y - (b / 2))
+                            != get_bit_direct(bitMatrix, x - b % 2, y - (b / 2), mirrored),
                     );
                 }
                 result.push(currentByte as u8);
@@ -300,13 +415,8 @@ pub fn ReadQRCodewordsModel1(
                     // for (int b = 0; b < 8; b++) {
                     AppendBit(
                         &mut currentByte,
-                        GetDataMaskBit(formatInfo.data_mask as u32, x - b % 2, y - (b / 2), None)?
-                            != getBit(
-                                bitMatrix,
-                                x - b % 2,
-                                y - (b / 2),
-                                Some(formatInfo.isMirrored),
-                            ),
+                        get_data_mask_bit_const::<MASK>(x - b % 2, y - (b / 2))
+                            != get_bit_direct(bitMatrix, x - b % 2, y - (b / 2), mirrored),
                     );
                 }
                 result.push(currentByte as u8);
@@ -333,26 +443,15 @@ pub fn ReadQRCodewordsModel1(
                     // for (int b = 0; b < 8; b++) {
                     AppendBit(
                         &mut currentByte,
-                        GetDataMaskBit(formatInfo.data_mask as u32, x - b % 4, y - (b / 4), None)?
-                            != getBit(
-                                bitMatrix,
-                                x - b % 4,
-                                y - (b / 4),
-                                Some(formatInfo.isMirrored),
-                            ),
+                        get_data_mask_bit_const::<MASK>(x - b % 4, y - (b / 4))
+                            != get_bit_direct(bitMatrix, x - b % 4, y - (b / 4), mirrored),
                     );
                 }
                 result.push(currentByte as u8);
             }
         }
     }
-
-    result[0] &= 0xf; // ignore corner
-    if (result.len()) != version.getTotalCodewords() as usize {
-        return Err(Exceptions::FORMAT);
-    }
-
-    Ok(result)
+    result
 }
 
 pub fn ReadRMQRCodewords(
@@ -361,8 +460,28 @@ pub fn ReadRMQRCodewords(
     formatInfo: &FormatInformation,
 ) -> Result<Vec<u8>> {
     let functionPattern = version.buildFunctionPattern()?;
+    let total_codewords = version.getTotalCodewords() as usize;
+    let result = dispatch_qr_mask!(
+        formatInfo.data_mask,
+        read_rmqr_codewords_masked,
+        bitMatrix,
+        &functionPattern,
+        formatInfo.isMirrored,
+        total_codewords
+    )?;
+    if result.len() != total_codewords {
+        return Err(Exceptions::FORMAT);
+    }
+    Ok(result)
+}
 
-    let mut result = Vec::with_capacity(version.getTotalCodewords() as usize);
+fn read_rmqr_codewords_masked<const MASK: u8>(
+    bitMatrix: &BitMatrix,
+    functionPattern: &BitMatrix,
+    mirrored: bool,
+    capacity: usize,
+) -> Vec<u8> {
+    let mut result = Vec::with_capacity(capacity);
     let mut currentByte = 0;
     let mut readingUp = true;
     let mut bitsRead = 0;
@@ -384,8 +503,8 @@ pub fn ReadRMQRCodewords(
                     // Read a bit
                     AppendBit(
                         &mut currentByte,
-                        GetDataMaskBit(formatInfo.data_mask as u32, xx as u32, y, None)?
-                            != getBit(bitMatrix, xx as u32, y, Some(formatInfo.isMirrored)),
+                        get_data_mask_bit_const::<MASK>(xx as u32, y)
+                            != get_bit_direct(bitMatrix, xx as u32, y, mirrored),
                     );
                     // If we've made a whole byte, save it off
                     bitsRead += 1;
@@ -401,11 +520,7 @@ pub fn ReadRMQRCodewords(
 
         x -= 2
     }
-    if (result.len()) != version.getTotalCodewords() as usize {
-        return Err(Exceptions::FORMAT);
-    }
-
-    Ok(result)
+    result
 }
 
 pub fn ReadCodewords(

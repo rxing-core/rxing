@@ -14,26 +14,26 @@
  * limitations under the License.
  */
 
-use super::{OneDReader, UPCEANReader};
+use super::UPCEANReader;
 use crate::{
     BarcodeFormat, Exceptions,
     common::Result,
     oned::upcean_common::{checkStandardUPCEANChecksum, convertUPCEtoUPCA},
 };
-use rxing_one_d_proc_derive::{EANReader, OneDReader};
 
 use super::oned_constants::upc_e::*;
-use super::oned_constants::upc_ean_shared::L_AND_G_PATTERNS;
+use super::upc_ean_reader::{L_AND_G_PATTERN_TABLE, decode_digit};
 
-/**
- * <p>Implements decoding of the UPC-E format.</p>
- * <p><a href="http://www.barcodeisland.com/upce.phtml">This</a> is a great reference for
- * UPC-E information.</p>
- *
- * @author Sean Owen
- */
-#[derive(OneDReader, EANReader, Default)]
+/// Implements decoding of the UPC-E format.
+///
+/// [This](http://www.barcodeisland.com/upce.phtml) is a great reference for
+/// UPC-E information.
+///
+/// Author: Sean Owen
+#[derive(Default)]
 pub struct UPCEReader;
+
+crate::oned::impl_upcean_reader!(UPCEReader);
 
 impl UPCEANReader for UPCEReader {
     fn getBarcodeFormat(&self) -> crate::BarcodeFormat {
@@ -55,7 +55,7 @@ impl UPCEANReader for UPCEReader {
 
         let mut x = 0;
         while x < 6 && rowOffset < end {
-            let bestMatch = self.decodeDigit(row, &mut counters, rowOffset, &L_AND_G_PATTERNS)?;
+            let bestMatch = decode_digit(row, &mut counters, rowOffset, &L_AND_G_PATTERN_TABLE)?;
             resultString
                 .push(char::from_u32('0' as u32 + bestMatch as u32 % 10).ok_or(Exceptions::PARSE)?);
             rowOffset += counters.iter().sum::<u32>() as usize;
@@ -86,9 +86,9 @@ impl UPCEReader {
         resultString: &mut String,
         lgPatternFound: usize,
     ) -> Result<()> {
-        for numSys in 0..=1 {
-            for d in 0..10 {
-                if lgPatternFound == NUMSYS_AND_CHECK_DIGIT_PATTERNS[numSys][d] {
+        for (numSys, patterns) in NUMSYS_AND_CHECK_DIGIT_PATTERNS.iter().enumerate() {
+            for (d, &pat) in patterns.iter().enumerate() {
+                if lgPatternFound == pat {
                     resultString.insert(
                         0,
                         char::from_u32('0' as u32 + numSys as u32).ok_or(Exceptions::PARSE)?,

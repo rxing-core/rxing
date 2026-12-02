@@ -19,9 +19,7 @@ use rxing::{BarcodeFormat, aztec::AztecReader};
 
 mod common;
 
-/**
- * @author David Olivier
- */
+/// Author: David Olivier
 #[cfg(feature = "image_formats")]
 #[test]
 fn aztec_black_box1_test_case() {
@@ -40,11 +38,9 @@ fn aztec_black_box1_test_case() {
     tester.test_black_box();
 }
 
-/**
- * A test of Aztec barcodes under real world lighting conditions, taken with a mobile phone.
- *
- * @author dswitkin@google.com (Daniel Switkin)
- */
+/// A test of Aztec barcodes under real world lighting conditions, taken with a mobile phone.
+///
+/// Author: dswitkin@google.com (Daniel Switkin)
 #[cfg(feature = "image_formats")]
 #[test]
 fn aztec_black_box2_test_case() {
@@ -62,12 +58,10 @@ fn aztec_black_box2_test_case() {
     tester.test_black_box();
 }
 
-/**
- * Regression test for rxing-core/rxing#92 / zxing/zxing#1662: a compact Aztec symbol whose
- * bullseye's classic diagonal-corner-walk detector (`get_bulls_eye_corners`) fails on, because
- * one ring desyncs by a module between its four independently-walked corners. Covered by the
- * zxing-cpp-derived concentric-pattern detector added in `aztec/detector/zxing_cpp_detector.rs`.
- */
+/// Regression test for rxing-core/rxing#92 / zxing/zxing#1662: a compact Aztec symbol whose
+/// bullseye's classic diagonal-corner-walk detector (`get_bulls_eye_corners`) fails on, because
+/// one ring desyncs by a module between its four independently-walked corners. Covered by the
+/// zxing-cpp-derived concentric-pattern detector added in `aztec/detector/zxing_cpp_detector.rs`.
 #[cfg(feature = "image_formats")]
 #[test]
 fn aztec_black_box3_test_case() {

@@ -22,16 +22,14 @@ use crate::RXingResult;
 
 use super::{ParsedClientResult, ResultParser, URIParsedRXingResult, URIResultParser};
 
-/**
- * @author Sean Owen
- */
+/// Author: Sean Owen
 pub fn parse(result: &RXingResult) -> Option<ParsedClientResult> {
-    let rawText = result.getText();
+    let rawText = ResultParser::getMassagedText(result);
     if !rawText.starts_with("MEBKM:") {
         return None;
     }
-    let title = ResultParser::match_single_docomo_prefixed_field("TITLE:", rawText, true);
-    let rawUri = ResultParser::match_docomo_prefixed_field("URL:", rawText)?;
+    let title = ResultParser::match_single_docomo_prefixed_field("TITLE:", &rawText, true);
+    let rawUri = ResultParser::match_docomo_prefixed_field("URL:", &rawText)?;
 
     let uri = &rawUri[0];
     if URIResultParser::is_basically_valid_uri(uri) {

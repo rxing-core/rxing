@@ -21,9 +21,7 @@ use super::{
     DetectionRXingResultColumnTrait,
 };
 
-/**
- * @author Guenther Grau
- */
+/// Author: Guenther Grau
 pub trait DetectionRXingResultRowIndicatorColumn: DetectionRXingResultColumnTrait {
     // TODO implement properly
     // TODO maybe we should add missing codewords to store the correct row number to make

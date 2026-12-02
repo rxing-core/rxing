@@ -20,13 +20,11 @@
 
 use std::{any::Any, sync::Arc};
 
-/**
- * <p>Encapsulates the result of decoding a matrix of bits. This typically
- * applies to 2D barcode formats. For now it contains the raw bytes obtained,
- * as well as a String interpretation of those bytes, if applicable.</p>
- *
- * @author Sean Owen
- */
+/// Encapsulates the result of decoding a matrix of bits. This typically
+/// applies to 2D barcode formats. For now it contains the raw bytes obtained,
+/// as well as a String interpretation of those bytes, if applicable.
+///
+/// Author: Sean Owen
 pub struct DecoderRXingResult {
     rawBytes: Vec<u8>,
     numBits: usize,
@@ -116,7 +114,7 @@ impl DecoderRXingResult {
         contentType: String,
         isMirrored: bool,
     ) -> Self {
-        let nb = rawBytes.len();
+        let nb = rawBytes.len() * 8;
         Self {
             rawBytes,
             numBits: nb,
@@ -134,53 +132,43 @@ impl DecoderRXingResult {
         }
     }
 
-    /**
-     * @return raw bytes representing the result, or {@code null} if not applicable
-     */
+    /// Returns raw bytes representing the result, or `null` if not applicable.
     pub const fn getRawBytes(&self) -> &Vec<u8> {
         &self.rawBytes
     }
 
-    /**
-     * @return how many bits of {@link #getRawBytes()} are valid; typically 8 times its length
-     * @since 3.3.0
-     */
+    /// Since: 3.3.0
+    ///
+    /// Returns how many bits of `getRawBytes()` are valid; typically 8 times its length.
     pub const fn getNumBits(&self) -> usize {
         self.numBits
     }
 
-    /**
-     * @param numBits overrides the number of bits that are valid in {@link #getRawBytes()}
-     * @since 3.3.0
-     */
+    /// Since: 3.3.0
+    ///
+    /// # Arguments
+    ///
+    /// - `numBits`: overrides the number of bits that are valid in `getRawBytes()`
     pub const fn setNumBits(&mut self, numBits: usize) {
         self.numBits = numBits;
     }
 
-    /**
-     * @return text representation of the result
-     */
+    /// Returns text representation of the result.
     pub fn getText(&self) -> &str {
         &self.text
     }
 
-    /**
-     * @return list of byte segments in the result, or {@code null} if not applicable
-     */
+    /// Returns list of byte segments in the result, or `null` if not applicable.
     pub const fn getByteSegments(&self) -> &Vec<Vec<u8>> {
         &self.byteSegments
     }
 
-    /**
-     * @return name of error correction level used, or {@code null} if not applicable
-     */
+    /// Returns name of error correction level used, or `null` if not applicable.
     pub fn getECLevel(&self) -> &str {
         &self.ecLevel
     }
 
-    /**
-     * @return number of errors corrected, or {@code null} if not applicable
-     */
+    /// Returns number of errors corrected, or `null` if not applicable.
     pub const fn getErrorsCorrected(&self) -> usize {
         self.errorsCorrected
     }
@@ -189,9 +177,7 @@ impl DecoderRXingResult {
         self.errorsCorrected = errorsCorrected;
     }
 
-    /**
-     * @return number of erasures corrected, or {@code null} if not applicable
-     */
+    /// Returns number of erasures corrected, or `null` if not applicable.
     pub const fn getErasures(&self) -> usize {
         self.erasures
     }
@@ -200,9 +186,7 @@ impl DecoderRXingResult {
         self.erasures = erasures
     }
 
-    /**
-     * @return arbitrary additional metadata
-     */
+    /// Returns arbitrary additional metadata.
     pub fn getOther(&self) -> Option<Arc<dyn Any + Send + Sync>> {
         self.other.clone()
     }

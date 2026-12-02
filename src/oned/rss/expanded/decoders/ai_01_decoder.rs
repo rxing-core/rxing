@@ -25,11 +25,10 @@
  */
 
 use super::AbstractExpandedDecoder;
+use crate::oned::upcean_common::getStandardUPCEANChecksum;
 
-/**
- * @author Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
- * @author Eduardo Castillejo, University of Deusto (eduardo.castillejo@deusto.es)
- */
+/// Authors: Pablo Orduña, University of Deusto (pablo.orduna@deusto.es), Eduardo Castillejo,
+/// University of Deusto (eduardo.castillejo@deusto.es)
 pub trait AI01decoder: AbstractExpandedDecoder {
     const GTIN_SIZE: u32 = 40;
 
@@ -65,22 +64,13 @@ pub trait AI01decoder: AbstractExpandedDecoder {
     }
 }
 
-/// Append the checkdigit to the string buffer
+/// Appends the GS1 check digit for the 13 digits starting at character `currentPos` of `buf`.
 ///
-/// Panics is buf is less than 13 characters in length
+/// GS1 uses the standard UPC/EAN mod-10 check digit.
 pub(super) fn appendCheckDigit(buf: &mut String, currentPos: usize) {
-    let mut checkDigit = 0;
-    let cached_chars = buf.chars().map(|c| c as u32).collect::<Vec<_>>();
-    const ZERO: u32 = '0' as u32;
-    for i in 0..13 {
-        let digit = cached_chars[i + currentPos] - ZERO;
-        checkDigit += if (i & 0x01) == 0 { 3 * digit } else { digit };
+    let digits: Vec<char> = buf.chars().skip(currentPos).take(13).collect();
+    // The digits were written by this decoder from numeric values, so this cannot fail.
+    if let Ok(check_digit) = getStandardUPCEANChecksum(&digits) {
+        buf.push_str(&check_digit.to_string());
     }
-
-    checkDigit = 10 - (checkDigit % 10);
-    if checkDigit == 10 {
-        checkDigit = 0;
-    }
-
-    buf.push_str(&checkDigit.to_string());
 }

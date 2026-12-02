@@ -15,14 +15,26 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v4
+    - name: Format check
+      run: cargo fmt --all -- --check
+    - name: Clippy
+      run: cargo clippy --workspace --all-targets -- -D warnings
     - name: Check
       run: cargo check --workspace --release --verbose
+    - name: Check feature matrix
+      run: |
+        cargo check -p rxing --no-default-features --features no_character_set_support
+        cargo check -p rxing --no-default-features --features encoding_rs,image,otsu_level
+        cargo check -p rxing --no-default-features --features encoding_rs,experimental_features
+        cargo check -p rxing --no-default-features --features decoders,encoding_rs,qrcode
+        cargo check -p rxing --no-default-features --features encoders,encoding_rs,qrcode
+        cargo check -p rxing --all-features
     - name: Build
       run: cargo build --workspace --release --verbose
     - name: Run tests (defaults)
       run: cargo test --workspace --release --verbose
     - name: Run tests (minimal)
-      run: cargo test --workspace --release --verbose --no-default-features
+      run: cargo test -p rxing --lib --release --verbose --no-default-features --features no_character_set_support
     - name: Run tests (no character set tables)
       run: cargo test -p rxing --release --verbose --no-default-features --features qrcode,decoders,encoders,no_character_set_support --test no_character_set_support

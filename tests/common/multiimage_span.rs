@@ -34,10 +34,7 @@ use rxing::{
 
 use super::TestRXingResult;
 
-/**
- * @author Sean Owen
- * @author dswitkin@google.com (Daniel Switkin)
- */
+/// Authors: Sean Owen, dswitkin@google.com (Daniel Switkin)
 pub struct MultiImageSpanAbstractBlackBoxTestCase<T: MultipleBarcodeReader + Reader> {
     test_base: Box<Path>,
     barcode_reader: T,
@@ -99,23 +96,24 @@ impl<T: MultipleBarcodeReader + Reader> MultiImageSpanAbstractBlackBoxTestCase<T
             DecodeHintValue::AlsoInverted(v) => self.hints.AlsoInverted = Some(v),
             DecodeHintValue::TelepenAsNumeric(v) => self.hints.TelepenAsNumeric = Some(v),
             DecodeHintValue::MinimumModuleSize(v) => self.hints.MinimumModuleSize = Some(v),
-            #[cfg(feature = "allow_forced_iso_ied_18004_compliance")]
+            DecodeHintValue::ReversePyramidLayers(v) => self.hints.ReversePyramidLayers = Some(v),
             DecodeHintValue::QrAssumeSpecConformInput(v) => {
                 self.hints.QrAssumeSpecConformInput = Some(v)
             }
         }
     }
 
-    /**
-     * Adds a new test for the current directory of images.
-     *
-     * @param mustPassCount The number of images which must decode for the test to pass.
-     * @param tryHarderCount The number of images which must pass using the try harder flag.
-     * @param maxMisreads Maximum number of images which can fail due to successfully reading the wrong contents
-     * @param maxTryHarderMisreads Maximum number of images which can fail due to successfully
-     *                             reading the wrong contents using the try harder flag
-     * @param rotation The rotation in degrees clockwise to use for this test.
-     */
+    /// Adds a new test for the current directory of images.
+    ///
+    /// # Arguments
+    ///
+    /// - `mustPassCount`: The number of images which must decode for the test to pass.
+    /// - `tryHarderCount`: The number of images which must pass using the try harder flag.
+    /// - `maxMisreads`: Maximum number of images which can fail due to successfully reading the
+    ///   wrong contents
+    /// - `maxTryHarderMisreads`: Maximum number of images which can fail due to successfully
+    ///   reading the wrong contents using the try harder flag
+    /// - `rotation`: The rotation in degrees clockwise to use for this test.
     pub fn add_test_complex(
         &mut self,
         must_pass_count: u32,

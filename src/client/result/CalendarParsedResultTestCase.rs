@@ -226,8 +226,36 @@ fn testVEventEscapes() {
         "Meeting with a friend\nlook at homepage first\n\n\n  \n",
         "Summary line",
         "Location, with, escaped, commas",
+        // 11:00 and 12:00 in Vienna, which is UTC+1 in November
+        "20111110T100000Z",
         "20111110T110000Z",
-        "20111110T120000Z",
+    );
+}
+
+#[test]
+fn testTZIDSummerTime() {
+    // Vienna is UTC+2 in July
+    doTestShort(
+        "BEGIN:VEVENT\nDTSTART;TZID=Europe/Vienna:20110710T110000\nDTEND;TZID=America/New_York:20110710T110000\nEND:VEVENT",
+        "",
+        "",
+        "",
+        "20110710T090000Z",
+        "20110710T150000Z",
+    );
+}
+
+#[test]
+fn testTZIDAcrossDaylightSavingChanges() {
+    // 02:30 on 2011-03-27 does not exist in Vienna (clocks go from 02:00 to 03:00): it is read with
+    // the offset before the change, UTC+1. 02:30 on 2011-10-30 happens twice: the first, UTC+2.
+    doTestShort(
+        "BEGIN:VEVENT\nDTSTART;TZID=Europe/Vienna:20110327T023000\nDTEND;TZID=Europe/Vienna:20111030T023000\nEND:VEVENT",
+        "",
+        "",
+        "",
+        "20110327T013000Z",
+        "20111030T003000Z",
     );
 }
 

@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+//! Authors: satorux@google.com (Satoru Takabayashi) - creator, dswitkin@google.com (Daniel Switkin)
+//! - ported from C++
+
 use crate::{
     Exceptions,
     common::{BitArray, BitFieldBaseType, Result},
@@ -22,10 +25,6 @@ use crate::{
 
 use super::{QRCode, mask_util};
 use crate::common::cpp_essentials::ByteMatrix;
-/*
- * @author satorux@google.com (Satoru Takabayashi) - creator
- * @author dswitkin@google.com (Daniel Switkin) - ported from C++
- */
 
 const POSITION_DETECTION_PATTERN: [[u8; 7]; 7] = [
     [1, 1, 1, 1, 1, 1, 1],
@@ -231,6 +230,34 @@ pub fn maybeEmbedVersionInfo(version: &Version, matrix: &mut ByteMatrix) -> Resu
 // For debugging purposes, it skips masking process if "getMaskPattern" is -1.
 // See 8.7 of JISX0510:2004 (p.38) for how to embed data bits.
 pub fn embedDataBits(dataBits: &BitArray, maskPattern: i32, matrix: &mut ByteMatrix) -> Result<()> {
+    let bitIndex = match maskPattern {
+        -1 => embed_data_bits_masked::<8>(dataBits, matrix),
+        0 => embed_data_bits_masked::<0>(dataBits, matrix),
+        1 => embed_data_bits_masked::<1>(dataBits, matrix),
+        2 => embed_data_bits_masked::<2>(dataBits, matrix),
+        3 => embed_data_bits_masked::<3>(dataBits, matrix),
+        4 => embed_data_bits_masked::<4>(dataBits, matrix),
+        5 => embed_data_bits_masked::<5>(dataBits, matrix),
+        6 => embed_data_bits_masked::<6>(dataBits, matrix),
+        7 => embed_data_bits_masked::<7>(dataBits, matrix),
+        _ => {
+            return Err(Exceptions::illegal_argument_with(format!(
+                "Invalid mask pattern: {maskPattern}"
+            )));
+        }
+    };
+    // All bits should be consumed.
+    if bitIndex != dataBits.get_size() {
+        return Err(Exceptions::writer_with(format!(
+            "Not all bits consumed: {}/{}",
+            bitIndex,
+            dataBits.get_size()
+        )));
+    }
+    Ok(())
+}
+
+fn embed_data_bits_masked<const MASK: u8>(dataBits: &BitArray, matrix: &mut ByteMatrix) -> usize {
     let mut bitIndex = 0;
     let mut direction: i32 = -1;
     // Start from the right bottom cell.
@@ -258,10 +285,8 @@ pub fn embedDataBits(dataBits: &BitArray, maskPattern: i32, matrix: &mut ByteMat
                     bit = false;
                 }
 
-                // Skip masking if mask_pattern is -1.
-                if maskPattern != -1
-                    && mask_util::getDataMaskBit(maskPattern as u32, xx as u32, y as u32)?
-                {
+                // Skip masking if MASK == 8 (maskPattern == -1).
+                if mask_util::get_data_mask_bit_const::<MASK>(xx as u32, y as u32) {
                     bit = !bit;
                 }
                 matrix.set_bool(xx as u32, y as u32, bit);
@@ -272,15 +297,7 @@ pub fn embedDataBits(dataBits: &BitArray, maskPattern: i32, matrix: &mut ByteMat
         y += direction;
         x -= 2; // Move to the left.
     }
-    // All bits should be consumed.
-    if bitIndex != dataBits.get_size() {
-        return Err(Exceptions::writer_with(format!(
-            "Not all bits consumed: {}/{}",
-            bitIndex,
-            dataBits.get_size()
-        )));
-    }
-    Ok(())
+    bitIndex
 }
 
 // Return the position of the most significant bit set (to one) in the "value". The most

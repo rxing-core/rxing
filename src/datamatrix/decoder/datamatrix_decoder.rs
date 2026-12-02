@@ -21,12 +21,10 @@ use crate::common::{
 
 use super::{BitMatrixParser, DataBlock, decoded_bit_stream_parser};
 
-/**
- * <p>The main class which implements Data Matrix Code decoding -- as opposed to locating and extracting
- * the Data Matrix Code from an image.</p>
- *
- * @author bbrown@google.com (Brian Brown)
- */
+/// The main class which implements Data Matrix Code decoding -- as opposed to locating and
+/// extracting the Data Matrix Code from an image.
+///
+/// Author: bbrown@google.com (Brian Brown)
 pub struct Decoder(ReedSolomonDecoder);
 
 impl Decoder {
@@ -37,15 +35,19 @@ impl Decoder {
         // rsDecoder = new ReedSolomonDecoder(GenericGF.DATA_MATRIX_FIELD_256);
     }
 
-    /**
-     * <p>Decodes a Data Matrix Code represented as a {@link BitMatrix}. A 1 or "true" is taken
-     * to mean a black module.</p>
-     *
-     * @param bits booleans representing white/black Data Matrix Code modules
-     * @return text and bytes encoded within the Data Matrix Code
-     * @throws FormatException if the Data Matrix Code cannot be decoded
-     * @throws ChecksumException if error correction fails
-     */
+    /// Decodes a Data Matrix Code represented as a `BitMatrix`. A 1 or "true" is taken
+    /// to mean a black module.
+    ///
+    /// # Arguments
+    ///
+    /// - `bits`: booleans representing white/black Data Matrix Code modules
+    ///
+    /// Returns text and bytes encoded within the Data Matrix Code.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::FORMAT` if the Data Matrix Code cannot be decoded
+    /// - `Exceptions::CHECKSUM` if error correction fails
     pub fn decode(&self, bits: &BitMatrix) -> Result<DecoderRXingResult> {
         let decoded = self.perform_decode(bits, false, false);
         if decoded.is_ok() {
@@ -72,28 +74,36 @@ impl Decoder {
         Ok(res)
     }
 
-    /**
-     * <p>Convenience method that can decode a Data Matrix Code represented as a 2D array of booleans.
-     * "true" is taken to mean a black module.</p>
-     *
-     * @param image booleans representing white/black Data Matrix Code modules
-     * @return text and bytes encoded within the Data Matrix Code
-     * @throws FormatException if the Data Matrix Code cannot be decoded
-     * @throws ChecksumException if error correction fails
-     */
+    /// Convenience method that can decode a Data Matrix Code represented as a 2D array of booleans.
+    /// "true" is taken to mean a black module.
+    ///
+    /// # Arguments
+    ///
+    /// - `image`: booleans representing white/black Data Matrix Code modules
+    ///
+    /// Returns text and bytes encoded within the Data Matrix Code.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::FORMAT` if the Data Matrix Code cannot be decoded
+    /// - `Exceptions::CHECKSUM` if error correction fails
     pub fn decode_bools(&self, image: &[Vec<bool>]) -> Result<DecoderRXingResult> {
         self.perform_decode(&BitMatrix::parse_bools(image), false, false)
     }
 
-    /**
-     * <p>Decodes a Data Matrix Code represented as a {@link BitMatrix}. A 1 or "true" is taken
-     * to mean a black module.</p>
-     *
-     * @param bits booleans representing white/black Data Matrix Code modules
-     * @return text and bytes encoded within the Data Matrix Code
-     * @throws FormatException if the Data Matrix Code cannot be decoded
-     * @throws ChecksumException if error correction fails
-     */
+    /// Decodes a Data Matrix Code represented as a `BitMatrix`. A 1 or "true" is taken
+    /// to mean a black module.
+    ///
+    /// # Arguments
+    ///
+    /// - `bits`: booleans representing white/black Data Matrix Code modules
+    ///
+    /// Returns text and bytes encoded within the Data Matrix Code.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::FORMAT` if the Data Matrix Code cannot be decoded
+    /// - `Exceptions::CHECKSUM` if error correction fails
     fn perform_decode(
         &self,
         bits: &BitMatrix,
@@ -126,11 +136,10 @@ impl Decoder {
             let mut codewordBytes = dataBlock.getCodewords().to_vec();
             let numDataCodewords = dataBlock.getNumDataCodewords() as usize;
             let errors_corrected = self.correctErrors(&mut codewordBytes, numDataCodewords as u32);
-            if errors_corrected.is_err() && !fix259 {
+            if errors_corrected.is_err() && !fix259 && version.getVersionNumber() == 24 {
                 return self.perform_decode(bits, true, is_flipped);
-            } else if errors_corrected.is_err() {
-                return Err(errors_corrected.err().unwrap());
             }
+            errors_corrected?;
             for i in 0..numDataCodewords {
                 // for (int i = 0; i < numDataCodewords; i++) {
                 // De-interlace data blocks.
@@ -142,14 +151,17 @@ impl Decoder {
         decoded_bit_stream_parser::decode(&resultBytes, is_flipped)
     }
 
-    /**
-     * <p>Given data and error-correction codewords received, possibly corrupted by errors, attempts to
-     * correct the errors in-place using Reed-Solomon error correction.</p>
-     *
-     * @param codewordBytes data and error correction codewords
-     * @param numDataCodewords number of codewords that are data bytes
-     * @throws ChecksumException if error correction fails
-     */
+    /// Given data and error-correction codewords received, possibly corrupted by errors, attempts
+    /// to correct the errors in-place using Reed-Solomon error correction.
+    ///
+    /// # Arguments
+    ///
+    /// - `codewordBytes`: data and error correction codewords
+    /// - `numDataCodewords`: number of codewords that are data bytes
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::CHECKSUM` if error correction fails
     fn correctErrors(&self, codewordBytes: &mut [u8], numDataCodewords: u32) -> Result<()> {
         let _numCodewords = codewordBytes.len();
         // First read into an array of ints

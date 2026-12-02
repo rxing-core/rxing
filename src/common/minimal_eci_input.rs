@@ -26,45 +26,42 @@ use super::{CharacterSet, ECIEncoderSet, ECIInput, Eci};
 //* approximated (latch + 2 codewords)
 pub const COST_PER_ECI: usize = 3;
 
-/**
- * Class that converts a character string into a sequence of ECIs and bytes
- *
- * The implementation uses the Dijkstra algorithm to produce minimal encodings
- *
- * @author Alex Geller
- */
+/// Class that converts a character string into a sequence of ECIs and bytes
+///
+/// The implementation uses the Dijkstra algorithm to produce minimal encodings
+///
+/// Author: Alex Geller
 pub struct MinimalECIInput {
     bytes: Vec<u16>,
     fnc1: u16,
 }
 
 impl ECIInput for MinimalECIInput {
-    /**
-     * Returns the length of this input.  The length is the number
-     * of {@code byte}s, FNC1 characters or ECIs in the sequence.
-     *
-     * @return  the number of {@code char}s in this sequence
-     */
+    /// Returns the length of this input.  The length is the number
+    /// of `byte`s, FNC1 characters or ECIs in the sequence.
+    ///
+    /// Returns the number of `char`s in this sequence.
     fn length(&self) -> usize {
         self.bytes.len()
     }
 
-    /**
-     * Returns the {@code byte} value at the specified index.  An index ranges from zero
-     * to {@code length() - 1}.  The first {@code byte} value of the sequence is at
-     * index zero, the next at index one, and so on, as for array
-     * indexing.
-     *
-     * @param   index the index of the {@code byte} value to be returned
-     *
-     * @return  the specified {@code byte} value as character or the FNC1 character
-     *
-     * @throws  IndexOutOfBoundsException
-     *          if the {@code index} argument is negative or not less than
-     *          {@code length()}
-     * @throws  IllegalArgumentException
-     *          if the value at the {@code index} argument is an ECI (@see #isECI)
-     */
+    /// Returns the `byte` value at the specified index.  An index ranges from zero
+    /// to `length() - 1`.  The first `byte` value of the sequence is at
+    /// index zero, the next at index one, and so on, as for array
+    /// indexing.
+    ///
+    /// # Arguments
+    ///
+    /// - `index`: the index of the `byte` value to be returned
+    ///
+    /// Returns the specified `byte` value as character or the FNC1 character.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::INDEX_OUT_OF_BOUNDS` if the `index` argument is negative or not less than
+    ///   `length()`
+    /// - `Exceptions::ILLEGAL_ARGUMENT` if the value at the `index` argument is an ECI (see
+    ///   `isECI`)
     fn charAt(&self, index: usize) -> Result<char> {
         if index >= self.length() {
             return Err(Exceptions::index_out_of_bounds_with(index.to_string()));
@@ -81,26 +78,26 @@ impl ECIInput for MinimalECIInput {
         }
     }
 
-    /**
-     * Returns a {@code CharSequence} that is a subsequence of this sequence.
-     * The subsequence starts with the {@code char} value at the specified index and
-     * ends with the {@code char} value at index {@code end - 1}.  The length
-     * (in {@code char}s) of the
-     * returned sequence is {@code end - start}, so if {@code start == end}
-     * then an empty sequence is returned.
-     *
-     * @param   start   the start index, inclusive
-     * @param   end     the end index, exclusive
-     *
-     * @return  the specified subsequence
-     *
-     * @throws  IndexOutOfBoundsException
-     *          if {@code start} or {@code end} are negative,
-     *          if {@code end} is greater than {@code length()},
-     *          or if {@code start} is greater than {@code end}
-     * @throws  IllegalArgumentException
-     *          if a value in the range {@code start}-{@code end} is an ECI (@see #isECI)
-     */
+    /// Returns a `CharSequence` that is a subsequence of this sequence.
+    /// The subsequence starts with the `char` value at the specified index and
+    /// ends with the `char` value at index `end - 1`.  The length
+    /// (in `char`s) of the
+    /// returned sequence is `end - start`, so if `start == end`
+    /// then an empty sequence is returned.
+    ///
+    /// # Arguments
+    ///
+    /// - `start`: the start index, inclusive
+    /// - `end`: the end index, exclusive
+    ///
+    /// Returns the specified subsequence.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::INDEX_OUT_OF_BOUNDS` if `start` or `end` are negative, if `end` is greater
+    ///   than `length()`, or if `start` is greater than `end`
+    /// - `Exceptions::ILLEGAL_ARGUMENT` if a value in the range `start`-`end` is an ECI (see
+    ///   `isECI`)
     fn subSequence(&self, start: usize, end: usize) -> Result<Vec<char>> {
         if start > end || end > self.length() {
             return Err(Exceptions::INDEX_OUT_OF_BOUNDS);
@@ -118,17 +115,18 @@ impl ECIInput for MinimalECIInput {
         Ok(result)
     }
 
-    /**
-     * Determines if a value is an ECI
-     *
-     * @param   index the index of the value
-     *
-     * @return  true if the value at position {@code index} is an ECI
-     *
-     * @throws  IndexOutOfBoundsException
-     *          if the {@code index} argument is negative or not less than
-     *          {@code length()}
-     */
+    /// Determines if a value is an ECI
+    ///
+    /// # Arguments
+    ///
+    /// - `index`: the index of the value
+    ///
+    /// Returns true if the value at position `index` is an ECI.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::INDEX_OUT_OF_BOUNDS` if the `index` argument is negative or not less than
+    ///   `length()`
     fn isECI(&self, index: u32) -> Result<bool> {
         if index >= self.length() as u32 {
             return Err(Exceptions::INDEX_OUT_OF_BOUNDS);
@@ -137,24 +135,24 @@ impl ECIInput for MinimalECIInput {
         Ok(self.bytes[index as usize] > 255 && self.bytes[index as usize] <= 999)
     }
 
-    /**
-     * Returns the {@code int} ECI value at the specified index.  An index ranges from zero
-     * to {@code length() - 1}.  The first {@code byte} value of the sequence is at
-     * index zero, the next at index one, and so on, as for array
-     * indexing.
-     *
-     * @param   index the index of the {@code int} value to be returned
-     *
-     * @return  the specified {@code int} ECI value.
-     *          The ECI specified the encoding of all bytes with a higher index until the
-     *          next ECI or until the end of the input if no other ECI follows.
-     *
-     * @throws  IndexOutOfBoundsException
-     *          if the {@code index} argument is negative or not less than
-     *          {@code length()}
-     * @throws  IllegalArgumentException
-     *          if the value at the {@code index} argument is not an ECI (@see #isECI)
-     */
+    /// Returns the `int` ECI value at the specified index.  An index ranges from zero
+    /// to `length() - 1`.  The first `byte` value of the sequence is at
+    /// index zero, the next at index one, and so on, as for array
+    /// indexing.
+    ///
+    /// # Arguments
+    ///
+    /// - `index`: the index of the `int` value to be returned
+    ///
+    /// Returns the specified `int` ECI value. The ECI specified the encoding of all bytes with a
+    /// higher index until the next ECI or until the end of the input if no other ECI follows.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::INDEX_OUT_OF_BOUNDS` if the `index` argument is negative or not less than
+    ///   `length()`
+    /// - `Exceptions::ILLEGAL_ARGUMENT` if the value at the `index` argument is not an ECI (see
+    ///   `isECI`)
     fn getECIValue(&self, index: usize) -> Result<Eci> {
         if index >= self.length() {
             return Err(Exceptions::INDEX_OUT_OF_BOUNDS);
@@ -181,17 +179,17 @@ impl ECIInput for MinimalECIInput {
     }
 }
 impl MinimalECIInput {
-    /**
-     * Constructs a minimal input
-     *
-     * @param stringToEncode the character string to encode
-     * @param priorityCharset The preferred {@link Charset}. When the value of the argument is null, the algorithm
-     *   chooses charsets that leads to a minimal representation. Otherwise the algorithm will use the priority
-     *   charset to encode any character in the input that can be encoded by it if the charset is among the
-     *   supported charsets.
-     * @param fnc1 denotes the character in the input that represents the FNC1 character or -1 if this is not GS1
-     *   input.
-     */
+    /// Constructs a minimal input
+    ///
+    /// # Arguments
+    ///
+    /// - `stringToEncode`: the character string to encode
+    /// - `priorityCharset`: The preferred `Charset`. When the value of the argument is null, the
+    ///   algorithm chooses charsets that leads to a minimal representation. Otherwise the algorithm
+    ///   will use the priority charset to encode any character in the input that can be encoded by
+    ///   it if the charset is among the supported charsets.
+    /// - `fnc1`: denotes the character in the input that represents the FNC1 character or -1 if
+    ///   this is not GS1 input.
     pub fn new(
         stringToEncodeInput: &str,
         priorityCharset: Option<CharacterSet>,
@@ -200,28 +198,27 @@ impl MinimalECIInput {
         let stringToEncode = stringToEncodeInput.graphemes(true).collect::<Vec<&str>>();
         let encoderSet = ECIEncoderSet::new(stringToEncodeInput, priorityCharset, fnc1);
         let bytes = if encoderSet.len() == 1 {
-            //optimization for the case when all can be encoded without ECI in ISO-8859-1)
-            stringToEncode
-                .iter()
-                .map(|c| {
-                    if fnc1.is_some() && c == fnc1.as_ref().unwrap() {
-                        1000
-                    } else {
-                        c.chars().next().unwrap() as u16
+            // optimization for the case when all can be encoded without ECI in ISO-8859-1
+            let mut out = Vec::with_capacity(stringToEncodeInput.chars().count());
+            for c in &stringToEncode {
+                if fnc1.is_some_and(|f| !f.is_empty() && *c == f) {
+                    out.push(1000);
+                } else {
+                    for ch in c.chars() {
+                        out.push(ch as u16);
                     }
-                })
-                .collect()
+                }
+            }
+            out
         } else {
             Self::encodeMinimally(&stringToEncode, &encoderSet, fnc1)
         };
 
         Self {
             bytes,
-            fnc1: if let Some(fnc1_exists) = fnc1 {
-                fnc1_exists.chars().next().unwrap() as u16
-            } else {
-                1000
-            },
+            fnc1: fnc1
+                .and_then(|f| f.chars().next())
+                .map_or(1000, |ch| ch as u16),
         }
     }
 
@@ -229,17 +226,18 @@ impl MinimalECIInput {
         self.fnc1
     }
 
-    /**
-     * Determines if a value is the FNC1 character
-     *
-     * @param   index the index of the value
-     *
-     * @return  true if the value at position {@code index} is the FNC1 character
-     *
-     * @throws  IndexOutOfBoundsException
-     *          if the {@code index} argument is negative or not less than
-     *          {@code length()}
-     */
+    /// Determines if a value is the FNC1 character
+    ///
+    /// # Arguments
+    ///
+    /// - `index`: the index of the value
+    ///
+    /// Returns true if the value at position `index` is the FNC1 character.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::INDEX_OUT_OF_BOUNDS` if the `index` argument is negative or not less than
+    ///   `length()`
     pub fn isFNC1(&self, index: usize) -> Result<bool> {
         if index >= self.length() {
             return Err(Exceptions::INDEX_OUT_OF_BOUNDS);
@@ -306,17 +304,17 @@ impl MinimalECIInput {
         encoderSet: &ECIEncoderSet,
         fnc1: Option<&str>,
     ) -> Vec<u16> {
-        // let inputLength = stringToEncode.chars().count();
-        let inputLength = stringToEncode.len(); //stringToEncode.graphemes(true).count();
+        let inputLength = stringToEncode.len();
+        if inputLength == 0 {
+            return Vec::new();
+        }
 
         // Array that represents vertices. There is a vertex for every character and encoding.
-        let mut edges = vec![vec![None; encoderSet.len()]; inputLength + 1]; //InputEdge[inputLength + 1][encoderSet.length()];
+        let mut edges = vec![vec![None; encoderSet.len()]; inputLength + 1];
         Self::addEdges(stringToEncode, encoderSet, &mut edges, 0, None, fnc1);
 
         for i in 1..=inputLength {
-            // for (int i = 1; i <= inputLength; i++) {
             for j in 0..encoderSet.len() {
-                //   for (int j = 0; j < encoderSet.length(); j++) {
                 if edges[i][j].is_some() && i < inputLength {
                     let edg = edges[i][j].clone();
                     Self::addEdges(stringToEncode, encoderSet, &mut edges, i, edg, fnc1);
@@ -325,29 +323,27 @@ impl MinimalECIInput {
             //optimize memory by removing edges that have been passed.
             edges[i - 1][..encoderSet.len()].fill(None);
         }
-        let mut minimalJ: i32 = -1;
-        let mut minimalSize: i32 = i32::MAX;
-        for j in 0..encoderSet.len() {
-            if let Some(edge) = &edges[inputLength][j]
-                && (edge.cachedTotalSize as i32) < minimalSize
+        let mut minimalJ: Option<usize> = None;
+        let mut minimalSize: usize = usize::MAX;
+        for (j, slot) in edges[inputLength].iter().enumerate().take(encoderSet.len()) {
+            if let Some(edge) = slot
+                && edge.cachedTotalSize < minimalSize
             {
-                minimalSize = edge.cachedTotalSize as i32;
-                minimalJ = j as i32;
+                minimalSize = edge.cachedTotalSize;
+                minimalJ = Some(j);
             }
         }
-        if minimalJ < 0 {
+        let Some(minimalJ) = minimalJ else {
             panic!(
                 "internal error: failed to encode \"{}\"",
                 stringToEncode.join("")
             );
-        }
+        };
         let mut intsAL: Vec<u16> = Vec::new();
-        let mut current = edges[inputLength][minimalJ as usize].clone();
+        let mut current = edges[inputLength][minimalJ].clone();
         while let Some(c) = current {
-            //let c = current.unwrap().clone();
             if c.isFNC1() {
                 intsAL.push(1000);
-                // intsAL.splice(0..0, [1000]);
             } else {
                 encoderSet
                     .encode_char(&c.c, c.encoderIndex)
@@ -377,13 +373,12 @@ impl MinimalECIInput {
 
 struct InputEdge {
     c: String,
+    is_fnc1: bool,
     encoderIndex: usize, //the encoding of this edge
     previous: Option<Arc<InputEdge>>,
     cachedTotalSize: usize,
 }
 impl InputEdge {
-    const FNC1_UNICODE: &'static str = "\u{1000}";
-
     pub fn new(
         c: &str,
         encoderSet: &ECIEncoderSet,
@@ -391,77 +386,34 @@ impl InputEdge {
         previous: Option<Arc<InputEdge>>,
         fnc1: Option<&str>,
     ) -> Self {
-        let mut size = if c == Self::FNC1_UNICODE {
+        let is_fnc1 = fnc1.is_some_and(|f| !f.is_empty() && c == f);
+        let mut size = if is_fnc1 {
             1
         } else {
-            encoderSet.encode_char(c, encoderIndex).unwrap().len()
+            encoderSet
+                .encode_char(c, encoderIndex)
+                .map_or(1, |b| b.len())
         };
 
-        //let fnc1Str = String::from_utf16(&[fnc1]).unwrap();
-
-        if let Some(prev) = previous {
-            let previousEncoderIndex = prev.encoderIndex;
-            if previousEncoderIndex != encoderIndex {
-                size += COST_PER_ECI;
-            }
+        let previousEncoderIndex = previous.as_ref().map_or(0, |p| p.encoderIndex);
+        if previousEncoderIndex != encoderIndex {
+            size += COST_PER_ECI;
+        }
+        if let Some(prev) = &previous {
             size += prev.cachedTotalSize;
-
-            Self {
-                c: if fnc1.is_some() && &c == fnc1.as_ref().unwrap() {
-                    String::from(Self::FNC1_UNICODE)
-                } else {
-                    String::from(c)
-                },
-                encoderIndex,
-                previous: Some(prev),
-                cachedTotalSize: size,
-            }
-        } else {
-            let previousEncoderIndex = 0;
-            if previousEncoderIndex != encoderIndex {
-                size += COST_PER_ECI;
-            }
-
-            Self {
-                c: if fnc1.is_some() && &c == fnc1.as_ref().unwrap() {
-                    String::from(Self::FNC1_UNICODE)
-                } else {
-                    String::from(c)
-                },
-                encoderIndex,
-                previous: None,
-                cachedTotalSize: size,
-            }
         }
 
-        //   int size = this.c == 1000 ? 1 : encoderSet.encode(c, encoderIndex).length;
-        // let previousEncoderIndex = if previous.is_none() {
-        //     0
-        // } else {
-        //     previous.unwrap().encoderIndex
-        // };
-        //   int previousEncoderIndex = previous == null ? 0 : previous.encoderIndex;
-        // if previousEncoderIndex != encoderIndex {
-        //     size += COST_PER_ECI;
-        // }
-        // if prev_is_some {
-        //     size += previous.unwrap().cachedTotalSize;
-        // }
-
-        // Self {
-        //     c: if c == fnc1 { 1000 as char } else { c },
-        //     encoderIndex,
-        //     previous: previous,
-        //     cachedTotalSize: size,
-        // }
-        //   this.c = c == fnc1 ? 1000 : c;
-        //   this.encoderIndex = encoderIndex;
-        //   this.previous = previous;
-        //   this.cachedTotalSize = size;
+        Self {
+            c: String::from(c),
+            is_fnc1,
+            encoderIndex,
+            previous,
+            cachedTotalSize: size,
+        }
     }
 
-    pub fn isFNC1(&self) -> bool {
-        self.c == Self::FNC1_UNICODE
+    pub const fn isFNC1(&self) -> bool {
+        self.is_fnc1
     }
 }
 

@@ -16,9 +16,7 @@
 
 use super::ErrorCorrectionLevel;
 
-/**
- * @author Sean Owen
- */
+/// Author: Sean Owen
 
 #[test]
 fn testForBits() {

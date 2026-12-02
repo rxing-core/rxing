@@ -61,13 +61,11 @@ pub type Result<T, E = crate::Exceptions> = std::result::Result<T, E>;
 
 // import com.google.zxing.Point;
 
-/**
- * <p>Encapsulates the result of detecting a barcode in an image. This includes the raw
- * matrix of black/white pixels corresponding to the barcode, and possibly points of interest
- * in the image, like the location of finder patterns or corners of the barcode in the image.</p>
- *
- * @author Sean Owen
- */
+/// Encapsulates the result of detecting a barcode in an image. This includes the raw
+/// matrix of black/white pixels corresponding to the barcode, and possibly points of interest
+/// in the image, like the location of finder patterns or corners of the barcode in the image.
+///
+/// Author: Sean Owen
 #[cfg(feature = "decoders")]
 pub trait DetectorRXingResult {
     fn getBits(&self) -> &BitMatrix;
@@ -161,8 +159,10 @@ pub type BitFieldBaseType = usize;
 pub const BIT_FIELD_BASE_BITS: usize = BitFieldBaseType::BITS as usize;
 pub const BIT_FIELD_SHIFT_BITS: usize = BIT_FIELD_BASE_BITS - 1;
 
-#[cfg(feature = "experimental_features")]
-mod bitmatrix_sources;
-
 #[cfg(feature = "decoders")]
 mod pattern_reader;
+
+#[cfg(feature = "decoders")]
+mod pattern_variance;
+#[cfg(feature = "decoders")]
+pub use pattern_variance::*;

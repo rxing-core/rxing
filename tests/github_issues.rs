@@ -663,7 +663,14 @@ fn issue_69_timed() {
         let _ = tx.send(r);
     });
 
-    match rx.recv_timeout(Duration::from_secs(30)) {
+    // Unoptimized builds run this search several times slower, so they get a longer limit; the
+    // release limit is the one that guards against regressions.
+    let limit = if cfg!(debug_assertions) {
+        Duration::from_secs(180)
+    } else {
+        Duration::from_secs(30)
+    };
+    match rx.recv_timeout(limit) {
         Ok(Ok(())) => {} // finished in time
         Ok(Err(e)) => panic!("search panicked with: {e:?}"),
         Err(_) => panic!("search timed out"), // did not finish in time
@@ -865,6 +872,61 @@ fn issue_128_stylized_qr() {
         result.getText(),
         "WIFI:T:WPA;S:The Workshop Coffee;P:workshop27;;"
     );
+}
+
+/// Renders `content` as a stylized QR code: solid finder patterns, every other dark
+/// module drawn as a small dot off the cell centre, so centre-point sampling misses it.
+#[cfg(feature = "encoders")]
+fn stylized_qr_luma(content: &str, module: u32) -> (Vec<u8>, u32) {
+    use rxing::{BarcodeFormat, EncodeHintValue, EncodeHints, MultiFormatWriter};
+
+    let hints = EncodeHints::default()
+        .with(EncodeHintValue::Margin("0".into()))
+        .with(EncodeHintValue::ErrorCorrection("H".into()));
+    let bits = MultiFormatWriter
+        .encode_with_hints(content, &BarcodeFormat::QR_CODE, 0, 0, &hints)
+        .expect("encode");
+    let n = bits.width();
+    let quiet = 4 * module;
+    let side = n * module + 2 * quiet;
+    let mut luma = vec![255u8; (side * side) as usize];
+    let in_finder = |x: u32, y: u32| (x < 7 || x >= n - 7) && y < 7 || x < 7 && y >= n - 7;
+    for my in 0..n {
+        for mx in 0..n {
+            if !bits.get(mx, my) {
+                continue;
+            }
+            let (from, to) = if in_finder(mx, my) {
+                (0, module)
+            } else {
+                (module / 10, module * 4 / 10)
+            };
+            for py in from..to {
+                for px in from..to {
+                    let (x, y) = (quiet + mx * module + px, quiet + my * module + py);
+                    luma[(y * side + x) as usize] = 0;
+                }
+            }
+        }
+    }
+    (luma, side)
+}
+
+/// The dilation fallback for stylized QR codes (#128, PR #131) must also work when the
+/// modules are large, e.g. a high-resolution photo of a code filling the frame.
+#[cfg(feature = "encoders")]
+#[test]
+fn issue_128_stylized_qr_large_modules() {
+    use rxing::{DecodeHintValue, DecodeHints};
+
+    const CONTENT: &str = "https://example.com/stylized";
+    for module in [20, 100, 170] {
+        let (luma, side) = stylized_qr_luma(CONTENT, module);
+        let mut hints = DecodeHints::default().with(DecodeHintValue::TryHarder(true));
+        let result = rxing::helpers::detect_in_luma_with_hints(luma, side, side, None, &mut hints)
+            .unwrap_or_else(|e| panic!("{module}px modules must decode with TryHarder: {e}"));
+        assert_eq!(result.getText(), CONTENT, "{module}px modules");
+    }
 }
 
 /// <https://github.com/rxing-core/rxing/issues/106>

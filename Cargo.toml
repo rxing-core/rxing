@@ -16,7 +16,6 @@ rust-version = "1.95"
 
 [dependencies]
 regex = "1.13"
-fancy-regex = {version = "0.20", optional = true}
 once_cell = "1.21"
 encoding_rs = { version = "0.8", optional = true }
 encoding = { version = "0.2", optional = true }
@@ -28,7 +27,6 @@ image = {version = "0.25", optional = true, default-features = false}
 imageproc = {version = "0.27", optional = true, default-features = false}
 unicode-segmentation = "1.13"
 codepage-437 = {version = "0.1", optional = true}
-rxing-one-d-proc-derive = {version = "0.9", path ="./crates/one-d-proc-derive", optional = true}
 num = "0.4"
 svg = {version = "0.18", optional = true}
 resvg = {version = "0.50", optional = true, default-features=false}
@@ -77,7 +75,7 @@ image_formats = [
 ]
 
 #/// Enable rayon-based parallelism inside imageproc operations (binarizers, filters).
-#/// Off by default; correctness is unaffected, this only speeds up image processing.
+#/// Enabled by default; correctness is unaffected, this only speeds up image processing.
 rayon = ["image", "imageproc/rayon"]
 
 #/// Enable barcode encoders
@@ -88,7 +86,8 @@ decoders = []
 
 #/// Leave out the character set tables (encoding_rs or encoding, and Cp437). UTF-8, UTF-16,
 #/// UTF-32, US-ASCII and ISO-8859-1 still work; every other set returns an error, and readers
-#/// pass text segments in those sets through as ISO-8859-1.
+#/// pass text segments in those sets through as ISO-8859-1. Has no effect when encoding_rs or
+#/// legacy_encoding is also enabled.
 no_character_set_support = []
 
 #/// Enable support for all barcode formats, this is a large amount of code, so it is optional.
@@ -114,7 +113,7 @@ qrcode = []
 datamatrix = []
 
 #//// Enable support for 1D barcodes
-oned = ["dep:rxing-one-d-proc-derive"]
+oned = []
 
 #//// Enable support for PDF417 barcodes
 pdf417 = []
@@ -127,10 +126,6 @@ encoding_rs = ["dep:encoding_rs", "dep:codepage-437"]
 
 #/// Enable legacy encoding (original behavior)
 legacy_encoding = ["dep:encoding", "dep:codepage-437"]
-
-#/// Allows the ability to force ISO/IED 18004 compliance.
-#/// Leave disabled unless specificially needed.
-allow_forced_iso_ied_18004_compliance = []
 
 #/// Enable support for writing SVG files
 svg_write = ["dep:svg"]
@@ -148,18 +143,13 @@ experimental_features = []
 serde = ["dep:serde"]
 
 #/// Adds otsu binarizer support using imageproc
-otsu_level = ["image"]
+otsu_level = ["image", "decoders"]
 
-#/// Adds "client" features do decode many common data formats found in barcodes
-client_support = ["dep:chrono", "dep:chrono-tz", "dep:fancy-regex", "dep:urlencoding", "dep:uriparse"]
-
-#/// For the `FilteredImageReader` if this feature is enabled it
-#/// will always reverse the order of pyramid scans
-reverse_pyramid_layers = []
+#/// Adds "client" features to decode many common data formats found in barcodes
+client_support = ["dep:chrono", "dep:chrono-tz", "dep:urlencoding", "dep:uriparse"]
 
 [workspace]
 members = [
-    "crates/one-d-proc-derive",
     "crates/cli"
 ]
 

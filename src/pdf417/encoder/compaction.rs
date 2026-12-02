@@ -16,9 +16,7 @@
 
 use crate::Exceptions;
 
-/**
- * Represents possible PDF417 barcode compaction types.
- */
+/// Represents possible PDF417 barcode compaction types.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Compaction {
     AUTO = 0,

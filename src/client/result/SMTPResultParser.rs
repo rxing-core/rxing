@@ -22,12 +22,10 @@ use crate::RXingResult;
 
 use super::{EmailAddressParsedRXingResult, ParsedClientResult, ResultParser};
 
-/**
- * <p>Parses an "smtp:" URI result, whose format is not standardized but appears to be like:
- * {@code smtp[:subject[:body]]}.</p>
- *
- * @author Sean Owen
- */
+/// Parses an "smtp:" URI result, whose format is not standardized but appears to be like:
+/// `smtp[:subject[:body]]`.
+///
+/// Author: Sean Owen
 pub fn parse(result: &RXingResult) -> Option<ParsedClientResult> {
     let rawText = ResultParser::getMassagedText(result);
     if !(rawText.starts_with("smtp:") || rawText.starts_with("SMTP:")) {

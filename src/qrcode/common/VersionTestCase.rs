@@ -19,9 +19,7 @@ use crate::{
     qrcode::common::{ErrorCorrectionLevel, Version},
 };
 
-/**
- * @author Sean Owen
- */
+/// Author: Sean Owen
 
 #[test]
 #[should_panic]

@@ -16,12 +16,10 @@
 
 use super::FinderPattern;
 
-/**
- * <p>Encapsulates information about finder patterns in an image, including the location of
- * the three finder patterns, and their estimated module size.</p>
- *
- * @author Sean Owen
- */
+/// Encapsulates information about finder patterns in an image, including the location of
+/// the three finder patterns, and their estimated module size.
+///
+/// Author: Sean Owen
 pub struct FinderPatternInfo {
     bottomLeft: FinderPattern,
     topLeft: FinderPattern,

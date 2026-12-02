@@ -23,9 +23,7 @@ use crate::{Exceptions, Point, point};
 
 use super::{BitMatrix, GridSampler, SamplerControl};
 
-/**
- * @author Sean Owen
- */
+/// Author: Sean Owen
 #[derive(Default)]
 pub struct DefaultGridSampler;
 
@@ -42,6 +40,15 @@ impl GridSampler for DefaultGridSampler {
         }
 
         for SamplerControl { p0, p1, transform } in controls {
+            if p0.x < 0.0
+                || p0.y < 0.0
+                || p1.x < p0.x
+                || p1.y < p0.y
+                || p1.x > dimensionX as f32
+                || p1.y > dimensionY as f32
+            {
+                return Err(Exceptions::NOT_FOUND);
+            }
             // Precheck the corners of every roi to bail out early if the grid is "obviously" not completely inside the image
             let isInside = |x: f32, y: f32| {
                 image.is_in(transform.transform_point(Point::centered(point(x, y))))
@@ -56,6 +63,8 @@ impl GridSampler for DefaultGridSampler {
             }
         }
 
+        let img_w = image.getWidth();
+        let img_h = image.getHeight();
         let mut bits = BitMatrix::new(dimensionX, dimensionY)?;
         for SamplerControl { p0, p1, transform } in controls {
             // for (auto&& [x0, x1, y0, y1, mod2Pix] : rois) {
@@ -65,17 +74,22 @@ impl GridSampler for DefaultGridSampler {
                     // for (int x = x0; x < x1; ++x) {
                     let p = transform.transform_point(Point::from((x, y)).centered()); //mod2Pix(centered(PointI{x, y}));
 
-                    if image.get_point(p) {
-                        bits.set(x as u32, y as u32);
-                    }
-
                     // Due to a "numerical instability" in the PerspectiveTransform generation/application it has been observed
                     // that even though all boundary grid points get projected inside the image, it can still happen that an
                     // inner grid points is not. See #563. A true perspective transformation cannot have this property.
                     // The following check takes 100% care of the issue and turned out to be less of a performance impact than feared.
                     // TODO: Check some mathematical/numercial property of mod2Pix to determine if it is a perspective transforation.
-                    if !image.is_in(p) {
+                    if !(p.x >= 0.0 && p.y >= 0.0) {
                         return Err(Exceptions::NOT_FOUND);
+                    }
+                    let px = p.x as u32;
+                    let py = p.y as u32;
+                    if px >= img_w || py >= img_h {
+                        return Err(Exceptions::NOT_FOUND);
+                    }
+
+                    if image.get(px, py) {
+                        bits.set(x as u32, y as u32);
                     }
                 }
             }

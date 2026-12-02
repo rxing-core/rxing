@@ -14,21 +14,20 @@
  * limitations under the License.
  */
 
-use super::OneDReader;
 use crate::common::Result;
 use crate::{BarcodeFormat, Exceptions};
-use rxing_one_d_proc_derive::{EANReader, OneDReader};
 
 use super::UPCEANReader;
 use super::oned_constants::upc_ean_shared::*;
+use super::upc_ean_reader::{L_PATTERN_TABLE, decode_digit};
 
-/**
- * <p>Implements decoding of the EAN-8 format.</p>
- *
- * @author Sean Owen
- */
-#[derive(OneDReader, EANReader, Default)]
+/// Implements decoding of the EAN-8 format.
+///
+/// Author: Sean Owen
+#[derive(Default)]
 pub struct EAN8Reader;
+
+crate::oned::impl_upcean_reader!(EAN8Reader);
 
 impl UPCEANReader for EAN8Reader {
     fn getBarcodeFormat(&self) -> crate::BarcodeFormat {
@@ -51,7 +50,7 @@ impl UPCEANReader for EAN8Reader {
 
         let mut x = 0;
         while x < 4 && rowOffset < end {
-            let bestMatch = self.decodeDigit(row, &mut counters, rowOffset, &L_PATTERNS)?;
+            let bestMatch = decode_digit(row, &mut counters, rowOffset, &L_PATTERN_TABLE)?;
             resultString
                 .push(char::from_u32('0' as u32 + bestMatch as u32).ok_or(Exceptions::PARSE)?);
 
@@ -65,7 +64,7 @@ impl UPCEANReader for EAN8Reader {
 
         let mut x = 0;
         while x < 4 && rowOffset < end {
-            let bestMatch = self.decodeDigit(row, &mut counters, rowOffset, &L_PATTERNS)?;
+            let bestMatch = decode_digit(row, &mut counters, rowOffset, &L_PATTERN_TABLE)?;
             resultString
                 .push(char::from_u32('0' as u32 + bestMatch as u32).ok_or(Exceptions::PARSE)?);
 

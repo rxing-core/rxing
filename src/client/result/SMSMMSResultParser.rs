@@ -14,21 +14,20 @@
  * limitations under the License.
  */
 
-/**
- * <p>Parses an "sms:" URI result, which specifies a number to SMS.
- * See <a href="http://tools.ietf.org/html/rfc5724"> RFC 5724</a> on this.</p>
- *
- * <p>This class supports "via" syntax for numbers, which is not part of the spec.
- * For example "+12125551212;via=+12124440101" may appear as a number.
- * It also supports a "subject" query parameter, which is not mentioned in the spec.
- * These are included since they were mentioned in earlier IETF drafts and might be
- * used.</p>
- *
- * <p>This actually also parses URIs starting with "mms:" and treats them all the same way,
- * and effectively converts them to an "sms:" URI for purposes of forwarding to the platform.</p>
- *
- * @author Sean Owen
- */
+//! Parses an "sms:" URI result, which specifies a number to SMS.
+//! See [RFC 5724](http://tools.ietf.org/html/rfc5724) on this.
+//!
+//! This class supports "via" syntax for numbers, which is not part of the spec.
+//! For example "+12125551212;via=+12124440101" may appear as a number.
+//! It also supports a "subject" query parameter, which is not mentioned in the spec.
+//! These are included since they were mentioned in earlier IETF drafts and might be
+//! used.
+//!
+//! This actually also parses URIs starting with "mms:" and treats them all the same way,
+//! and effectively converts them to an "sms:" URI for purposes of forwarding to the platform.
+//!
+//! Author: Sean Owen
+
 use crate::RXingResult;
 
 use super::{ParsedClientResult, ResultParser, SMSParsedRXingResult};
@@ -71,30 +70,11 @@ pub fn parse(result: &RXingResult) -> Option<ParsedClientResult> {
          &raw_text[4..4 + query_start.unwrap_or(0)]
     };
 
-    let mut last_comma: i32 = -1;
-    let mut comma: i32 = sms_uriwithout_query[(last_comma + 1) as usize..]
-        .find(',')
-        .unwrap_or(0) as i32;
     let mut numbers = Vec::with_capacity(1);
     let mut vias = Vec::with_capacity(1);
-    while comma > last_comma {
-        comma = sms_uriwithout_query[(last_comma + 1) as usize..]
-            .find(',')
-            .unwrap_or(0) as i32; //sms_uriwithout_query.indexOf(',', lastComma + 1);
-        let number_part =
-            &sms_uriwithout_query[(last_comma + 1) as usize..(last_comma + 1 + comma) as usize];
+    for number_part in sms_uriwithout_query.split(',') {
         add_number_via(&mut numbers, &mut vias, number_part);
-        last_comma = comma;
     }
-    add_number_via(
-        &mut numbers,
-        &mut vias,
-        &sms_uriwithout_query[(if last_comma > 0 {
-            last_comma + 1
-        } else {
-            last_comma
-        }) as usize..],
-    );
 
     Some(ParsedClientResult::SMSResult(
         SMSParsedRXingResult::with_arrays(numbers, vias, subject, body),

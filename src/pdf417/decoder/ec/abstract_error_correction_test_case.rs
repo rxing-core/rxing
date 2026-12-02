@@ -14,13 +14,11 @@
  * limitations under the License.
  */
 
+//! Author: Sean Owen
+
 use rand::RngExt;
 
 use crate::common::reedsolomon::ReedSolomonTestCase;
-
-/**
- * @author Sean Owen
- */
 
 pub fn corrupt(received: &mut [u32], howMany: u32, random: &mut rand::rngs::ThreadRng) {
     let mut pass: Vec<i32> = received.iter().map(|x| *x as i32).collect();

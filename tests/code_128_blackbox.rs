@@ -4,9 +4,7 @@ use rxing::{BarcodeFormat, MultiFormatReader};
 
 mod common;
 
-/**
- * @author Sean Owen
- */
+/// Author: Sean Owen
 #[cfg(feature = "image_formats")]
 #[test]
 fn code128_black_box1_test_case() {
@@ -23,9 +21,7 @@ fn code128_black_box1_test_case() {
     tester.test_black_box()
 }
 
-/**
- * @author dswitkin@google.com (Daniel Switkin)
- */
+/// Author: dswitkin@google.com (Daniel Switkin)
 #[cfg(feature = "image_formats")]
 #[test]
 fn code128_black_box2_test_case() {
@@ -42,9 +38,7 @@ fn code128_black_box2_test_case() {
     tester.test_black_box()
 }
 
-/**
- * @author Sean Owen
- */
+/// Author: Sean Owen
 #[cfg(feature = "image_formats")]
 #[test]
 fn code128_black_box3_test_case() {

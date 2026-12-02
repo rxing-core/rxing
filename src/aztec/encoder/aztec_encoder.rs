@@ -14,6 +14,10 @@
  * limitations under the License.
  */
 
+//! Generates Aztec 2D barcodes.
+//!
+//! Author: Rustam Abdullaev
+
 use crate::{
     common::{
         BitArray, BitFieldBaseType, BitMatrix, CharacterSet, Result,
@@ -23,12 +27,6 @@ use crate::{
 };
 
 use super::{AztecCode, HighLevelEncoder};
-
-/*
- * Generates Aztec 2D barcodes.
- *
- * @author Rustam Abdullaev
- */
 
 pub const DEFAULT_EC_PERCENT: u32 = 33; // default minimal percentage of error check words
 pub const DEFAULT_AZTEC_LAYERS: i32 = 0;
@@ -40,12 +38,13 @@ pub const WORD_SIZE: [u32; 33] = [
     12, 12, 12, 12, 12, 12, 12,
 ];
 
-/**
- * Encodes the given string content as an Aztec symbol (without ECI code)
- *
- * @param data input data string; must be encodable as ISO/IEC 8859-1 (Latin-1)
- * @return Aztec symbol matrix with metadata
- */
+/// Encodes the given string content as an Aztec symbol (without ECI code)
+///
+/// # Arguments
+///
+/// - `data`: input data string; must be encodable as ISO/IEC 8859-1 (Latin-1)
+///
+/// Returns the Aztec symbol matrix with metadata.
 pub fn encode_simple(data: &str) -> Result<AztecCode> {
     let Ok(bytes) = CharacterSet::ISO8859_1.encode_replace(data) else {
         return Err(Exceptions::illegal_argument_with(format!(
@@ -55,15 +54,16 @@ pub fn encode_simple(data: &str) -> Result<AztecCode> {
     encode_bytes_simple(&bytes)
 }
 
-/**
- * Encodes the given string content as an Aztec symbol (without ECI code)
- *
- * @param data input data string; must be encodable as ISO/IEC 8859-1 (Latin-1)
- * @param minECCPercent minimal percentage of error check words (According to ISO/IEC 24778:2008,
- *                      a minimum of 23% + 3 words is recommended)
- * @param userSpecifiedLayers if non-zero, a user-specified value for the number of layers
- * @return Aztec symbol matrix with metadata
- */
+/// Encodes the given string content as an Aztec symbol (without ECI code)
+///
+/// # Arguments
+///
+/// - `data`: input data string; must be encodable as ISO/IEC 8859-1 (Latin-1)
+/// - `minECCPercent`: minimal percentage of error check words (According to ISO/IEC 24778:2008,
+///   a minimum of 23% + 3 words is recommended)
+/// - `userSpecifiedLayers`: if non-zero, a user-specified value for the number of layers
+///
+/// Returns the Aztec symbol matrix with metadata.
 pub fn encode(data: &str, minECCPercent: u32, userSpecifiedLayers: i32) -> Result<AztecCode> {
     if let Ok(bytes) = CharacterSet::ISO8859_1.encode(data) {
         encode_bytes(&bytes, minECCPercent, userSpecifiedLayers)
@@ -74,18 +74,19 @@ pub fn encode(data: &str, minECCPercent: u32, userSpecifiedLayers: i32) -> Resul
     }
 }
 
-/**
- * Encodes the given string content as an Aztec symbol
- *
- * @param data input data string
- * @param minECCPercent minimal percentage of error check words (According to ISO/IEC 24778:2008,
- *                      a minimum of 23% + 3 words is recommended)
- * @param userSpecifiedLayers if non-zero, a user-specified value for the number of layers
- * @param charset character set in which to encode string using ECI; if null, no ECI code
- *                will be inserted, and the string must be encodable as ISO/IEC 8859-1
- *                (Latin-1), the default encoding of the symbol.
- * @return Aztec symbol matrix with metadata
- */
+/// Encodes the given string content as an Aztec symbol
+///
+/// # Arguments
+///
+/// - `data`: input data string
+/// - `minECCPercent`: minimal percentage of error check words (According to ISO/IEC 24778:2008,
+///   a minimum of 23% + 3 words is recommended)
+/// - `userSpecifiedLayers`: if non-zero, a user-specified value for the number of layers
+/// - `charset`: character set in which to encode string using ECI; if null, no ECI code will be
+///   inserted, and the string must be encodable as ISO/IEC 8859-1 (Latin-1), the default
+///   encoding of the symbol.
+///
+/// Returns the Aztec symbol matrix with metadata.
 pub fn encode_with_charset(
     data: &str,
     minECCPercent: u32,
@@ -96,30 +97,33 @@ pub fn encode_with_charset(
         encode_bytes_with_charset(&bytes, minECCPercent, userSpecifiedLayers, charset)
     } else {
         Err(Exceptions::illegal_argument_with(format!(
-            "'{data}' cannot be encoded as ISO_8859_1"
+            "'{data}' cannot be encoded as {}",
+            charset.get_charset_name()
         )))
     }
 }
 
-/**
- * Encodes the given binary content as an Aztec symbol (without ECI code)
- *
- * @param data input data string
- * @return Aztec symbol matrix with metadata
- */
+/// Encodes the given binary content as an Aztec symbol (without ECI code)
+///
+/// # Arguments
+///
+/// - `data`: input data string
+///
+/// Returns the Aztec symbol matrix with metadata.
 pub fn encode_bytes_simple(data: &[u8]) -> Result<AztecCode> {
     encode_bytes(data, DEFAULT_EC_PERCENT, DEFAULT_AZTEC_LAYERS)
 }
 
-/**
- * Encodes the given binary content as an Aztec symbol (without ECI code)
- *
- * @param data input data string
- * @param minECCPercent minimal percentage of error check words (According to ISO/IEC 24778:2008,
- *                      a minimum of 23% + 3 words is recommended)
- * @param userSpecifiedLayers if non-zero, a user-specified value for the number of layers
- * @return Aztec symbol matrix with metadata
- */
+/// Encodes the given binary content as an Aztec symbol (without ECI code)
+///
+/// # Arguments
+///
+/// - `data`: input data string
+/// - `minECCPercent`: minimal percentage of error check words (According to ISO/IEC 24778:2008,
+///   a minimum of 23% + 3 words is recommended)
+/// - `userSpecifiedLayers`: if non-zero, a user-specified value for the number of layers
+///
+/// Returns the Aztec symbol matrix with metadata.
 pub fn encode_bytes(
     data: &[u8],
     minECCPercent: u32,
@@ -133,17 +137,18 @@ pub fn encode_bytes(
     )
 }
 
-/**
- * Encodes the given binary content as an Aztec symbol
- *
- * @param data input data string
- * @param minECCPercent minimal percentage of error check words (According to ISO/IEC 24778:2008,
- *                      a minimum of 23% + 3 words is recommended)
- * @param userSpecifiedLayers if non-zero, a user-specified value for the number of layers
- * @param charset character set to mark using ECI; if null, no ECI code will be inserted, and the
- *                default encoding of ISO/IEC 8859-1 will be assuming by readers.
- * @return Aztec symbol matrix with metadata
- */
+/// Encodes the given binary content as an Aztec symbol
+///
+/// # Arguments
+///
+/// - `data`: input data string
+/// - `minECCPercent`: minimal percentage of error check words (According to ISO/IEC 24778:2008,
+///   a minimum of 23% + 3 words is recommended)
+/// - `userSpecifiedLayers`: if non-zero, a user-specified value for the number of layers
+/// - `charset`: character set to mark using ECI; if null, no ECI code will be inserted, and the
+///   default encoding of ISO/IEC 8859-1 will be assuming by readers.
+///
+/// Returns the Aztec symbol matrix with metadata.
 pub fn encode_bytes_with_charset(
     data: &[u8],
     min_eccpercent: u32,
@@ -154,8 +159,10 @@ pub fn encode_bytes_with_charset(
     let bits = HighLevelEncoder::with_charset(data.into(), charset).encode()?;
 
     // stuff bits and choose symbol size
-    let ecc_bits = bits.get_size() as u32 * min_eccpercent / 100 + 11;
-    let total_size_bits = bits.get_size() as u32 + ecc_bits;
+    let ecc_bits = ((bits.get_size() as u64).saturating_mul(min_eccpercent as u64) / 100)
+        .saturating_add(11)
+        .min(u32::MAX as u64) as u32;
+    let total_size_bits = (bits.get_size() as u32).saturating_add(ecc_bits);
     let mut compact;
     let mut layers: u32;
     let mut total_bits_in_layer_var;
@@ -163,7 +170,7 @@ pub fn encode_bytes_with_charset(
     let mut stuffed_bits;
     if user_specified_layers != DEFAULT_AZTEC_LAYERS {
         compact = user_specified_layers < 0;
-        layers = i32::abs(user_specified_layers) as u32;
+        layers = user_specified_layers.unsigned_abs();
         if layers
             > (if compact {
                 MAX_NB_BITS_COMPACT
@@ -372,6 +379,11 @@ pub fn generateModeMessage(
     layers: u32,
     messageSizeInWords: u32,
 ) -> Result<BitArray> {
+    if layers == 0 || messageSizeInWords == 0 {
+        return Err(Exceptions::illegal_argument_with(
+            "Aztec layers and messageSizeInWords must be at least 1",
+        ));
+    }
     let mut mode_message = BitArray::new();
     if compact {
         mode_message.appendBits(layers as BitFieldBaseType - 1, 2)?;

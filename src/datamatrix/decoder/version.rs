@@ -15,21 +15,19 @@
  */
 
 use core::fmt;
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
 
 use crate::Exceptions;
 use crate::common::Result;
 
-static VERSIONS: Lazy<Box<[Version]>> = Lazy::new(Version::buildVersions);
+static VERSIONS: LazyLock<Box<[Version]>> = LazyLock::new(Version::buildVersions);
 
 pub type VersionRef = &'static Version;
 
-/**
- * The Version object encapsulates attributes about a particular
- * size Data Matrix Code.
- *
- * @author bbrown@google.com (Brian Brown)
- */
+/// The Version object encapsulates attributes about a particular
+/// size Data Matrix Code.
+///
+/// Author: bbrown@google.com (Brian Brown)
 pub struct Version {
     versionNumber: u32,
     symbolSizeRows: u32,
@@ -93,14 +91,18 @@ impl Version {
         &self.ecBlocks
     }
 
-    /**
-     * <p>Deduces version information from Data Matrix dimensions.</p>
-     *
-     * @param numRows Number of rows in modules
-     * @param numColumns Number of columns in modules
-     * @return Version for a Data Matrix Code of those dimensions
-     * @throws FormatException if dimensions do correspond to a valid Data Matrix size
-     */
+    /// Deduces version information from Data Matrix dimensions.
+    ///
+    /// # Arguments
+    ///
+    /// - `numRows`: Number of rows in modules
+    /// - `numColumns`: Number of columns in modules
+    ///
+    /// Returns version for a Data Matrix Code of those dimensions.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::FORMAT` if dimensions do correspond to a valid Data Matrix size
     pub fn getVersionForDimensions(numRows: u32, numColumns: u32) -> Result<&'static Version> {
         if (numRows & 0x01) != 0 || (numColumns & 0x01) != 0 {
             return Err(Exceptions::FORMAT);
@@ -115,9 +117,7 @@ impl Version {
         Err(Exceptions::FORMAT)
     }
 
-    /**
-     * See ISO 16022:2006 5.5.1 Table 7
-     */
+    /// See ISO 16022:2006 5.5.1 Table 7
     fn buildVersions() -> Box<[Version]> {
         Box::new([
             Version::new(1, 10, 10, 8, 8, ECBlocks::new(5, ECB::new(1, 3))),
@@ -187,12 +187,10 @@ impl fmt::Display for Version {
     }
 }
 
-/**
- * <p>Encapsulates a set of error-correction blocks in one symbol version. Most versions will
- * use blocks of differing sizes within one version, so, this encapsulates the parameters for
- * each set of blocks. It also holds the number of error-correction codewords per block since it
- * will be the same across all blocks within one version.</p>
- */
+/// Encapsulates a set of error-correction blocks in one symbol version. Most versions will
+/// use blocks of differing sizes within one version, so, this encapsulates the parameters for
+/// each set of blocks. It also holds the number of error-correction codewords per block since it
+/// will be the same across all blocks within one version.
 pub struct ECBlocks {
     ecCodewords: u32,
     ecBlocks: Box<[ECB]>,
@@ -221,11 +219,9 @@ impl ECBlocks {
     }
 }
 
-/**
- * <p>Encapsulates the parameters for one error-correction block in one symbol version.
- * This includes the number of data codewords, and the number of times a block with these
- * parameters is used consecutively in the Data Matrix code version's format.</p>
- */
+/// Encapsulates the parameters for one error-correction block in one symbol version.
+/// This includes the number of data codewords, and the number of times a block with these
+/// parameters is used consecutively in the Data Matrix code version's format.
 pub struct ECB {
     count: u32,
     dataCodewords: u32,

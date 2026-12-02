@@ -14,6 +14,8 @@ mod QRDataMaskTest;
 
 mod QRBitMatrixParserTest;
 
+mod QRMaskedCodewordsTest;
+
 mod MQRDecoderTest;
 
 mod RMQRDecoderTest;

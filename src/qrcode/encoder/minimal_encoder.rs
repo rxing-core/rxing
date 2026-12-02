@@ -56,33 +56,32 @@ impl fmt::Display for VersionSize {
     }
 }
 
-/**
- * Encoder that encodes minimally
- *
- * Algorithm:
- *
- * The eleventh commandment was "Thou Shalt Compute" or "Thou Shalt Not Compute" - I forget which (Alan Perilis).
- *
- * This implementation computes. As an alternative, the QR-Code specification suggests heuristics like this one:
- *
- * If initial input data is in the exclusive subset of the Alphanumeric character set AND if there are less than
- * [6,7,8] characters followed by data from the remainder of the 8-bit byte character set, THEN select the 8-
- * bit byte mode ELSE select Alphanumeric mode;
- *
- * This is probably right for 99.99% of cases but there is at least this one counter example: The string "AAAAAAa"
- * encodes 2 bits smaller as ALPHANUMERIC(AAAAAA), BYTE(a) than by encoding it as BYTE(AAAAAAa).
- * Perhaps that is the only counter example but without having proof, it remains unclear.
- *
- * ECI switching:
- *
- * In multi language content the algorithm selects the most compact representation using ECI modes.
- * For example the most compact representation of the string "\u0150\u015C" (O-double-acute, S-circumflex) is
- * ECI(UTF-8), BYTE(\u0150\u015C) while prepending one or more times the same leading character as in
- * "\u0150\u0150\u015C", the most compact representation uses two ECIs so that the string is encoded as
- * ECI(ISO-8859-2), BYTE(\u0150\u0150), ECI(ISO-8859-3), BYTE(\u015C).
- *
- * @author Alex Geller
- */
+/// Encoder that encodes minimally
+///
+/// Algorithm:
+///
+/// The eleventh commandment was "Thou Shalt Compute" or "Thou Shalt Not Compute" - I forget which
+/// (Alan Perilis).
+///
+/// This implementation computes. As an alternative, the QR-Code specification suggests heuristics
+/// like this one:
+///  If initial input data is in the exclusive subset of the Alphanumeric character set AND if there
+/// are less than \[6,7,8\] characters followed by data from the remainder of the 8-bit byte
+/// character set, THEN select the 8- bit byte mode ELSE select Alphanumeric mode;
+///  This is probably right for 99.99% of cases but there is at least this one counter example: The
+/// string "AAAAAAa" encodes 2 bits smaller as ALPHANUMERIC(AAAAAA), BYTE(a) than by encoding it as
+/// BYTE(AAAAAAa). Perhaps that is the only counter example but without having proof, it remains
+/// unclear.
+///
+/// ECI switching:
+///  In multi language content the algorithm selects the most compact representation using ECI
+/// modes. For example the most compact representation of the string "\u0150\u015C" (O-double-acute,
+/// S-circumflex) is ECI(UTF-8), BYTE(\u0150\u015C) while prepending one or more times the same
+/// leading character as in "\u0150\u0150\u015C", the most compact representation uses two ECIs so
+/// that the string is encoded as ECI(ISO-8859-2), BYTE(\u0150\u0150), ECI(ISO-8859-3),
+/// BYTE(\u015C).
+///
+/// Author: Alex Geller
 pub struct MinimalEncoder {
     stringToEncode: Vec<String>,
     isGS1: bool,
@@ -91,18 +90,19 @@ pub struct MinimalEncoder {
 }
 
 impl MinimalEncoder {
-    /**
-     * Creates a MinimalEncoder
-     *
-     * @param stringToEncode The string to encode
-     * @param priorityCharset The preferred {@link Charset}. When the value of the argument is null, the algorithm
-     *   chooses charsets that leads to a minimal representation. Otherwise the algorithm will use the priority
-     *   charset to encode any character in the input that can be encoded by it if the charset is among the
-     *   supported charsets.
-     * @param isGS1 {@code true} if a FNC1 is to be prepended; {@code false} otherwise
-     * @param ecLevel The error correction level.
-     * @see RXingResultList#getVersion
-     */
+    /// Creates a MinimalEncoder
+    ///
+    /// # Arguments
+    ///
+    /// - `stringToEncode`: The string to encode
+    /// - `priorityCharset`: The preferred `Charset`. When the value of the argument is null, the
+    ///   algorithm chooses charsets that leads to a minimal representation. Otherwise the algorithm
+    ///   will use the priority charset to encode any character in the input that can be encoded by
+    ///   it if the charset is among the supported charsets.
+    /// - `isGS1`: `true` if a FNC1 is to be prepended; `false` otherwise
+    /// - `ecLevel`: The error correction level.
+    ///
+    /// See also: `RXingResultList#getVersion`
     pub fn new(
         stringToEncode: &str,
         priorityCharset: Option<CharacterSet>,
@@ -120,23 +120,23 @@ impl MinimalEncoder {
         }
     }
 
-    /**
-     * Encodes the string minimally
-     *
-     * @param stringToEncode The string to encode
-     * @param version The preferred {@link Version}. A minimal version is computed (see
-     *   {@link RXingResultList#getVersion method} when the value of the argument is null
-     * @param priorityCharset The preferred {@link Charset}. When the value of the argument is null, the algorithm
-     *   chooses charsets that leads to a minimal representation. Otherwise the algorithm will use the priority
-     *   charset to encode any character in the input that can be encoded by it if the charset is among the
-     *   supported charsets.
-     * @param isGS1 {@code true} if a FNC1 is to be prepended; {@code false} otherwise
-     * @param ecLevel The error correction level.
-     * @return An instance of {@code RXingResultList} representing the minimal solution.
-     * @see RXingResultList#getBits
-     * @see RXingResultList#getVersion
-     * @see RXingResultList#getSize
-     */
+    /// Encodes the string minimally
+    ///
+    /// # Arguments
+    ///
+    /// - `stringToEncode`: The string to encode
+    /// - `version`: The preferred `Version`. A minimal version is computed (see `method` when the
+    ///   value of the argument is null
+    /// - `priorityCharset`: The preferred `Charset`. When the value of the argument is null, the
+    ///   algorithm chooses charsets that leads to a minimal representation. Otherwise the algorithm
+    ///   will use the priority charset to encode any character in the input that can be encoded by
+    ///   it if the charset is among the supported charsets.
+    /// - `isGS1`: `true` if a FNC1 is to be prepended; `false` otherwise
+    /// - `ecLevel`: The error correction level.
+    ///
+    /// Returns an instance of `RXingResultList` representing the minimal solution.
+    ///
+    /// See also: `RXingResultList#getBits`, `RXingResultList#getVersion`, `RXingResultList#getSize`
     pub fn encode_with_details(
         stringToEncode: &str,
         version: Option<VersionRef>,
@@ -257,19 +257,25 @@ impl MinimalEncoder {
         position: usize,
         edge: Option<Arc<Edge>>,
     ) -> Result<()> {
-        let vertexIndex =
-            position + edge.as_ref().ok_or(Exceptions::FORMAT)?.characterLength as usize;
-        let modeEdges =
-            &mut edges[vertexIndex][edge.as_ref().ok_or(Exceptions::FORMAT)?.charsetEncoderIndex];
-        let modeOrdinal =
-            Self::getCompactedOrdinal(Some(edge.as_ref().ok_or(Exceptions::FORMAT)?.mode))?
-                as usize;
+        self.add_edge_into(edges, position, edge)
+    }
+
+    fn add_edge_into<T: EdgeTableMut + ?Sized>(
+        &self,
+        edges: &mut T,
+        position: usize,
+        edge: Option<Arc<Edge>>,
+    ) -> Result<()> {
+        let edge_ref = edge.as_ref().ok_or(Exceptions::FORMAT)?;
+        let vertexIndex = position + edge_ref.characterLength as usize;
+        let modeEdges = edges.mode_edges_mut(vertexIndex, edge_ref.charsetEncoderIndex);
+        let modeOrdinal = Self::getCompactedOrdinal(Some(edge_ref.mode))? as usize;
         if modeEdges[modeOrdinal].is_none()
             || modeEdges[modeOrdinal]
                 .as_ref()
                 .ok_or(Exceptions::FORMAT)?
                 .cachedTotalSize
-                > edge.as_ref().ok_or(Exceptions::FORMAT)?.cachedTotalSize
+                > edge_ref.cachedTotalSize
         {
             modeEdges[modeOrdinal] = edge;
         }
@@ -284,20 +290,28 @@ impl MinimalEncoder {
         from: usize,
         previous: Option<Arc<Edge>>,
     ) -> Result<()> {
+        self.add_edges_into(version, edges, from, previous)
+    }
+
+    fn add_edges_into<T: EdgeTableMut + ?Sized>(
+        &self,
+        version: VersionRef,
+        edges: &mut T,
+        from: usize,
+        previous: Option<Arc<Edge>>,
+    ) -> Result<()> {
         let mut start = 0;
         let mut end = self.encoders.len();
         let priorityEncoderIndex = self.encoders.getPriorityEncoderIndex();
-        if priorityEncoderIndex.is_some()
+        if let Some(pei) = priorityEncoderIndex
+            && let Some(first_str) = self.stringToEncode.get(from)
             && self
                 .encoders
-                .canEncode(
-                    &self.stringToEncode[from],
-                    priorityEncoderIndex.ok_or(Exceptions::FORMAT)?,
-                )
+                .canEncode(first_str, pei)
                 .ok_or(Exceptions::FORMAT)?
         {
-            start = priorityEncoderIndex.ok_or(Exceptions::FORMAT)?;
-            end = priorityEncoderIndex.ok_or(Exceptions::FORMAT)? + 1;
+            start = pei;
+            end = pei + 1;
         }
 
         for i in start..end {
@@ -311,7 +325,7 @@ impl MinimalEncoder {
                 )
                 .ok_or(Exceptions::FORMAT)?
             {
-                self.addEdge(
+                self.add_edge_into(
                     edges,
                     from,
                     Some(Arc::new(
@@ -322,8 +336,8 @@ impl MinimalEncoder {
                             1,
                             previous.clone(),
                             version,
-                            self.encoders.clone(),
-                            self.stringToEncode.clone(),
+                            &self.encoders,
+                            &self.stringToEncode,
                         )
                         .ok_or(Exceptions::WRITER)?,
                     )),
@@ -335,7 +349,7 @@ impl MinimalEncoder {
             &Mode::KANJI,
             self.stringToEncode.get(from).ok_or(Exceptions::FORMAT)?,
         ) {
-            self.addEdge(
+            self.add_edge_into(
                 edges,
                 from,
                 Some(Arc::new(
@@ -346,8 +360,8 @@ impl MinimalEncoder {
                         1,
                         previous.clone(),
                         version,
-                        self.encoders.clone(),
-                        self.stringToEncode.clone(),
+                        &self.encoders,
+                        &self.stringToEncode,
                     )
                     .ok_or(Exceptions::WRITER)?,
                 )),
@@ -361,7 +375,7 @@ impl MinimalEncoder {
                 .get(from)
                 .ok_or(Exceptions::INDEX_OUT_OF_BOUNDS)?,
         ) {
-            self.addEdge(
+            self.add_edge_into(
                 edges,
                 from,
                 Some(Arc::new(
@@ -383,8 +397,8 @@ impl MinimalEncoder {
                         },
                         previous.clone(),
                         version,
-                        self.encoders.clone(),
-                        self.stringToEncode.clone(),
+                        &self.encoders,
+                        &self.stringToEncode,
                     )
                     .ok_or(Exceptions::WRITER)?,
                 )),
@@ -397,7 +411,7 @@ impl MinimalEncoder {
                 .get(from)
                 .ok_or(Exceptions::INDEX_OUT_OF_BOUNDS)?,
         ) {
-            self.addEdge(
+            self.add_edge_into(
                 edges,
                 from,
                 Some(Arc::new(
@@ -428,8 +442,8 @@ impl MinimalEncoder {
                         },
                         previous,
                         version,
-                        self.encoders.clone(),
-                        self.stringToEncode.clone(),
+                        &self.encoders,
+                        &self.stringToEncode,
                     )
                     .ok_or(Exceptions::WRITER)?,
                 )),
@@ -556,17 +570,17 @@ impl MinimalEncoder {
         // a list of all edges that lead to it that have the same encoding and mode.
         // The lists are created lazily
 
-        // The last dimension in the array below encodes the 4 modes KANJI, ALPHANUMERIC, NUMERIC and BYTE via the
-        // function getCompactedOrdinal(Mode)
-        let mut edges = vec![vec![vec![None; 4]; self.encoders.len()]; inputLength + 1];
-        self.addEdges(version, &mut edges, 0, None)?;
+        // The last dimension in the table below encodes the 4 modes KANJI, ALPHANUMERIC, NUMERIC
+        // and BYTE via getCompactedOrdinal(Mode), packed into a single contiguous allocation.
+        let num_encoders = self.encoders.len();
+        let mut edges = EdgeTable::<4>::new(inputLength + 1, num_encoders);
+        self.add_edges_into(version, &mut edges, 0, None)?;
 
-        for i in 1..=inputLength {
-            for j in 0..self.encoders.len() {
+        for i in 1..inputLength {
+            for j in 0..num_encoders {
                 for k in 0..4 {
-                    if edges[i][j][k].is_some() && i < inputLength {
-                        let e = edges[i][j][k].clone();
-                        self.addEdges(version, &mut edges, i, e)?;
+                    if let Some(e) = edges.get(i, j)[k].clone() {
+                        self.add_edges_into(version, &mut edges, i, Some(e))?;
                     }
                 }
             }
@@ -574,9 +588,9 @@ impl MinimalEncoder {
         let mut minimalJ = None;
         let mut minimalK = None;
         let mut minimalSize = u32::MAX;
-        for j in 0..self.encoders.len() {
-            for k in 0..4 {
-                if let Some(edge) = &edges[inputLength][j][k]
+        for j in 0..num_encoders {
+            for (k, maybe_edge) in edges.get(inputLength, j).iter().enumerate() {
+                if let Some(edge) = maybe_edge
                     && edge.cachedTotalSize < minimalSize
                 {
                     minimalSize = edge.cachedTotalSize;
@@ -589,7 +603,7 @@ impl MinimalEncoder {
         if let Some((minJ, minK)) = minimalJ.zip(minimalK) {
             Ok(RXingResultList::new(
                 version,
-                edges[inputLength][minJ][minK]
+                edges.get(inputLength, minJ)[minK]
                     .as_ref()
                     .ok_or(Exceptions::WRITER)?
                     .clone(),
@@ -611,6 +625,43 @@ impl MinimalEncoder {
     }
 }
 
+trait EdgeTableMut {
+    fn mode_edges_mut(&mut self, vertex: usize, encoder: usize) -> &mut [Option<Arc<Edge>>];
+}
+
+impl EdgeTableMut for [Vec<Vec<Option<Arc<Edge>>>>] {
+    #[inline]
+    fn mode_edges_mut(&mut self, vertex: usize, encoder: usize) -> &mut [Option<Arc<Edge>>] {
+        &mut self[vertex][encoder]
+    }
+}
+
+struct EdgeTable<const MODES: usize> {
+    data: Vec<[Option<Arc<Edge>>; MODES]>,
+    num_encoders: usize,
+}
+
+impl<const MODES: usize> EdgeTable<MODES> {
+    fn new(num_vertices: usize, num_encoders: usize) -> Self {
+        Self {
+            data: vec![[const { None }; MODES]; num_vertices * num_encoders],
+            num_encoders,
+        }
+    }
+
+    #[inline]
+    fn get(&self, vertex: usize, encoder: usize) -> &[Option<Arc<Edge>>; MODES] {
+        &self.data[vertex * self.num_encoders + encoder]
+    }
+}
+
+impl<const MODES: usize> EdgeTableMut for EdgeTable<MODES> {
+    #[inline]
+    fn mode_edges_mut(&mut self, vertex: usize, encoder: usize) -> &mut [Option<Arc<Edge>>] {
+        &mut self.data[vertex * self.num_encoders + encoder]
+    }
+}
+
 pub struct Edge {
     pub mode: Mode,
     fromPosition: usize,
@@ -628,8 +679,8 @@ impl Edge {
         characterLength: u32,
         previous: Option<Arc<Edge>>,
         version: VersionRef,
-        encoders: ECIEncoderSet,
-        stringToEncode: Vec<String>,
+        encoders: &ECIEncoderSet,
+        stringToEncode: &[String],
     ) -> Option<Self> {
         let nci = if mode == Mode::BYTE || previous.is_none() {
             charsetEncoderIndex
@@ -650,9 +701,9 @@ impl Edge {
                     0
                 };
 
-                let needECI = mode == Mode::BYTE &&
-                          (previous.is_none() && nci != 0) || // at the beginning and charset is not ISO-8859-1
-                          (previous.is_some() && nci != previous.as_ref()?.charsetEncoderIndex);
+                let needECI = mode == Mode::BYTE
+                    && ((previous.is_none() && nci != 0) // at the beginning and charset is not ISO-8859-1
+                        || (previous.is_some() && nci != previous.as_ref()?.charsetEncoderIndex));
 
                 if previous.is_none() || mode != previous.as_ref()?.mode || needECI {
                     size += 4 + mode.getCharacterCountBits(version) as u32;
@@ -712,9 +763,11 @@ impl RXingResultList {
             length += loop_current.characterLength;
             let previous = current.as_ref()?.previous.clone();
 
-            let needECI = loop_current.mode == Mode::BYTE &&
-          (previous.is_none() && loop_current.charsetEncoderIndex != 0) || // at the beginning and charset is not ISO-8859-1
-          (previous.is_some() && loop_current.charsetEncoderIndex != previous.as_ref()?.charsetEncoderIndex);
+            let needECI = loop_current.mode == Mode::BYTE
+                && ((previous.is_none() && loop_current.charsetEncoderIndex != 0) // at the beginning and charset is not ISO-8859-1
+                    || (previous.is_some()
+                        && loop_current.charsetEncoderIndex
+                            != previous.as_ref()?.charsetEncoderIndex));
 
             if needECI {
                 containsECI = true;
@@ -747,14 +800,16 @@ impl RXingResultList {
             current = previous;
         }
 
-        // prepend FNC1 if needed. If the bits contain an ECI then the FNC1 must be preceeded by an ECI.
-        // If there is no ECI at the beginning then we put an ECI to the default charset (ISO-8859-1)
+        // prepend FNC1 if needed. If the bits contain an ECI then the FNC1 must be preceded by an ECI.
+        // If there is no ECI at the beginning then we put an ECI to the default charset (ISO-8859-1).
+        // Note: `list` is currently in reverse order (the first segment of the QR code is `list.last()`),
+        // and will be reversed below.
         if isGS1 {
-            if let Some(first) = list.first()
+            if let Some(first) = list.last()
                 && first.mode != Mode::ECI
                 && containsECI
             {
-                // prepend a default character set ECI
+                // prepend a default character set ECI (becomes first after reverse)
                 list.push(RXingResultNode::new(
                     Mode::ECI,
                     0,
@@ -766,29 +821,25 @@ impl RXingResultList {
                 ));
             }
 
-            if let Some(first) = list.first() {
-                // prepend or insert a FNC1_FIRST_POSITION after the ECI (if any)
-                if first.mode != Mode::ECI {
-                    //&& containsECI {
-                    list.insert(
-                        if first.mode != Mode::ECI {
-                            //first
-                            list.len()
-                        } else {
-                            //second
-                            list.len() - 1
-                        },
-                        RXingResultNode::new(
-                            Mode::FNC1_FIRST_POSITION,
-                            0,
-                            0,
-                            0,
-                            encoders,
-                            stringToEncode,
-                            version,
-                        ),
-                    );
-                }
+            if let Some(first) = list.last() {
+                // prepend FNC1_FIRST_POSITION, or insert it immediately after a leading ECI
+                let insert_pos = if first.mode != Mode::ECI {
+                    list.len()
+                } else {
+                    list.len() - 1
+                };
+                list.insert(
+                    insert_pos,
+                    RXingResultNode::new(
+                        Mode::FNC1_FIRST_POSITION,
+                        0,
+                        0,
+                        0,
+                        encoders,
+                        stringToEncode,
+                        version,
+                    ),
+                );
             }
         }
 
@@ -826,9 +877,7 @@ impl RXingResultList {
         Some(Self { list, version })
     }
 
-    /**
-     * returns the size in bits
-     */
+    /// returns the size in bits
     pub fn getSize(&self) -> u32 {
         self.getSizeLocal(self.version)
     }
@@ -843,9 +892,7 @@ impl RXingResultList {
         list.iter().fold(0, |acc, node| acc + node.getSize(version))
     }
 
-    /**
-     * appends the bits
-     */
+    /// appends the bits
     pub fn getBits(&self, bits: &mut BitArray) -> Result<()> {
         for resultNode in &self.list {
             resultNode.getBits(bits)?;
@@ -906,9 +953,7 @@ impl RXingResultNode {
         }
     }
 
-    /**
-     * returns the size in bits
-     */
+    /// returns the size in bits
     fn getSize(&self, version: &Version) -> u32 {
         let mut size = 4 + self.mode.getCharacterCountBits(version) as u32;
         match self.mode {
@@ -958,10 +1003,8 @@ impl RXingResultNode {
         size
     }
 
-    /**
-     * returns the length in characters according to the specification (differs from getCharacterLength() in BYTE mode
-     * for multi byte encoded characters)
-     */
+    /// returns the length in characters according to the specification (differs from
+    /// getCharacterLength() in BYTE mode for multi byte encoded characters)
     fn getCharacterCountIndicator(&self) -> u32 {
         if self.mode == Mode::BYTE {
             self.encoders
@@ -982,9 +1025,7 @@ impl RXingResultNode {
         }
     }
 
-    /**
-     * appends the bits
-     */
+    /// appends the bits
     fn getBits(&self, bits: &mut BitArray) -> Result<()> {
         bits.appendBits(self.mode.getBits() as BitFieldBaseType, 4)?;
         if self.characterLength > 0 {

@@ -14,29 +14,17 @@
  * limitations under the License.
  */
 
-use crate::{BarcodeFormat, EncodeHints, Exceptions, Writer, common::Result};
+use crate::{BarcodeFormat, Exceptions, Writer, common::Result};
 
 use super::EAN13Writer;
 
-/**
- * This object renders a UPC-A code as a {@link BitMatrix}.
- *
- * @author qwandor@google.com (Andrew Walbran)
- */
+/// This object renders a UPC-A code as a `BitMatrix`.
+///
+/// Author: qwandor@google.com (Andrew Walbran)
 #[derive(Default)]
 pub struct UPCAWriter(EAN13Writer);
 
 impl Writer for UPCAWriter {
-    fn encode(
-        &self,
-        contents: &str,
-        format: &crate::BarcodeFormat,
-        width: i32,
-        height: i32,
-    ) -> Result<crate::common::BitMatrix> {
-        self.encode_with_hints(contents, format, width, height, &EncodeHints::default())
-    }
-
     fn encode_with_hints(
         &self,
         contents: &str,
@@ -63,9 +51,7 @@ impl Writer for UPCAWriter {
 
 // private final EAN13Writer subWriter = new EAN13Writer();
 
-/**
- * @author qwandor@google.com (Andrew Walbran)
- */
+/// Author: qwandor@google.com (Andrew Walbran)
 #[cfg(test)]
 mod UPCAWriterTestCase {
     use crate::{BarcodeFormat, Writer, common::bit_matrix_test_case};

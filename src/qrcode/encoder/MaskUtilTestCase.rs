@@ -17,10 +17,8 @@
 use crate::common::cpp_essentials::ByteMatrix;
 use crate::qrcode::encoder::mask_util;
 
-/**
- * @author satorux@google.com (Satoru Takabayashi) - creator
- * @author mysen@google.com (Chris Mysen) - ported from C++
- */
+/// Authors: satorux@google.com (Satoru Takabayashi) - creator, mysen@google.com (Chris Mysen) -
+/// ported from C++
 
 #[test]
 fn testApplyMaskPenaltyRule1() {

@@ -18,9 +18,7 @@ use super::Version;
 
 use super::Mode;
 
-/**
- * @author Sean Owen
- */
+/// Author: Sean Owen
 
 #[test]
 fn testForBits() {

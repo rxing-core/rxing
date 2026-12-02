@@ -25,23 +25,11 @@ use super::encoder::{AztecCode, aztec_encoder};
 // make default 0 to match previous behavior
 const MARGINS_SIZE: u32 = 0;
 
-/**
- * Renders an Aztec code as a {@link BitMatrix}.
- */
+/// Renders an Aztec code as a `BitMatrix`.
 #[derive(Default)]
 pub struct AztecWriter;
 
 impl Writer for AztecWriter {
-    fn encode(
-        &self,
-        contents: &str,
-        format: &crate::BarcodeFormat,
-        width: i32,
-        height: i32,
-    ) -> Result<crate::common::BitMatrix> {
-        self.encode_with_hints(contents, format, width, height, &EncodeHints::default())
-    }
-
     fn encode_with_hints(
         &self,
         contents: &str,
@@ -72,6 +60,12 @@ impl Writer for AztecWriter {
         } else {
             MARGINS_SIZE
         };
+
+        if width < 0 || height < 0 {
+            return Err(Exceptions::illegal_argument_with(format!(
+                "Negative size is not allowed. Input: {width}x{height}"
+            )));
+        }
 
         encode(
             contents,
@@ -116,8 +110,15 @@ fn renderRXingResult(code: &AztecCode, width: u32, height: u32, margins: u32) ->
 
     let input_width = input.getWidth();
     let input_height = input.getHeight();
-    let padded_width = input_width + (margins * 2);
-    let padded_height = input_height + (margins * 2);
+    let margins2 = margins
+        .checked_mul(2)
+        .ok_or_else(|| Exceptions::illegal_argument_with("Margin overflow"))?;
+    let padded_width = input_width
+        .checked_add(margins2)
+        .ok_or_else(|| Exceptions::illegal_argument_with("Width overflow"))?;
+    let padded_height = input_height
+        .checked_add(margins2)
+        .ok_or_else(|| Exceptions::illegal_argument_with("Height overflow"))?;
     let output_width = width.max(padded_width);
     let output_height = height.max(padded_height);
 

@@ -19,9 +19,7 @@ use rxing::{BarcodeFormat, MultiFormatReader};
 
 mod common;
 
-/**
- * @author kevin.osullivan@sita.aero
- */
+/// Author: kevin.osullivan@sita.aero
 #[cfg(feature = "image_formats")]
 #[test]
 fn itfblack_box1_test_case() {
@@ -38,9 +36,7 @@ fn itfblack_box1_test_case() {
     tester.test_black_box();
 }
 
-/**
- * @author dswitkin@google.com (Daniel Switkin)
- */
+/// Author: dswitkin@google.com (Daniel Switkin)
 #[cfg(feature = "image_formats")]
 #[test]
 fn itfblack_box2_test_case() {

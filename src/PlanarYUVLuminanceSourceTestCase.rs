@@ -117,13 +117,8 @@ fn test_thumbnail() {
         false,
     )
     .unwrap();
-    let c_vec = vec![
-        ((0x00FF0000 << 8) + 0x00808080) as u8,
-        ((0x00FF0000 << 8) + 0x00818181) as u8,
-        ((0x00FF0000 << 8) + 0x00838383) as u8,
-        ((0x00FF0000 << 8) + 0x00808080) as u8,
-        ((0x00FF0000 << 8) + 0x007F7F7F) as u8,
-        ((0x00FF0000 << 8) + 0x007D7D7D) as u8,
+    let c_vec: Vec<u32> = vec![
+        0xFF808080, 0xFF818181, 0xFF838383, 0xFF808080, 0xFF7F7F7F, 0xFF7D7D7D,
     ];
     assert_eq!(c_vec, source.renderThumbnail());
 }

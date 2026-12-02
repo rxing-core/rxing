@@ -14,9 +14,7 @@
  * limitations under the License.
  */
 
-/**
- * Encapsulates the result of one test over a batch of black-box images.
- */
+/// Encapsulates the result of one test over a batch of black-box images.
 pub struct TestRXingResult {
     must_pass_count: u32,
     try_harder_count: u32,

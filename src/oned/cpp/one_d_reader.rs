@@ -29,15 +29,12 @@ pub struct ODReader<'a> {
 }
 
 impl ODReader<'_> {
-    /**
-     * We're going to examine rows from the middle outward, searching alternately above and below the
-     * middle, and farther out each time. rowStep is the number of rows between each successive
-     * attempt above and below the middle. So we'd scan row middle, then middle - rowStep, then
-     * middle + rowStep, then middle - (2 * rowStep), etc.
-     * rowStep is bigger as the image is taller, but is always at least 1. We've somewhat arbitrarily
-     * decided that moving up and down by about 1/16 of the image is pretty good; we try more of the
-     * image if "trying harder".
-     */
+    /// We're going to examine rows from the middle outward, searching alternately above and below
+    /// the middle, and farther out each time. rowStep is the number of rows between each successive
+    /// attempt above and below the middle. So we'd scan row middle, then middle - rowStep, then
+    /// middle + rowStep, then middle - (2 * rowStep), etc. rowStep is bigger as the image is
+    /// taller, but is always at least 1. We've somewhat arbitrarily decided that moving up and down
+    /// by about 1/16 of the image is pretty good; we try more of the image if "trying harder".
     #[allow(clippy::too_many_arguments)]
     pub fn DoDecode<B: Binarizer>(
         reader: &DXFilmEdgeReader,
@@ -394,13 +391,18 @@ impl ODReader<'_> {
             self.return_errors,
         );
         if ((maxSymbols == 0) || (resH.len()) < maxSymbols as usize) && self.try_rotate {
+            let remaining = if maxSymbols == 0 {
+                0
+            } else {
+                maxSymbols.saturating_sub(resH.len() as u32)
+            };
             let mut resV = Self::DoDecode(
                 &self.reader,
                 image,
                 self.try_harder,
                 true,
                 self.is_pure,
-                maxSymbols - resH.len() as u32,
+                remaining,
                 self.min_line_count,
                 self.return_errors,
             );
@@ -416,13 +418,6 @@ impl ODReader<'_> {
 }
 
 impl Reader for ODReader<'_> {
-    fn decode<B: crate::Binarizer>(
-        &mut self,
-        image: &mut crate::BinaryBitmap<B>,
-    ) -> crate::common::Result<crate::RXingResult> {
-        self.decode_with_hints(image, &DecodeHints::default())
-    }
-
     fn decode_with_hints<B: crate::Binarizer>(
         &mut self,
         image: &mut crate::BinaryBitmap<B>,

@@ -119,7 +119,17 @@ impl LuminanceSource for Luma8Source<'_> {
     }
 
     fn crop(&self, left: usize, top: usize, width: usize, height: usize) -> Result<Self> {
-        if left + width > self.get_width() || top + height > self.get_height() {
+        let right = left.checked_add(width).ok_or_else(|| {
+            crate::Exceptions::illegal_argument_with(
+                "Crop rectangle does not fit within image data.",
+            )
+        })?;
+        let bottom = top.checked_add(height).ok_or_else(|| {
+            crate::Exceptions::illegal_argument_with(
+                "Crop rectangle does not fit within image data.",
+            )
+        })?;
+        if right > self.get_width() || bottom > self.get_height() {
             return Err(crate::Exceptions::illegal_argument_with(
                 "Crop rectangle does not fit within image data.",
             ));
@@ -167,6 +177,9 @@ impl LuminanceSource for Luma8Source<'_> {
 }
 
 impl<'a> Luma8Source<'a> {
+    /// Creates a source that owns `source`: 8-bit grayscale pixels in row-major order. Returns
+    /// `Exceptions::ILLEGAL_ARGUMENT` if `source.len()` is not `width * height`. To borrow a buffer
+    /// instead, use [`new_with_slice`](Self::new_with_slice).
     pub fn new(source: Vec<u8>, width: u32, height: u32) -> Result<Self> {
         // checked_mul so the product can't silently wrap on 32-bit/wasm targets
         // (where usize is 32-bit) and accept a mismatched buffer.
@@ -201,11 +214,17 @@ impl<'a> Luma8Source<'a> {
         })
     }
 
+    /// Creates an all-black image (every value 0). Panics if a dimension does not fit in a `u32`.
     pub fn with_empty_image(width: usize, height: usize) -> Self {
+        let w = u32::try_from(width).expect("width exceeds u32::MAX");
+        let h = u32::try_from(height).expect("height exceeds u32::MAX");
+        let len = width
+            .checked_mul(height)
+            .expect("image dimensions overflow usize");
         Self {
-            data: LumaData::Shared(Arc::new(vec![0u8; width * height])),
+            data: LumaData::Shared(Arc::new(vec![0u8; len])),
             origin: (0, 0),
-            dimensions: (width as u32, height as u32),
+            dimensions: (w, h),
             row_stride: width,
             inverted: false,
         }

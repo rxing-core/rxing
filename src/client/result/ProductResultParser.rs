@@ -24,11 +24,9 @@ use crate::{BarcodeFormat, RXingResult};
 
 use super::{ParsedClientResult, ProductParsedRXingResult, ResultParser};
 
-/**
- * Parses strings of digits that represent a UPC code.
- *
- * @author dswitkin@google.com (Daniel Switkin)
- */
+/// Parses strings of digits that represent a UPC code.
+///
+/// Author: dswitkin@google.com (Daniel Switkin)
 pub fn parse(result: &RXingResult) -> Option<ParsedClientResult> {
     // Treat all UPC and EAN variants as UPCs, in the sense that they are all product barcodes.
 

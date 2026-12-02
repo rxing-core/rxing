@@ -18,9 +18,7 @@
 
 use super::{ParsedRXingResult, ParsedRXingResultType};
 
-/**
- * Represents a parsed result that encodes a Vehicle Identification Number (VIN).
- */
+/// Represents a parsed result that encodes a Vehicle Identification Number (VIN).
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct VINParsedRXingResult {
     vin: String,
@@ -62,6 +60,7 @@ impl ParsedRXingResult for VINParsedRXingResult {
     }
 }
 impl VINParsedRXingResult {
+    /// Creates a result. Parsing builds these for you; this is for custom parsers and tests.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         vin: String,
@@ -87,38 +86,51 @@ impl VINParsedRXingResult {
         }
     }
 
+    /// Returns the 17-character VIN, with any I, O and Q characters removed.
     pub fn getVIN(&self) -> &str {
         &self.vin
     }
 
+    /// Returns the world manufacturer identifier: characters 1 to 3.
     pub fn getWorldManufacturerID(&self) -> &str {
         &self.world_manufacturer_id
     }
 
+    /// Returns the vehicle descriptor section: characters 4 to 9, including the check digit.
     pub fn getVehicleDescriptorSection(&self) -> &str {
         &self.vehicle_descriptor_section
     }
 
+    /// Returns the vehicle identifier section: characters 10 to 17.
     pub fn getVehicleIdentifierSection(&self) -> &str {
         &self.vehicle_identifier_section
     }
 
+    /// Returns the ISO 3166 two-letter code of the manufacturer's country, such as `"US"`, `"DE"`
+    /// or `"JP"`, or an empty string if it is not recognized.
     pub fn getCountryCode(&self) -> &str {
         &self.country_code
     }
 
+    /// Returns the vehicle attributes: characters 4 to 8.
     pub fn getVehicleAttributes(&self) -> &str {
         &self.vehicle_attributes
     }
 
+    /// Returns the model year, from character 10. Year codes repeat every 30 years. For North
+    /// American VINs (manufacturer ID starting with 1 to 5), character 7 decides: a letter means
+    /// 2010 to 2039, a digit 1980 to 2009. For other VINs this is the latest year the code allows
+    /// that is no later than next year.
     pub fn getModelYear(&self) -> u32 {
         self.model_year
     }
 
+    /// Returns the assembly plant code: character 11.
     pub fn getPlantCode(&self) -> char {
         self.plant_code
     }
 
+    /// Returns the production sequence number: characters 12 to 17.
     pub fn getSequentialNumber(&self) -> &str {
         &self.sequential_number
     }

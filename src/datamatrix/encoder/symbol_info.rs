@@ -54,11 +54,9 @@ pub(super) const PROD_SYMBOLS: [SymbolInfo; 30] = [
     SymbolInfo::new_symbol_info_144(),
 ];
 
-/**
- * Symbol info table for DataMatrix.
- *
- * @version $Id$
- */
+/// Symbol info table for DataMatrix.
+///
+/// Version: $Id$
 pub struct SymbolInfo {
     rectangular: bool,
     dataCapacity: u32,
@@ -238,11 +236,11 @@ impl<'a> SymbolInfoLookup<'a> {
     pub const fn new() -> Self {
         Self(None)
     }
-    /**
-     * Overrides the symbol info set used by this class. Used for testing purposes.
-     *
-     * @param override the symbol info set to use
-     */
+    /// Overrides the symbol info set used by this class. Used for testing purposes.
+    ///
+    /// # Arguments
+    ///
+    /// - `override`: the symbol info set to use
     pub fn overrideSymbolSet(&mut self, override_symbols: &'a [SymbolInfo]) {
         self.0 = Some(override_symbols);
     }
@@ -291,11 +289,7 @@ impl<'a> SymbolInfoLookup<'a> {
         fail: bool,
         // alternate_symbols_chart: Option<&'a Vec<SymbolInfo>>,
     ) -> Result<Option<&'a SymbolInfo>> {
-        let symbol_search_chart: &[SymbolInfo] = if self.0.is_none() {
-            &PROD_SYMBOLS
-        } else {
-            self.0.as_ref().unwrap()
-        };
+        let symbol_search_chart: &'a [SymbolInfo] = self.0.unwrap_or(&PROD_SYMBOLS);
         for symbol in symbol_search_chart {
             // for (SymbolInfo symbol : symbols) {
             if shape == SymbolShapeHint::FORCE_SQUARE && symbol.rectangular {
@@ -339,9 +333,7 @@ mod tests {
     #[allow(dead_code)]
     const LOOKUP: SymbolInfoLookup = SymbolInfoLookup::new();
 
-    /**
-     * Tests the SymbolInfo class.
-     */
+    /// Tests the SymbolInfo class.
     #[test]
     fn testSymbolInfo() {
         let info = LOOKUP.lookup(3).expect("returns").expect("exists");

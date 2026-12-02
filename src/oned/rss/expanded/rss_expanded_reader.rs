@@ -27,11 +27,12 @@
 use crate::{
     BarcodeFormat, Binarizer, DecodeHints, Exceptions, RXingResult, RXingResultMetadataType,
     RXingResultMetadataValue, Reader,
-    common::{BitArray, Result},
+    common::{BitArray, PatternTable, Result},
     oned::{
-        OneDReader, record_pattern, record_pattern_in_reverse,
+        OneDReader, one_d_reader, record_pattern, record_pattern_in_reverse,
         rss::{
-            AbstractRSSReaderTrait, DataCharacter, DataCharacterTrait, FinderPattern, rss_utils,
+            AbstractRSSReaderTrait, DataCharacter, DataCharacterTrait, FinderPattern,
+            parse_finder_value, rss_utils,
         },
     },
 };
@@ -121,10 +122,8 @@ const FINDER_PATTERN_SEQUENCES: [&[u32]; 10] = [
     ],
 ];
 
-/**
- * @author Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
- * @author Eduardo Castillejo, University of Deusto (eduardo.castillejo@deusto.es)
- */
+/// Authors: Pablo Orduña, University of Deusto (pablo.orduna@deusto.es), Eduardo Castillejo,
+/// University of Deusto (eduardo.castillejo@deusto.es)
 #[derive(Default)]
 pub struct RSSExpandedReader {
     decodeFinderCounters: [u32; 4],
@@ -163,57 +162,12 @@ impl OneDReader for RSSExpandedReader {
     }
 }
 impl Reader for RSSExpandedReader {
-    fn decode<B: Binarizer>(&mut self, image: &mut crate::BinaryBitmap<B>) -> Result<RXingResult> {
-        self.decode_with_hints(image, &DecodeHints::default())
-    }
-
-    // Note that we don't try rotation without the try harder flag, even if rotation was supported.
     fn decode_with_hints<B: Binarizer>(
         &mut self,
         image: &mut crate::BinaryBitmap<B>,
         hints: &DecodeHints,
-    ) -> Result<crate::RXingResult> {
-        if let Ok(res) = self._do_decode(image, hints) {
-            Ok(res)
-        } else {
-            let tryHarder = hints.TryHarder.unwrap_or(false);
-            if tryHarder && image.is_rotate_supported() {
-                let mut rotatedImage = image.rotate_counter_clockwise();
-                let mut result = self._do_decode(&mut rotatedImage, hints)?;
-                // Record that we found it rotated 90 degrees CCW / 270 degrees CW
-                let metadata = result.getRXingResultMetadata();
-                let mut orientation = 270;
-                if metadata.contains_key(&RXingResultMetadataType::ORIENTATION) {
-                    // But if we found it reversed in doDecode(), add in that result here:
-                    orientation = (orientation
-                        + if let Some(crate::RXingResultMetadataValue::Orientation(or)) =
-                            metadata.get(&RXingResultMetadataType::ORIENTATION)
-                        {
-                            *or
-                        } else {
-                            0
-                        })
-                        % 360;
-                }
-                result.putMetadata(
-                    RXingResultMetadataType::ORIENTATION,
-                    RXingResultMetadataValue::Orientation(orientation),
-                );
-                // Update result points
-                let height = rotatedImage.get_height();
-
-                let total_points = result.getPoints().len();
-                let points = result.getPointsMut();
-                for point in points.iter_mut().take(total_points) {
-                    std::mem::swap(&mut point.x, &mut point.y);
-                    point.x = height as f32 - point.x - 1.0;
-                }
-
-                Ok(result)
-            } else {
-                Err(Exceptions::NOT_FOUND)
-            }
-        }
+    ) -> Result<RXingResult> {
+        crate::oned::decode_with_rotation(self, image, hints)
     }
 
     fn reset(&mut self) {
@@ -230,14 +184,14 @@ impl RSSExpandedReader {
     const EVEN_TOTAL_SUBSET: [u32; 5] = [4, 20, 52, 104, 204];
     const GSUM: [u32; 5] = [0, 348, 1388, 2948, 3988];
 
-    const FINDER_PATTERNS: [[u32; 4]; 6] = [
+    pub(crate) const FINDER_PATTERNS: PatternTable<4, 6> = PatternTable::new([
         [1, 8, 4, 1], // A
         [3, 6, 4, 1], // B
         [3, 4, 6, 1], // C
         [3, 2, 8, 1], // D
         [2, 6, 5, 1], // E
         [2, 2, 9, 1], // F
-    ];
+    ]);
 
     const WEIGHTS: [[u32; 8]; 23] = [
         [1, 3, 9, 27, 81, 32, 96, 77],
@@ -298,7 +252,7 @@ impl RSSExpandedReader {
         if tryStackedDecode {
             // When the image is 180-rotated, then rows are sorted in wrong direction.
             // Try twice with both the directions.
-            let ps = self.checkRows(false).or(self.checkRows(true));
+            let ps = self.checkRows(false).or_else(|| self.checkRows(true));
             if let Some(ps) = ps {
                 return Ok(ps);
             }
@@ -719,46 +673,29 @@ impl RSSExpandedReader {
             rowOffset += 1;
         }
 
-        let mut counterPosition = 0;
-        let mut patternStart = rowOffset;
-        for x in rowOffset..width as i32 {
-            // for (int x = rowOffset; x < width; x++) {
-            if row.get(x as usize) != isWhite {
-                counters[counterPosition] += 1;
-            } else {
-                if counterPosition == 3 {
-                    if searchingEvenPair {
-                        Self::reverseCounters(counters);
-                    }
-
-                    if Self::isFinderPattern(counters) {
-                        self.startEnd[0] = patternStart as u32;
-                        self.startEnd[1] = x as u32;
-                        return Ok(());
-                    }
-
-                    if searchingEvenPair {
-                        Self::reverseCounters(counters);
-                    }
-
-                    patternStart += (counters[0] + counters[1]) as i32;
-                    counters[0] = counters[2];
-                    counters[1] = counters[3];
-                    counters[2] = 0;
-                    counters[3] = 0;
-                    counterPosition -= 1;
-                } else {
-                    counterPosition += 1;
+        let [patternStart, x] = one_d_reader::find_pattern_in_row(
+            row,
+            rowOffset as usize,
+            isWhite,
+            counters,
+            |counters, patternStart, x| {
+                if searchingEvenPair {
+                    counters.reverse();
                 }
-                counters[counterPosition] = 1;
-                isWhite = !isWhite;
-            }
-        }
-        Err(Exceptions::NOT_FOUND)
-    }
 
-    fn reverseCounters<const N: usize>(counters: &mut [u32; N]) {
-        counters.reverse();
+                if Self::isFinderPattern(counters) {
+                    return Some([patternStart, x]);
+                }
+
+                if searchingEvenPair {
+                    counters.reverse();
+                }
+                None
+            },
+        )?;
+        self.startEnd[0] = patternStart as u32;
+        self.startEnd[1] = x as u32;
+        Ok(())
     }
 
     fn parseFoundFinderPattern(
@@ -801,7 +738,13 @@ impl RSSExpandedReader {
         // System.arraycopy(counters, 0, counters, 1, counters.length - 1);
 
         counters[0] = firstCounter as u32;
-        let value = Self::parseFinderValue(&counters, &Self::FINDER_PATTERNS).ok()?;
+        let value = parse_finder_value(
+            &counters,
+            &Self::FINDER_PATTERNS,
+            Self::MAX_INDIVIDUAL_VARIANCE,
+            Self::MAX_AVG_VARIANCE,
+        )
+        .ok()?;
 
         Some(FinderPattern::new(
             value,
@@ -998,6 +941,8 @@ impl RSSExpandedReader {
             if decrementEven {
                 return Err(Exceptions::NOT_FOUND);
             }
+            // Matches upstream ZXing's RSSExpandedReader (changing to evenRoundingErrors
+            // causes a false-positive stacked RSS Expanded misread on rss14-2/1.png).
             Self::increment(&mut self.evenCounts, &self.oddRoundingErrors);
         }
         if decrementEven {

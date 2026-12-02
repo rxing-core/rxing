@@ -16,12 +16,11 @@
 
 use crate::{Binarizer, BinaryBitmap, DecodeHints, RXingResult, common::Result};
 
-/**
- * Implementation of this interface attempt to read several barcodes from one image.
- *
- * @see com.google.zxing.Reader
- * @author Sean Owen
- */
+/// Implementation of this interface attempt to read several barcodes from one image.
+///
+/// See also: [`Reader`](crate::Reader)
+///
+/// Author: Sean Owen
 pub trait MultipleBarcodeReader {
     fn decode_multiple<B: Binarizer>(
         &mut self,

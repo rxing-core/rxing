@@ -17,9 +17,7 @@
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
-/**
- * @author Guenther Grau
- */
+/// Author: Guenther Grau
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Debug, PartialEq, Eq)]
 pub struct PDF417RXingResultMetadata {
@@ -55,11 +53,9 @@ impl Default for PDF417RXingResultMetadata {
 }
 
 impl PDF417RXingResultMetadata {
-    /**
-     * The Segment ID represents the segment of the whole file distributed over different symbols.
-     *
-     * @return File segment index
-     */
+    /// The Segment ID represents the segment of the whole file distributed over different symbols.
+    ///
+    /// Returns file segment index.
     pub fn getSegmentIndex(&self) -> usize {
         self.segmentIndex
     }
@@ -68,11 +64,9 @@ impl PDF417RXingResultMetadata {
         self.segmentIndex = segmentIndex;
     }
 
-    /**
-     * Is the same for each related PDF417 symbol
-     *
-     * @return File ID
-     */
+    /// Is the same for each related PDF417 symbol
+    ///
+    /// Returns file ID.
     pub fn getFileId(&self) -> &str {
         &self.fileId
     }
@@ -81,27 +75,25 @@ impl PDF417RXingResultMetadata {
         self.fileId = fileId;
     }
 
-    /**
-     * @return always null
-     * @deprecated use dedicated already parsed fields
-     */
+    /// **Deprecated:** use dedicated already parsed fields
+    ///
+    /// Returns always null.
     #[deprecated]
     pub fn getOptionalData(&self) -> &[u32] {
         &self.optionalData
     }
 
-    /**
-     * @param optionalData old optional data format as int array
-     * @deprecated parse and use new fields
-     */
+    /// **Deprecated:** parse and use new fields
+    ///
+    /// # Arguments
+    ///
+    /// - `optionalData`: old optional data format as int array
     #[deprecated]
     pub fn setOptionalData(&mut self, optionalData: Vec<u32>) {
         self.optionalData = optionalData;
     }
 
-    /**
-     * @return true if it is the last segment
-     */
+    /// Returns true if it is the last segment.
     pub fn isLastSegment(&self) -> bool {
         self.lastSegment
     }
@@ -110,9 +102,7 @@ impl PDF417RXingResultMetadata {
         self.lastSegment = lastSegment;
     }
 
-    /**
-     * @return count of segments, -1 if not set
-     */
+    /// Returns count of segments, -1 if not set.
     pub fn getSegmentCount(&self) -> isize {
         self.segmentCount
     }
@@ -137,11 +127,9 @@ impl PDF417RXingResultMetadata {
         self.addressee = addressee;
     }
 
-    /**
-     * Filename of the encoded file
-     *
-     * @return filename
-     */
+    /// Filename of the encoded file
+    ///
+    /// Returns filename.
     pub fn getFileName(&self) -> &str {
         &self.fileName
     }
@@ -150,11 +138,9 @@ impl PDF417RXingResultMetadata {
         self.fileName = fileName;
     }
 
-    /**
-     * filesize in bytes of the encoded file
-     *
-     * @return filesize in bytes, -1 if not set
-     */
+    /// filesize in bytes of the encoded file
+    ///
+    /// Returns filesize in bytes, -1 if not set.
     pub fn getFileSize(&self) -> i64 {
         self.fileSize
     }
@@ -163,11 +149,9 @@ impl PDF417RXingResultMetadata {
         self.fileSize = fileSize;
     }
 
-    /**
-     * 16-bit CRC checksum using CCITT-16
-     *
-     * @return crc checksum, -1 if not set
-     */
+    /// 16-bit CRC checksum using CCITT-16
+    ///
+    /// Returns crc checksum, -1 if not set.
     pub fn getChecksum(&self) -> i32 {
         self.checksum
     }
@@ -176,11 +160,9 @@ impl PDF417RXingResultMetadata {
         self.checksum = checksum;
     }
 
-    /**
-     * unix epock timestamp, elapsed seconds since 1970-01-01
-     *
-     * @return elapsed seconds, -1 if not set
-     */
+    /// unix epock timestamp, elapsed seconds since 1970-01-01
+    ///
+    /// Returns elapsed seconds, -1 if not set.
     pub fn getTimestamp(&self) -> i64 {
         self.timestamp
     }

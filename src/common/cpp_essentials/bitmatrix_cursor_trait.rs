@@ -2,12 +2,11 @@ use crate::{Point, common::BitMatrix};
 
 use super::{Direction, Value, util::opposite};
 
-/**
- * @brief The BitMatrixCursor represents a current position inside an image and current direction it can advance towards.
- *
- * The current position and direction is a PointT<T>. So depending on the type it can be used to traverse the image
- * in a Bresenham style (PointF) or in a discrete way (step only horizontal/vertical/diagonal (PointI)).
- */
+/// A current position inside an image, and the direction it can advance in.
+///
+/// The position and direction are each a `PointT<T>`. Depending on the type, the cursor can
+/// traverse the image Bresenham style (`PointF`) or in discrete steps that are only
+/// horizontal, vertical or diagonal (`PointI`).
 pub trait BitMatrixCursorTrait {
     // const BitMatrix* img;
 
@@ -85,13 +84,15 @@ pub trait BitMatrixCursorTrait {
     // 	return res;
     // }
 
-    /**
-     * @brief stepToEdge advances cursor to one step behind the next (or n-th) edge.
-     * @param nth number of edges to pass
-     * @param range max number of steps to take
-     * @param backup whether or not to backup one step so we land in front of the edge
-     * @return number of steps taken or 0 if moved outside of range/image
-     */
+    /// stepToEdge advances cursor to one step behind the next (or n-th) edge.
+    ///
+    /// # Arguments
+    ///
+    /// - `nth`: number of edges to pass
+    /// - `range`: max number of steps to take
+    /// - `backup`: whether or not to backup one step so we land in front of the edge
+    ///
+    /// Returns number of steps taken or 0 if moved outside of range/image.
     fn stepToEdge(&mut self, nth: Option<i32>, range: Option<i32>, backup: Option<bool>) -> i32;
     // fn stepToEdge(&self, int nth = 1, int range = 0, bool backup = false) -> i32
     // {

@@ -16,6 +16,7 @@
 
 //package com.google.zxing;
 
+#[cfg(feature = "pdf417")]
 use std::sync::Arc;
 
 #[cfg(feature = "pdf417")]
@@ -24,109 +25,89 @@ use crate::pdf417::PDF417RXingResultMetadata;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
-/**
- * Represents some type of metadata about the result of the decoding that the decoder
- * wishes to communicate back to the caller.
- *
- * @author Sean Owen
- */
+/// A kind of metadata about a decoded barcode, used as the key in
+/// [`RXingResult::getRXingResultMetadata`](crate::RXingResult::getRXingResultMetadata).
+///
+/// Each key is stored with the [`RXingResultMetadataValue`] variant of the same name, and a
+/// result only holds the keys its reader had something to say about.
+///
+/// Author: Sean Owen
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Eq, PartialEq, Hash, Debug, Clone)]
 pub enum RXingResultMetadataType {
-    /**
-     * Unspecified, application-specific metadata. Maps to an unspecified {@link Object}.
-     */
+    /// Application-specific metadata, as a `String`. Data Matrix uses it to pass on extra decoder
+    /// output.
     OTHER,
 
-    /**
-     * Denotes the likely approximate orientation of the barcode in the image. This value
-     * is given as degrees rotated clockwise from the normal, upright orientation.
-     * For example a 1D barcode which was found by reading top-to-bottom would be
-     * said to have orientation "90". This key maps to an {@link Integer} whose
-     * value is in the range [0,360).
-     */
+    /// Approximate orientation of the barcode in the image, in degrees clockwise from upright, in
+    /// the range 0 to 359. For example, a 1D barcode read top to bottom has orientation 90. Set by
+    /// the 1D, PDF417 and MaxiCode readers.
     ORIENTATION,
 
-    /**
-     * <p>2D barcode formats typically encode text, but allow for a sort of 'byte mode'
-     * which is sometimes used to encode binary data. While {@link RXingResult} makes available
-     * the complete raw bytes in the barcode for these formats, it does not offer the bytes
-     * from the byte segments alone.</p>
-     *
-     * <p>This maps to a {@link java.util.List} of byte arrays corresponding to the
-     * raw bytes in the byte segments in the barcode, in order.</p>
-     */
+    /// The raw bytes of each byte-mode segment, in order. 2D formats can carry binary data in byte
+    /// mode; [`RXingResult::getRawBytes`](crate::RXingResult::getRawBytes) gives all of the
+    /// symbol's bytes, while this gives the byte-mode segments alone.
     BYTE_SEGMENTS,
 
-    /**
-     * Error correction level used, if applicable. The value type depends on the
-     * format, but is typically a String.
-     */
+    /// The error correction level the symbol uses, as a string whose form depends on the format,
+    /// such as `"L"` to `"H"` for QR Code.
     ERROR_CORRECTION_LEVEL,
 
-    /**
-     * For some periodicals, indicates the issue number as an {@link Integer}.
-     */
+    /// For some periodicals, the issue number, from a 2-digit UPC/EAN extension.
     ISSUE_NUMBER,
 
-    /**
-     * For some products, indicates the suggested retail price in the barcode as a
-     * formatted {@link String}.
-     */
+    /// For some products, the suggested retail price, formatted with its currency symbol, from a
+    /// 5-digit UPC/EAN extension.
     SUGGESTED_PRICE,
 
-    /**
-     * For some products, the possible country of manufacture as a {@link String} denoting the
-     * ISO country code. Some map to multiple possible countries, like "US/CA".
-     */
+    /// For EAN-13 and UPC-A products, the likely country of manufacture as an ISO country code,
+    /// from the GS1 prefix. Some prefixes map to several countries, such as `"US/CA"`.
     POSSIBLE_COUNTRY,
 
-    /**
-     * For some products, the extension text
-     */
+    /// The text of a UPC/EAN 2- or 5-digit extension found next to the main barcode.
     UPC_EAN_EXTENSION,
 
-    /**
-     * PDF417-specific metadata
-     */
+    /// PDF417 Macro data, such as the segment index and file ID of a symbol that is one part of a
+    /// larger message. Requires the `pdf417` feature.
     #[cfg(feature = "pdf417")]
     PDF417_EXTRA_METADATA,
 
-    /**
-     * If the code format supports structured append and the current scanned code is part of one then the
-     * sequence number is given with it.
-     */
+    /// For a symbol that is one part of a structured append message, its position: the zero-based
+    /// index in the high 4 bits and the total count minus one in the low 4 bits.
     STRUCTURED_APPEND_SEQUENCE,
 
-    /**
-     * If the code format supports structured append and the current scanned code is part of one then the
-     * parity is given with it.
-     */
+    /// For a symbol that is one part of a structured append message, the parity value shared by
+    /// every part, used to check that they belong together.
     STRUCTURED_APPEND_PARITY,
 
-    /**
-     * Barcode Symbology Identifier.
-     * Note: According to the GS1 specification the identifier may have to replace a leading FNC1/GS character
-     * when prepending to the barcode content.
-     */
+    /// The AIM symbology identifier, such as `"]Q1"` for QR Code. Under the GS1 specification, it
+    /// may have to replace a leading FNC1 or GS character when prepended to the barcode content.
     SYMBOLOGY_IDENTIFIER,
 
+    /// `true` if the symbol was read mirrored (flipped). Set by the Data Matrix reader, only when
+    /// the symbol is mirrored.
     IS_MIRRORED,
 
+    /// What kind of content the symbol holds, when it is not plain text: `"GS1"` for GS1 data, or
+    /// `"UnknownECI"` when it uses an ECI that rxing does not recognize. Set by the Data Matrix
+    /// reader.
     CONTENT_TYPE,
 
+    /// `true` if the barcode was found in the inverted image (light bars on a dark background). Set
+    /// by `MultiFormatReader` when the
+    /// [`AlsoInverted`](crate::DecodeHints::AlsoInverted) hint is set.
     IS_INVERTED,
 
-    // In a filtered context, was the image "closed"
+    /// Set by [`FilteredImageReader`](crate::FilteredImageReader): `true` if the barcode was read
+    /// only after a morphological close of the image.
     FILTERED_CLOSED,
 
-    // In a filtered context, what was the final read resolution
+    /// Set by [`FilteredImageReader`](crate::FilteredImageReader): the `(width, height)` in pixels
+    /// of the rescaled copy of the image that decoded.
     FILTERED_RESOLUTION,
 
-    /**
-     * The symbol is a reader initialization (programming) symbol, meant to configure the
-     * reader rather than carry data for the application. Maps to a bool.
-     */
+    /// `true` if the symbol is a reader initialization (programming) symbol, meant to configure the
+    /// reader rather than carry data for the application. Set by the Aztec reader.
     READER_INIT,
 }
 
@@ -158,7 +139,7 @@ impl From<String> for RXingResultMetadataType {
             }
             "IS_MIRRORED" | "ISMIRRORED" => RXingResultMetadataType::IS_MIRRORED,
             "CONTENT_TYPE" | "CONTENTTYPE" => RXingResultMetadataType::CONTENT_TYPE,
-            "ISINVERTED" => RXingResultMetadataType::IS_INVERTED,
+            "IS_INVERTED" | "ISINVERTED" => RXingResultMetadataType::IS_INVERTED,
             "FILTERED_CLOSED" => RXingResultMetadataType::FILTERED_CLOSED,
             "FILTERED_RESOLUTION" => RXingResultMetadataType::FILTERED_RESOLUTION,
             "READER_INIT" | "READERINIT" => RXingResultMetadataType::READER_INIT,
@@ -167,96 +148,63 @@ impl From<String> for RXingResultMetadataType {
     }
 }
 
+/// The value of one piece of result metadata. Each variant goes with the
+/// [`RXingResultMetadataType`] key of the same name, which documents it.
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum RXingResultMetadataValue {
-    /**
-     * Unspecified, application-specific metadata. Maps to an unspecified {@link Object}.
-     */
+    /// The value for [`RXingResultMetadataType::OTHER`].
     OTHER(String),
 
-    /**
-     * Denotes the likely approximate orientation of the barcode in the image. This value
-     * is given as degrees rotated clockwise from the normal, upright orientation.
-     * For example a 1D barcode which was found by reading top-to-bottom would be
-     * said to have orientation "90". This key maps to an {@link Integer} whose
-     * value is in the range [0,360).
-     */
+    /// The value for [`RXingResultMetadataType::ORIENTATION`].
     Orientation(i32),
 
-    /**
-     * <p>2D barcode formats typically encode text, but allow for a sort of 'byte mode'
-     * which is sometimes used to encode binary data. While {@link RXingResult} makes available
-     * the complete raw bytes in the barcode for these formats, it does not offer the bytes
-     * from the byte segments alone.</p>
-     *
-     * <p>This maps to a {@link java.util.List} of byte arrays corresponding to the
-     * raw bytes in the byte segments in the barcode, in order.</p>
-     */
+    /// The value for [`RXingResultMetadataType::BYTE_SEGMENTS`].
     ByteSegments(Vec<Vec<u8>>),
 
-    /**
-     * Error correction level used, if applicable. The value type depends on the
-     * format, but is typically a String.
-     */
+    /// The value for [`RXingResultMetadataType::ERROR_CORRECTION_LEVEL`].
     ErrorCorrectionLevel(String),
 
-    /**
-     * For some periodicals, indicates the issue number as an {@link Integer}.
-     */
+    /// The value for [`RXingResultMetadataType::ISSUE_NUMBER`].
     IssueNumber(i32),
 
-    /**
-     * For some products, indicates the suggested retail price in the barcode as a
-     * formatted {@link String}.
-     */
+    /// The value for [`RXingResultMetadataType::SUGGESTED_PRICE`].
     SuggestedPrice(String),
 
-    /**
-     * For some products, the possible country of manufacture as a {@link String} denoting the
-     * ISO country code. Some map to multiple possible countries, like "US/CA".
-     */
+    /// The value for [`RXingResultMetadataType::POSSIBLE_COUNTRY`].
     PossibleCountry(String),
 
-    /**
-     * For some products, the extension text
-     */
+    /// The value for [`RXingResultMetadataType::UPC_EAN_EXTENSION`].
     UpcEanExtension(String),
 
-    /**
-     * PDF417-specific metadata
-     */
+    /// The value for [`RXingResultMetadataType::PDF417_EXTRA_METADATA`].
     #[cfg(feature = "pdf417")]
     Pdf417ExtraMetadata(Arc<PDF417RXingResultMetadata>),
 
-    /**
-     * If the code format supports structured append and the current scanned code is part of one then the
-     * sequence number is given with it.
-     */
+    /// The value for [`RXingResultMetadataType::STRUCTURED_APPEND_SEQUENCE`].
     StructuredAppendSequence(i32),
 
-    /**
-     * If the code format supports structured append and the current scanned code is part of one then the
-     * parity is given with it.
-     */
+    /// The value for [`RXingResultMetadataType::STRUCTURED_APPEND_PARITY`].
     StructuredAppendParity(i32),
 
-    /**
-     * Barcode Symbology Identifier.
-     * Note: According to the GS1 specification the identifier may have to replace a leading FNC1/GS character
-     * when prepending to the barcode content.
-     */
+    /// The value for [`RXingResultMetadataType::SYMBOLOGY_IDENTIFIER`].
     SymbologyIdentifier(String),
 
+    /// The value for [`RXingResultMetadataType::IS_MIRRORED`].
     IsMirrored(bool),
 
+    /// The value for [`RXingResultMetadataType::CONTENT_TYPE`].
     ContentType(String),
 
+    /// The value for [`RXingResultMetadataType::IS_INVERTED`].
     IsInverted(bool),
 
+    /// The value for [`RXingResultMetadataType::FILTERED_CLOSED`].
     FilteredClosed(bool),
 
+    /// The value for [`RXingResultMetadataType::FILTERED_RESOLUTION`].
     FilteredResolution((usize, usize)),
 
+    /// The value for [`RXingResultMetadataType::READER_INIT`].
     ReaderInit(bool),
 }

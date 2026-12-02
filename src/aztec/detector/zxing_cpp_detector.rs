@@ -40,39 +40,30 @@ pub fn locate_bullseye(image: &BitMatrix, seed: Point) -> Option<BullseyeMatch> 
 
     let range = (image.getWidth().min(image.getHeight()) / 2) as i32;
 
-    if let Some(m) = try_pattern::<11, 11>(
-        image,
-        seed,
-        range,
-        &FULL_BULLSEYE.into(),
-        FULL_NB_CENTER_LAYERS,
-        false,
-    ) {
+    if let Some(m) =
+        try_pattern::<_, _, FULL_NB_CENTER_LAYERS, false>(image, seed, range, &FULL_BULLSEYE)
+    {
         return Some(m);
     }
 
-    try_pattern::<7, 7>(
-        image,
-        seed,
-        range,
-        &COMPACT_BULLSEYE.into(),
-        COMPACT_NB_CENTER_LAYERS,
-        true,
-    )
+    try_pattern::<_, _, COMPACT_NB_CENTER_LAYERS, true>(image, seed, range, &COMPACT_BULLSEYE)
 }
 
-fn try_pattern<const LEN: usize, const SUM: usize>(
+fn try_pattern<
+    const LEN: usize,
+    const SUM: usize,
+    const NB_CENTER_LAYERS: u32,
+    const COMPACT: bool,
+>(
     image: &BitMatrix,
     seed: Point,
     range: i32,
-    pattern: &[PatternType; LEN],
-    nb_center_layers: u32,
-    compact: bool,
+    pattern: &FixedPattern<LEN, SUM>,
 ) -> Option<BullseyeMatch> {
-    let found = LocateConcentricPattern::<E2E, LEN, SUM>(image, pattern, seed, range)?;
+    let found = LocateConcentricPattern::<E2E, LEN, SUM>(image, pattern.as_array(), seed, range)?;
 
-    let module_size = found.size as f32 / LEN as f32;
-    let half_side = nb_center_layers as f32 * module_size;
+    let half_side_ratio: f32 = const { NB_CENTER_LAYERS as f32 / LEN as f32 };
+    let half_side = found.size as f32 * half_side_ratio;
     let center = found.p;
 
     let corners = Quadrilateral::new(
@@ -82,7 +73,10 @@ fn try_pattern<const LEN: usize, const SUM: usize>(
         point(center.x - half_side, center.y - half_side), // top left
     );
 
-    Some(BullseyeMatch { corners, compact })
+    Some(BullseyeMatch {
+        corners,
+        compact: COMPACT,
+    })
 }
 
 /// A candidate bullseye found by [`find_bullseye_candidates`]: its (approximate) center and the
@@ -217,6 +211,7 @@ fn locate_aztec_center(image: &BitMatrix, p: Point, spread: i32) -> Option<Bulls
 /// Scans the image row by row for Aztec center (bullseye) patterns, like zxing-cpp's
 /// `AZDetector`'s `FindFinderPatterns`.
 pub fn find_bullseye_candidates(image: &BitMatrix) -> Vec<BullseyeCandidate> {
+    const MAX_BULLSEYE_CANDIDATES: usize = 64;
     let mut res: Vec<BullseyeCandidate> = Vec::new();
     let (width, height) = (image.getWidth(), image.getHeight());
     if width < 15 || height < 15 {
@@ -276,6 +271,9 @@ pub fn find_bullseye_candidates(image: &BitMatrix) -> Vec<BullseyeCandidate> {
                         .any(|old| Point::distance(c.p, old.p) < old.size as f32 / 2.0)
                 {
                     res.push(c);
+                    if res.len() >= MAX_BULLSEYE_CANDIDATES {
+                        return res;
+                    }
                 }
             }
             x0 += runs[i] + runs[i + 1];
@@ -328,4 +326,46 @@ pub fn fitted_bullseye_corners(
     }
     res.push((false, corners(&inner, 7.0)));
     res
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An image tiled with Aztec bullseyes: concentric squares, dark at even ring distances from
+    /// the center module out to ring 4, with `module` pixels per module and one bullseye every
+    /// `period` modules, starting `offset` modules in from the top-left corner.
+    fn bullseye_tiling(size: u32, module: u32, period: u32, offset: u32) -> BitMatrix {
+        let mut image = BitMatrix::new(size, size).unwrap();
+        for y in 0..size {
+            for x in 0..size {
+                let tile = |v: u32| (v / module + period - offset) % period;
+                let (cx, cy) = (tile(x), tile(y));
+                if cx < 9 && cy < 9 {
+                    let ring = cx.abs_diff(4).max(cy.abs_diff(4));
+                    if ring % 2 == 0 {
+                        image.set(x, y);
+                    }
+                }
+            }
+        }
+        image
+    }
+
+    #[test]
+    fn single_bullseye_is_found() {
+        let image = bullseye_tiling(60, 3, 100, 3);
+        let candidates = find_bullseye_candidates(&image);
+        assert_eq!(candidates.len(), 1, "{candidates:?}");
+    }
+
+    // Each candidate costs up to three grid samples and Reed-Solomon decodes, twice per image
+    // (plain and mirrored), so an image full of bullseyes must not yield one candidate each.
+    #[test]
+    fn bullseye_flood_is_capped() {
+        // 1200 / (3 * 12) = 33 bullseyes per side, over a thousand in all.
+        let image = bullseye_tiling(1200, 3, 12, 0);
+        let candidates = find_bullseye_candidates(&image);
+        assert_eq!(candidates.len(), 64);
+    }
 }

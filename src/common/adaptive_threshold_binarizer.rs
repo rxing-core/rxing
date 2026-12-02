@@ -55,6 +55,9 @@ impl<LS: LuminanceSource> Binarizer for AdaptiveThresholdBinarizer<LS> {
     }
 
     fn get_black_row(&self, y: usize) -> Result<Cow<'_, BitArray>> {
+        if y >= self.get_height() {
+            return Err(Exceptions::index_out_of_bounds_with("row out of bounds"));
+        }
         let matrix = self.matrix.get_or_try_init(|| self.buildMatrix())?;
         Ok(Cow::Owned(matrix.getRow(y as u32)))
     }
@@ -67,6 +70,9 @@ impl<LS: LuminanceSource> Binarizer for AdaptiveThresholdBinarizer<LS> {
         match lt {
             super::LineOrientation::Row => self.get_black_row(l),
             super::LineOrientation::Column => {
+                if l >= self.get_width() {
+                    return Err(Exceptions::index_out_of_bounds_with("column out of bounds"));
+                }
                 let matrix = self.matrix.get_or_try_init(|| self.buildMatrix())?;
                 Ok(Cow::Owned(matrix.getCol(l as u32)))
             }
@@ -93,6 +99,9 @@ impl<LS: LuminanceSource> Binarizer for AdaptiveThresholdBinarizer<LS> {
     }
 
     fn get_black_row_from_matrix(&self, y: usize) -> Result<Cow<'_, BitArray>> {
+        if y >= self.get_height() {
+            return Err(Exceptions::index_out_of_bounds_with("row out of bounds"));
+        }
         if let Some(matrix) = self.matrix.get() {
             Ok(Cow::Owned(matrix.getRow(y as u32)))
         } else {

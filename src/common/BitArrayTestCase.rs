@@ -212,12 +212,18 @@ fn test_get_array() {
     if BIT_FIELD_BASE_BITS == 64 {
         assert_eq!(
             ints,
-            &[9223372036854775809_usize.try_into().unwrap_or_default()]
+            &[
+                crate::common::BitFieldBaseType::try_from(9223372036854775809_usize)
+                    .unwrap_or_default()
+            ]
         )
     } else if BIT_FIELD_BASE_BITS == 128 {
         assert_eq!(
             ints,
-            &[9223372036854775809_u128.try_into().unwrap_or_default()]
+            &[
+                crate::common::BitFieldBaseType::try_from(9223372036854775809_u128)
+                    .unwrap_or_default()
+            ]
         )
     } else {
         assert_eq!(1, ints[0]);

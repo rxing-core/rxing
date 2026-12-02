@@ -29,9 +29,7 @@ use rxing::{BarcodeFormat, MultiFormatReader};
 
 mod common;
 
-/**
- * A test of {@link RSSExpandedReader} against a fixed test set of images.
- */
+/// A test of `RSSExpandedReader` against a fixed test set of images.
 #[cfg(feature = "image_formats")]
 #[test]
 fn rssexpanded_black_box1_test_case() {
@@ -48,9 +46,7 @@ fn rssexpanded_black_box1_test_case() {
     tester.test_black_box()
 }
 
-/**
- * A test of {@link RSSExpandedReader} against a fixed test set of images.
- */
+/// A test of `RSSExpandedReader` against a fixed test set of images.
 #[cfg(feature = "image_formats")]
 #[test]
 fn rssexpanded_black_box2_test_case() {
@@ -67,9 +63,7 @@ fn rssexpanded_black_box2_test_case() {
     tester.test_black_box()
 }
 
-/**
- * A test of {@link RSSExpandedReader} against a fixed test set of images.
- */
+/// A test of `RSSExpandedReader` against a fixed test set of images.
 #[cfg(feature = "image_formats")]
 #[test]
 fn rssexpanded_black_box3_test_case() {
@@ -86,10 +80,8 @@ fn rssexpanded_black_box3_test_case() {
     tester.test_black_box()
 }
 
-/**
- * A test of {@link RSSExpandedReader} against a fixed test set of images including
- * stacked RSS barcodes.
- */
+/// A test of `RSSExpandedReader` against a fixed test set of images including
+/// stacked RSS barcodes.
 #[cfg(feature = "image_formats")]
 #[test]
 fn rssexpanded_stacked_black_box1_test_case() {
@@ -106,10 +98,8 @@ fn rssexpanded_stacked_black_box1_test_case() {
     tester.test_black_box()
 }
 
-/**
- * A test of {@link RSSExpandedReader} against a fixed test set of images including
- * stacked RSS barcodes.
- */
+/// A test of `RSSExpandedReader` against a fixed test set of images including
+/// stacked RSS barcodes.
 #[cfg(feature = "image_formats")]
 #[test]
 fn rssexpanded_stacked_black_box2_test_case() {

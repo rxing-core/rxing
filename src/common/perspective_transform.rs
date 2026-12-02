@@ -22,13 +22,11 @@ use crate::{Exceptions, Point, common::Result, point};
 
 use super::Quadrilateral;
 
-/**
- * <p>This class implements a perspective transform in two dimensions. Given four source and four
- * destination points, it will compute the transformation implied between them. The code is based
- * directly upon section 3.4.2 of George Wolberg's "Digital Image Warping"; see pages 54-56.</p>
- *
- * @author Sean Owen
- */
+/// This class implements a perspective transform in two dimensions. Given four source and four
+/// destination points, it will compute the transformation implied between them. The code is based
+/// directly upon section 3.4.2 of George Wolberg's "Digital Image Warping"; see pages 54-56.
+///
+/// Author: Sean Owen
 #[derive(Debug, Copy, Clone, PartialEq, Default)]
 pub struct PerspectiveTransform {
     a11: f32,
@@ -172,7 +170,15 @@ impl PerspectiveTransform {
     }
 
     pub const fn isValid(&self) -> bool {
-        !self.a33.is_nan()
+        self.a11.is_finite()
+            && self.a12.is_finite()
+            && self.a13.is_finite()
+            && self.a21.is_finite()
+            && self.a22.is_finite()
+            && self.a23.is_finite()
+            && self.a31.is_finite()
+            && self.a32.is_finite()
+            && self.a33.is_finite()
     }
 }
 

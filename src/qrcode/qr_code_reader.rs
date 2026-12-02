@@ -26,11 +26,11 @@ use super::{
     detector::Detector,
 };
 
-/**
- * This implementation can detect and decode QR Codes in an image.
- *
- * @author Sean Owen
- */
+/// This implementation can detect and decode QR Codes in an image. It is the port of ZXing's Java
+/// reader and reads QR Code only; [`QrReader`](crate::qrcode::cpp_port::QrReader) also reads
+/// Micro QR Code and rMQR, and handles more difficult images.
+///
+/// Author: Sean Owen
 #[derive(Default)]
 pub struct QRCodeReader;
 // pub struct QRCodeReader;  {
@@ -39,18 +39,6 @@ pub struct QRCodeReader;
 // }
 
 impl Reader for QRCodeReader {
-    /**
-     * Locates and decodes a QR code in an image.
-     *
-     * @return a String representing the content encoded by the QR code
-     * @throws NotFoundException if a QR code cannot be found
-     * @throws FormatException if a QR code cannot be decoded
-     * @throws ChecksumException if error correction fails
-     */
-    fn decode<B: Binarizer>(&mut self, image: &mut crate::BinaryBitmap<B>) -> Result<RXingResult> {
-        self.decode_with_hints(image, &DecodeHints::default())
-    }
-
     fn decode_with_hints<B: Binarizer>(
         &mut self,
         image: &mut crate::BinaryBitmap<B>,
@@ -75,12 +63,10 @@ impl QRCodeReader {
         Self {}
     }
 
-    /**
-     * This method detects a code in a "pure" image -- that is, pure monochrome image
-     * which contains only an unrotated, unskewed, image of a code, with some white border
-     * around it. This is a specialized method that works exceptionally fast in this special
-     * case.
-     */
+    /// This method detects a code in a "pure" image -- that is, pure monochrome image
+    /// which contains only an unrotated, unskewed, image of a code, with some white border
+    /// around it. This is a specialized method that works exceptionally fast in this special
+    /// case.
     fn extractPureBits(image: &BitMatrix) -> Result<BitMatrix> {
         let leftTopBlack = image.getTopLeftOnBit();
         let rightBottomBlack = image.getBottomRightOnBit();

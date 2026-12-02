@@ -18,21 +18,20 @@ use crate::common::Result;
 use crate::oned::telepen_common;
 use crate::{BarcodeFormat, EncodeHints, Exceptions};
 use regex::Regex;
-use rxing_one_d_proc_derive::OneDWriter;
 
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
 
 use super::OneDimensionalCodeWriter;
 
-static RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"^01|10$|01*0|00|1").unwrap());
+static RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^01|10$|01*0|00|1").unwrap());
 
-/**
- * This class renders Telepen as {@code boolean[]}.
- *
- * @author Chris Wood
- */
-#[derive(OneDWriter, Default)]
+/// This class renders Telepen as `boolean[]`.
+///
+/// Author: Chris Wood
+#[derive(Default)]
 pub struct TelepenWriter;
+
+crate::oned::impl_oned_writer!(TelepenWriter);
 
 impl OneDimensionalCodeWriter for TelepenWriter {
     fn encode_oned(&self, contents: &str) -> Result<Vec<bool>> {
@@ -201,9 +200,7 @@ impl TelepenWriter {
     }
 }
 
-/**
- * @author Chris Wood
- */
+/// Author: Chris Wood
 #[cfg(test)]
 mod TelepenWriterTestCase {
 

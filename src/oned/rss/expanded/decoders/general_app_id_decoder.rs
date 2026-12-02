@@ -34,10 +34,8 @@ use super::{
     DecodedObject, field_parser,
 };
 
-/**
- * @author Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
- * @author Eduardo Castillejo, University of Deusto (eduardo.castillejo@deusto.es)
- */
+/// Authors: Pablo Orduña, University of Deusto (pablo.orduna@deusto.es), Eduardo Castillejo,
+/// University of Deusto (eduardo.castillejo@deusto.es)
 pub struct GeneralAppIdDecoder<'a> {
     information: &'a BitArray,
     current: CurrentParsingState, //= new CurrentParsingState();
@@ -51,6 +49,10 @@ impl<'a> GeneralAppIdDecoder<'_> {
             current: CurrentParsingState::new(),
             buffer: String::new(),
         }
+    }
+
+    pub(crate) const fn get_information(&self) -> &BitArray {
+        self.information
     }
 
     pub fn decodeAllCodes(&mut self, buff: String, initialPosition: usize) -> Result<String> {

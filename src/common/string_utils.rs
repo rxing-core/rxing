@@ -14,16 +14,13 @@
  * limitations under the License.
  */
 
+//! Common string-related functions.
+//!
+//! Authors: Sean Owen, Alex Dupre
+
 use crate::DecodeHints;
 
 use super::CharacterSet;
-
-/*
- * Common string-related functions.
- *
- * @author Sean Owen
- * @author Alex Dupre
- */
 
 // const PLATFORM_DEFAULT_ENCODING: &dyn Encoding = encoding::all::UTF_8;
 // const SHIFT_JIS_CHARSET: &dyn Encoding =
@@ -36,13 +33,13 @@ use super::CharacterSet;
 
 pub const SHIFT_JIS_CHARSET: CharacterSet = CharacterSet::Shift_JIS;
 
-/**
- * @param bytes bytes encoding a string, whose encoding should be guessed
- * @param hints decode hints if applicable
- * @return name of guessed encoding; at the moment will only guess one of:
- *  "SJIS", "UTF8", "ISO8859_1", or the platform default encoding if none
- *  of these can possibly be correct
- */
+/// # Arguments
+///
+/// - `bytes`: bytes encoding a string, whose encoding should be guessed
+/// - `hints`: decode hints if applicable
+///
+/// Returns name of guessed encoding; at the moment will only guess one of: "SJIS", "UTF8",
+/// "ISO8859_1", or the platform default encoding if none of these can possibly be correct.
 pub fn guessEncoding(bytes: &[u8], hints: &DecodeHints) -> Option<&'static str> {
     let c = guessCharset(bytes, hints)?;
     if c == CharacterSet::Shift_JIS {
@@ -56,15 +53,15 @@ pub fn guessEncoding(bytes: &[u8], hints: &DecodeHints) -> Option<&'static str> 
     }
 }
 
-/**
- * @param bytes bytes encoding a string, whose encoding should be guessed
- * @param hints decode hints if applicable
- * @return Charset of guessed encoding: the {@code CharacterSet} hint if given; else
- *  UTF-16 if the bytes start with its byte order mark; else UTF-8 if they are valid UTF-8
- *  with at least one multi-byte character; else Shift_JIS if they are valid Shift_JIS with
- *  a byte in 0x80-0x9F, 3 half-width katakana in a row or 3 double-byte characters in a row;
- *  else ISO-8859-1
- */
+/// # Arguments
+///
+/// - `bytes`: bytes encoding a string, whose encoding should be guessed
+/// - `hints`: decode hints if applicable
+///
+/// Returns charset of guessed encoding: the `CharacterSet` hint if given; else UTF-16 if the bytes
+/// start with its byte order mark; else UTF-8 if they are valid UTF-8 with at least one multi-byte
+/// character; else Shift_JIS if they are valid Shift_JIS with a byte in 0x80-0x9F, 3 half-width
+/// katakana in a row or 3 double-byte characters in a row; else ISO-8859-1.
 pub fn guessCharset(bytes: &[u8], hints: &DecodeHints) -> Option<CharacterSet> {
     if let Some(cs_name) = &hints.CharacterSet {
         return CharacterSet::get_character_set_by_name(cs_name);

@@ -19,9 +19,7 @@ use rxing::MultiFormatReader;
 
 mod common;
 
-/**
- * @author bbrown@google.com (Brian Brown)
- */
+/// Author: bbrown@google.com (Brian Brown)
 #[cfg(feature = "image_formats")]
 #[test]
 fn data_matrix_black_box1_test_case() {
@@ -39,9 +37,7 @@ fn data_matrix_black_box1_test_case() {
     tester.test_black_box();
 }
 
-/**
- * @author dswitkin@google.com (Daniel Switkin)
- */
+/// Author: dswitkin@google.com (Daniel Switkin)
 #[cfg(feature = "image_formats")]
 #[test]
 fn data_matrix_black_box2_test_case() {
@@ -59,9 +55,7 @@ fn data_matrix_black_box2_test_case() {
     tester.test_black_box();
 }
 
-/**
- * @author gitlost
- */
+/// Author: gitlost
 #[cfg(feature = "image_formats")]
 #[test]
 fn data_matrix_black_box3_test_case() {

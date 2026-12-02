@@ -1,3 +1,5 @@
+//! Author: Rustam Abdullaev
+
 use rand::RngExt;
 
 use super::{GenericGFRef, ReedSolomonDecoder, ReedSolomonEncoder};
@@ -26,9 +28,6 @@ use super::{GenericGFRef, ReedSolomonDecoder, ReedSolomonEncoder};
 // import java.util.BitSet;
 // import java.util.Random;
 
-/**
- * @author Rustam Abdullaev
- */
 //public final class ReedSolomonTestCase extends Assert {
 
 const DECODER_RANDOM_TEST_ITERATIONS: i32 = 3;

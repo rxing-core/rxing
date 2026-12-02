@@ -24,12 +24,10 @@ use crate::RXingResult;
 
 use super::{CalendarParsedRXingResult, ParsedClientResult, ResultParser, VCardResultParser};
 
-/**
- * Partially implements the iCalendar format's "VEVENT" format for specifying a
- * calendar event. See RFC 2445. This supports SUMMARY, LOCATION, GEO, DTSTART and DTEND fields.
- *
- * @author Sean Owen
- */
+/// Partially implements the iCalendar format's "VEVENT" format for specifying a
+/// calendar event. See RFC 2445. This supports SUMMARY, LOCATION, GEO, DTSTART and DTEND fields.
+///
+/// Author: Sean Owen
 pub fn parse(result: &RXingResult) -> Option<ParsedClientResult> {
     let rawText = ResultParser::getMassagedText(result);
     if !rawText.contains("BEGIN:VEVENT") {
@@ -144,30 +142,10 @@ fn matchSingleVCardPrefixedField(prefix: &str, rawText: &str) -> String {
 
 fn matchVCardPrefixedField(prefix: &str, rawText: &str) -> Vec<String> {
     if let Some(values) = VCardResultParser::matchVCardPrefixedField(prefix, rawText, true, false) {
-        if values.is_empty() {
-            Vec::new()
-        } else {
-            let size = values.len();
-            let mut result = vec![String::default(); size]; //new String[size];
-            for (i, res) in result.iter_mut().enumerate().take(size) {
-                // for i in 0..size {
-                // for (int i = 0; i < size; i++) {
-                res.clone_from(values.get(i).unwrap().first().unwrap());
-            }
-            result
-        }
+        values.into_iter().filter_map(|mut v| v.pop()).collect()
     } else {
         Vec::new()
     }
-    // if values == null || values.isEmpty() {
-    //   return null;
-    // }
-    // int size = values.size();
-    // String[] result = new String[size];
-    // for (int i = 0; i < size; i++) {
-    //   result[i] = values.get(i).get(0);
-    // }
-    // return result;
 }
 
 fn stripMailto(s: &str) -> String {

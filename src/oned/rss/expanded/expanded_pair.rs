@@ -28,9 +28,7 @@ use std::fmt::Display;
 
 use crate::oned::rss::{DataCharacter, FinderPattern};
 
-/**
- * @author Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
- */
+/// Author: Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
 #[derive(PartialEq, Eq, Hash, Clone)]
 pub struct ExpandedPair {
     leftChar: Option<DataCharacter>,

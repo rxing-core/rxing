@@ -7,22 +7,26 @@ use serde::{Deserialize, Serialize};
 
 use crate::ResultPoint;
 
-/**
- * <p>Encapsulates a point of interest in an image containing a barcode. Typically, this
- * would be the location of a finder pattern or the corner of the barcode, for example.</p>
- *
- * @author Sean Owen
- */
+/// Encapsulates a point of interest in an image containing a barcode. Typically, this
+/// would be the location of a finder pattern or the corner of the barcode, for example.
+///
+/// Author: Sean Owen
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Debug, Clone, Copy, Default, Hash, PartialEq, PartialOrd)]
 pub struct PointT<T> {
+    /// Horizontal coordinate, increasing to the right.
     pub x: T,
+    /// Vertical coordinate, increasing downward.
     pub y: T,
 }
 
+/// A point with `f32` coordinates.
 pub type PointF = PointT<f32>;
+/// A point with `i32` coordinates. Converting from [`PointF`] rounds down.
 pub type PointI = PointT<i32>;
+/// A point with `u32` coordinates. Converting from [`PointF`] rounds down.
 pub type PointU = PointT<u32>;
+/// The point type used in results: pixel coordinates as `f32`.
 pub type Point = PointF;
 
 impl From<Point> for PointI {
@@ -62,16 +66,20 @@ impl From<PointU> for Point {
 }
 
 impl PointF {
+    /// Returns `true` if either coordinate is negative.
+    #[inline(always)]
     pub fn isNegative(&self) -> bool {
         self.x < 0.0 || self.y < 0.0
     }
 
+    /// Returns `true` if either coordinate is NaN.
+    #[inline(always)]
     pub fn isNAN(&self) -> bool {
         self.x.is_nan() || self.y.is_nan()
     }
 }
 
-/** An alias for `Point::new`. */
+/// An alias for `Point::new`.
 #[inline]
 pub const fn point<T>(x: T, y: T) -> PointT<T>
 where
@@ -79,6 +87,7 @@ where
 {
     PointT::new(x, y)
 }
+/// Creates a [`Point`] from integer coordinates.
 #[inline]
 pub fn point_i<T: Into<i64>>(x: T, y: T) -> Point {
     Point::new(x.into() as f32, y.into() as f32)
@@ -90,9 +99,11 @@ impl<T> PointT<T>
 where
     T: Copy,
 {
+    /// Creates a point from its coordinates.
     pub const fn new(x: T, y: T) -> PointT<T> {
         PointT { x, y }
     }
+    /// Creates a point with both coordinates set to `x`.
     pub const fn with_single(x: T) -> Self {
         Self { x, y: x }
     }
@@ -128,7 +139,7 @@ where
     }
 }
 
-/** This impl is temporary and is there to ease refactoring. */
+/// This impl is temporary and is there to ease refactoring.
 impl<T> ResultPoint for PointT<T>
 where
     T: Into<f32> + Copy,
@@ -285,10 +296,12 @@ where
     T: std::ops::Mul<Output = T> + std::ops::Sub<Output = T> + num::traits::real::Real,
     PointT<T>: std::ops::Div<T, Output = PointT<T>>,
 {
+    /// The dot product of this point and `p`, treated as vectors.
     pub fn dot(self, p: Self) -> T {
         self.x * p.x + self.y * p.y
     }
 
+    /// The z component of the cross product of this point and `p`, treated as vectors.
     pub fn cross(self, p: Self) -> T {
         self.x * p.y - p.x * self.y
     }
@@ -309,23 +322,29 @@ where
         // f32::max(self.x.abs(), self.y.abs())
     }
 
+    /// The squared Euclidean distance to `p`. Cheaper than [`distance`](Self::distance) when
+    /// only comparing distances.
     pub fn squaredDistance(self, p: Self) -> T {
         let diff = self - p;
         diff.x * diff.x + diff.y * diff.y
     }
 
+    /// The Euclidean distance to `p`.
     pub fn distance(self, p: Self) -> T {
         (self - p).length()
     }
 
+    /// The point with the absolute value of each coordinate.
     pub fn abs(self) -> Self {
         Self::new(self.x.abs(), self.y.abs())
     }
 
+    /// Calls `f` with the two coordinates and returns its result.
     pub fn fold<U, F: Fn(T, T) -> U>(self, f: F) -> U {
         f(self.x, self.y)
     }
 
+    /// The point halfway between this point and `p`.
     pub fn middle(self, p: Self) -> Self
     where
         T: From<u8>,
@@ -333,14 +352,19 @@ where
         (self + p) / 2.into()
     }
 
+    /// This vector scaled to length 1. A zero vector gives NaN coordinates.
     pub fn normalized(self) -> Self {
         self / Self::length(self)
     }
 
+    /// This vector scaled so its larger coordinate is 1 in absolute value: one step along it
+    /// moves by exactly one pixel on the main axis, as in Bresenham's line algorithm.
     pub fn bresenhamDirection(self) -> Self {
         self / Self::maxAbsComponent(self)
     }
 
+    /// This vector with the smaller coordinate (in absolute value) set to zero, leaving only the
+    /// main axis of its direction.
     pub fn mainDirection(self) -> Self
     where
         T: From<u8>,
@@ -352,6 +376,7 @@ where
         }
     }
 
+    /// The point with each coordinate rounded to the nearest whole number.
     pub fn round(self) -> Self {
         Self {
             x: self.x.round(),
@@ -370,6 +395,7 @@ where
         PointT::new(self.x.floor().into() + 0.5, self.y.floor().into() + 0.5)
     }
 
+    /// The point with each coordinate rounded down.
     pub fn floor(self) -> Self {
         Self {
             x: self.x.floor(),
@@ -377,9 +403,7 @@ where
         }
     }
 
-    /**
-     * Returns the z component of the cross product between vectors BC and BA.
-     */
+    /// Returns the z component of the cross product between vectors BC and BA.
     pub fn crossProductZ(a: PointT<T>, b: PointT<T>, c: PointT<T>) -> T {
         ((c.x - b.x) * (a.y - b.y)) - ((c.y - b.y) * (a.x - b.x))
     }

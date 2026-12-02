@@ -19,9 +19,7 @@ use rxing::{BarcodeFormat, MultiFormatReader};
 
 mod common;
 
-/**
- * @author Sean Owen
- */
+/// Author: Sean Owen
 #[cfg(feature = "image_formats")]
 #[test]
 fn ean8_black_box1_test_case() {

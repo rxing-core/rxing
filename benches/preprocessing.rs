@@ -63,10 +63,10 @@ fn binarizers(c: &mut Criterion) {
                     } else {
                         mid.saturating_sub(offset)
                     };
-                    if y < h {
-                        if let Ok(row) = bin.get_black_row(y) {
-                            count += row.get_size();
-                        }
+                    if y < h
+                        && let Ok(row) = bin.get_black_row(y)
+                    {
+                        count += row.get_size();
                     }
                 }
                 count

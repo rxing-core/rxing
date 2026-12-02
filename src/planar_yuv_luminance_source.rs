@@ -133,16 +133,14 @@ use crate::{Exceptions, LuminanceSource};
 
 const THUMBNAIL_SCALE_FACTOR: usize = 2;
 
-/**
- * This object extends LuminanceSource around an array of YUV data returned from the camera driver,
- * with the option to crop to a rectangle within the full data. This can be used to exclude
- * superfluous pixels around the perimeter and speed up decoding.
- *
- * It works for any pixel format where the Y channel is planar and appears first, including
- * YCbCr_420_SP and YCbCr_422_SP.
- *
- * @author dswitkin@google.com (Daniel Switkin)
- */
+/// This object extends LuminanceSource around an array of YUV data returned from the camera driver,
+/// with the option to crop to a rectangle within the full data. This can be used to exclude
+/// superfluous pixels around the perimeter and speed up decoding.
+///
+/// It works for any pixel format where the Y channel is planar and appears first, including
+/// YCbCr_420_SP and YCbCr_422_SP.
+///
+/// Author: dswitkin@google.com (Daniel Switkin)
 #[derive(Debug, Clone)]
 pub struct PlanarYUVLuminanceSource {
     yuv_data: Box<[u8]>,
@@ -156,6 +154,13 @@ pub struct PlanarYUVLuminanceSource {
 }
 
 impl PlanarYUVLuminanceSource {
+    /// Creates a source from a planar YUV image, such as a camera preview frame, using only its Y
+    /// (luminance) plane: the first `data_width * data_height` bytes of `yuv_data`.
+    ///
+    /// The source covers the rectangle at (`left`, `top`) of size `width` by `height`. With
+    /// `reverse_horizontal`, that rectangle is mirrored left to right; with `inverted`, the
+    /// luminance is inverted. Returns `Exceptions::ILLEGAL_ARGUMENT` if the rectangle does not fit
+    /// or `yuv_data` is too short.
     #[allow(clippy::too_many_arguments)]
     pub fn new_with_all(
         yuv_data: Vec<u8>,
@@ -168,9 +173,23 @@ impl PlanarYUVLuminanceSource {
         reverse_horizontal: bool,
         inverted: bool,
     ) -> Result<Self> {
-        if left + width > data_width || top + height > data_height {
+        let right = left.checked_add(width).ok_or_else(|| {
+            Exceptions::illegal_argument_with("Crop rectangle does not fit within image data.")
+        })?;
+        let bottom = top.checked_add(height).ok_or_else(|| {
+            Exceptions::illegal_argument_with("Crop rectangle does not fit within image data.")
+        })?;
+        if right > data_width || bottom > data_height {
             return Err(Exceptions::illegal_argument_with(
                 "Crop rectangle does not fit within image data.",
+            ));
+        }
+        let required_len = data_width.checked_mul(data_height).ok_or_else(|| {
+            Exceptions::illegal_argument_with("Image dimensions overflow buffer size.")
+        })?;
+        if yuv_data.len() < required_len {
+            return Err(Exceptions::illegal_argument_with(
+                "YUV buffer is smaller than data_width * data_height.",
             ));
         }
 
@@ -192,7 +211,11 @@ impl PlanarYUVLuminanceSource {
         Ok(new_s)
     }
 
-    pub fn renderThumbnail(&self) -> Vec<u8> {
+    /// Returns a grayscale thumbnail at half the width and height, taking every other pixel, as
+    /// opaque ARGB pixels (`0xFFRRGGBB` with equal red, green and blue) in row-major order. Its
+    /// size is [`getThumbnailWidth`](Self::getThumbnailWidth) by
+    /// [`getThumbnailHeight`](Self::getThumbnailHeight).
+    pub fn renderThumbnail(&self) -> Vec<u32> {
         let width = self.get_width() / THUMBNAIL_SCALE_FACTOR;
         let height = self.get_height() / THUMBNAIL_SCALE_FACTOR;
         let mut pixels = vec![0; width * height];
@@ -203,28 +226,27 @@ impl PlanarYUVLuminanceSource {
             let output_offset = y * width;
             for x in 0..width {
                 let grey = yuv[input_offset + x * THUMBNAIL_SCALE_FACTOR];
-                pixels[output_offset + x] = (0xFF000000 | (grey as u32 * 0x00010101)) as u8;
+                pixels[output_offset + x] = 0xFF000000 | (grey as u32 * 0x00010101);
             }
             input_offset += self.data_width * THUMBNAIL_SCALE_FACTOR;
         }
         pixels
     }
 
-    /**
-     * @return width of image from {@link #renderThumbnail()}
-     */
+    /// Returns width of image from `renderThumbnail()`.
     pub fn getThumbnailWidth(&self) -> usize {
         self.get_width() / THUMBNAIL_SCALE_FACTOR
     }
 
-    /**
-     * @return height of image from {@link #renderThumbnail()}
-     */
+    /// Returns height of image from `renderThumbnail()`.
     pub fn getThumbnailHeight(&self) -> usize {
         self.get_height() / THUMBNAIL_SCALE_FACTOR
     }
 
     fn reverseHorizontal(&mut self, width: usize, height: usize) {
+        if width < 2 || height == 0 {
+            return;
+        }
         let mut rowStart = self.top * self.data_width + self.left;
         for _y in 0..height {
             let middle = rowStart + width / 2;
@@ -244,8 +266,6 @@ impl LuminanceSource for PlanarYUVLuminanceSource {
 
     fn get_row(&self, y: usize) -> Option<Cow<'_, [u8]>> {
         if y >= self.get_height() {
-            // //throw new IllegalArgumentException("Requested row is outside the image: " + y);
-            // panic!("Requested row is outside the image: {y}");
             return None;
         }
         let width = self.get_width();
@@ -261,8 +281,16 @@ impl LuminanceSource for PlanarYUVLuminanceSource {
         }
     }
 
-    fn get_column(&self, _x: usize) -> Cow<'_, [u8]> {
-        unimplemented!()
+    fn get_column(&self, x: usize) -> Cow<'_, [u8]> {
+        if x >= self.width {
+            return Cow::Owned(Vec::new());
+        }
+        let mut col = Vec::with_capacity(self.height);
+        for y in 0..self.height {
+            let val = self.yuv_data[(y + self.top) * self.data_width + self.left + x];
+            col.push(if self.invert { 255 - val } else { val });
+        }
+        Cow::Owned(col)
     }
 
     fn get_matrix(&self) -> Cow<'_, [u8]> {
@@ -272,11 +300,10 @@ impl LuminanceSource for PlanarYUVLuminanceSource {
         // If the caller asks for the entire underlying image, save the copy and give them the
         // original data. The docs specifically warn that result.length must be ignored.
         if width == self.data_width && height == self.data_height {
-            let mut v = self.yuv_data.to_vec();
             if self.invert {
-                v = self.invert_block_of_bytes(v);
+                return Cow::Owned(self.invert_block_of_bytes(self.yuv_data.to_vec()));
             }
-            return Cow::Owned(v);
+            return Cow::Borrowed(&self.yuv_data);
         }
 
         let area = width * height;
@@ -316,7 +343,17 @@ impl LuminanceSource for PlanarYUVLuminanceSource {
     }
 
     fn crop(&self, left: usize, top: usize, width: usize, height: usize) -> Result<Self> {
-        if left + width > self.get_width() || top + height > self.get_height() {
+        let right = left.checked_add(width).ok_or_else(|| {
+            crate::Exceptions::illegal_argument_with(
+                "Crop rectangle does not fit within image data.",
+            )
+        })?;
+        let bottom = top.checked_add(height).ok_or_else(|| {
+            crate::Exceptions::illegal_argument_with(
+                "Crop rectangle does not fit within image data.",
+            )
+        })?;
+        if right > self.get_width() || bottom > self.get_height() {
             return Err(crate::Exceptions::illegal_argument_with(
                 "Crop rectangle does not fit within image data.",
             ));
@@ -337,7 +374,8 @@ impl LuminanceSource for PlanarYUVLuminanceSource {
         self.invert = !self.invert;
     }
 
-    fn get_luma8_point(&self, _x: usize, _y: usize) -> u8 {
-        unimplemented!()
+    fn get_luma8_point(&self, x: usize, y: usize) -> u8 {
+        let val = self.yuv_data[(y + self.top) * self.data_width + self.left + x];
+        if self.invert { 255 - val } else { val }
     }
 }

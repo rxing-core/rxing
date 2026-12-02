@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-use rxing_one_d_proc_derive::OneDWriter;
-
 use crate::common::Result;
 use crate::{BarcodeFormat, Exceptions};
 
@@ -26,13 +24,13 @@ const ALT_START_END_CHARS: [char; 4] = ['T', 'N', '*', 'E'];
 const CHARS_WHICH_ARE_TEN_LENGTH_EACH_AFTER_DECODED: [char; 4] = ['/', ':', '+', '.'];
 const DEFAULT_GUARD: char = START_END_CHARS[0];
 
-/**
- * This class renders CodaBar as {@code boolean[]}.
- *
- * @author dsbnatut@gmail.com (Kazuki Nishiura)
- */
-#[derive(OneDWriter, Default)]
+/// This class renders CodaBar as `boolean[]`.
+///
+/// Author: dsbnatut@gmail.com (Kazuki Nishiura)
+#[derive(Default)]
 pub struct CodaBarWriter;
+
+crate::oned::impl_oned_writer!(CodaBarWriter);
 
 impl OneDimensionalCodeWriter for CodaBarWriter {
     fn encode_oned(&self, contents: &str) -> Result<Vec<bool>> {
@@ -85,7 +83,8 @@ impl OneDimensionalCodeWriter for CodaBarWriter {
 
         // The start character and the end character are decoded to 10 length each.
         let mut resultLength = 20;
-        for ch in contents[1..contents.chars().count() - 1].chars() {
+        let char_count = contents.chars().count();
+        for ch in contents.chars().skip(1).take(char_count.saturating_sub(2)) {
             if ch.is_ascii_digit() || ch == '-' || ch == '$' {
                 resultLength += 9;
             } else if CHARS_WHICH_ARE_TEN_LENGTH_EACH_AFTER_DECODED.contains(&ch) {
@@ -154,10 +153,7 @@ impl OneDimensionalCodeWriter for CodaBarWriter {
     }
 }
 
-/**
- * @author dsbnatut@gmail.com (Kazuki Nishiura)
- * @author Sean Owen
- */
+/// Authors: dsbnatut@gmail.com (Kazuki Nishiura), Sean Owen
 #[cfg(test)]
 mod CodaBarWriterTestCase {
     use crate::{

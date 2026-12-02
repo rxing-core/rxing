@@ -14,6 +14,10 @@
  * limitations under the License.
  */
 
+//! Tests `WifiParsedRXingResult`.
+//!
+//! Author: Vikram Aggarwal
+
 // package com.google.zxing.client.result;
 
 // import com.google.zxing.BarcodeFormat;
@@ -21,11 +25,6 @@
 // import org.junit.Assert;
 // import org.junit.Test;
 
-/**
- * Tests {@link WifiParsedRXingResult}.
- *
- * @author Vikram Aggarwal
- */
 // public final class WifiParsedRXingResultTestCase extends Assert {
 use crate::{
     BarcodeFormat, RXingResult,
@@ -80,9 +79,7 @@ fn testWep() {
     // TODO(vikrama) Need a test for SB as well.
 }
 
-/**
- * Put in checks for the length of the password for wep.
- */
+/// Put in checks for the length of the password for wep.
 #[test]
 fn testWpa() {
     doTest("WIFI:S:TenChars;P:wow;T:WPA;;", "TenChars", "wow", "WPA");
@@ -143,9 +140,7 @@ fn testEscape() {
     );
 }
 
-/**
- * Given the string contents for the barcode, check that it matches our expectations
- */
+/// Given the string contents for the barcode, check that it matches our expectations
 fn doTest(contents: &str, ssid: &str, password: &str, n_type: &str) {
     let fakeRXingResult =
         RXingResult::new(contents, Vec::new(), Vec::new(), BarcodeFormat::QR_CODE);

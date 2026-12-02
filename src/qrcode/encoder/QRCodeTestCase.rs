@@ -20,10 +20,8 @@ use super::QRCode;
 
 use crate::common::cpp_essentials::ByteMatrix;
 
-/**
- * @author satorux@google.com (Satoru Takabayashi) - creator
- * @author mysen@google.com (Chris Mysen) - ported from C++
- */
+/// Authors: satorux@google.com (Satoru Takabayashi) - creator, mysen@google.com (Chris Mysen) -
+/// ported from C++
 
 #[test]
 fn test() {

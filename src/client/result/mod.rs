@@ -93,22 +93,39 @@ mod VINParsedResultTestCase;
 #[cfg(test)]
 mod WifiParsedResultTestCase;
 
+/// The structured data found in a decoded barcode's text, as returned by
+/// [`parseRXingResult`]. Each variant holds the result type for one
+/// kind of data.
 #[derive(PartialEq, Eq, Debug)]
 pub enum ParsedClientResult {
+    /// Plain text: anything no other parser recognized.
     TextResult(TextParsedRXingResult),
+    /// A phone number, from a `tel:` URI.
     TelResult(TelParsedRXingResult),
+    /// A book's ISBN: an EAN-13 barcode starting with 978 or 979.
     ISBNResult(ISBNParsedRXingResult),
+    /// Wi-Fi network settings, from a `WIFI:` string.
     WiFiResult(WifiParsedRXingResult),
+    /// A location, from a `geo:` URI.
     GeoResult(GeoParsedRXingResult),
+    /// An SMS or MMS message, from an `sms:`, `mms:`, `smsto:` or `mmsto:` URI.
     SMSResult(SMSParsedRXingResult),
+    /// A product code from a UPC-A, UPC-E, EAN-8 or EAN-13 barcode. Requires the `oned` feature.
     #[cfg(feature = "oned")]
     ProductResult(ProductParsedRXingResult),
+    /// A URI or bare web address, from plain text, a `URLTO:` string or a `MEBKM:` bookmark.
     URIResult(URIParsedRXingResult),
+    /// An email message, from an address, a `mailto:` or `smtp:` URI, or a `MATMSG:` string.
     EmailResult(EmailAddressParsedRXingResult),
+    /// A vehicle identification number, from a Code 39 barcode with a valid check digit.
     VINResult(VINParsedRXingResult),
+    /// Contact details, from a `MECARD:`, `BIZCARD:`, vCard or KDDI AU address book entry.
     AddressBookResult(AddressBookParsedRXingResult),
+    /// A calendar event, from an iCalendar `VEVENT`.
     CalendarEventResult(CalendarParsedRXingResult),
+    /// GS1 product data, such as dates, weight and price, from an RSS Expanded (GS1 DataBar Expanded) barcode.
     ExpandedProductResult(ExpandedProductParsedRXingResult),
+    /// Data from a custom parser passed to [`parse_result_with_parsers`] or [`parse_result_with_parser`].
     Other(OtherParsedResult),
 }
 

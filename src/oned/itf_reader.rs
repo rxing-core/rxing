@@ -14,13 +14,11 @@
  * limitations under the License.
  */
 
-use rxing_one_d_proc_derive::OneDReader;
-
 use crate::{RXingResultMetadataType, RXingResultMetadataValue};
 
 use crate::{
     BarcodeFormat, Exceptions, RXingResult,
-    common::{BitArray, Result},
+    common::{BitArray, PatternTable, Result},
     point,
 };
 
@@ -33,15 +31,13 @@ const W: u32 = 3; // Pixel width of a 3x wide line
 const W_LOWER: u32 = 2; // Pixel width of a 2x wide line
 const N: u32 = 1; // Pixed width of a narrow line
 
-/** Valid ITF lengths. Anything longer than the largest value is also allowed. */
+/// Valid ITF lengths. Anything longer than the largest value is also allowed.
 const DEFAULT_ALLOWED_LENGTHS: [u32; 5] = [6, 8, 10, 12, 14];
 
-/**
- * Start/end guard pattern.
- *
- * Note: The end pattern is reversed because the row is reversed before
- * searching for the END_PATTERN
- */
+/// Start/end guard pattern.
+///
+/// Note: The end pattern is reversed because the row is reversed before
+/// searching for the END_PATTERN
 const START_PATTERN: [u32; 4] = [N, N, N, N];
 const END_PATTERN_REVERSED: [[u32; 3]; 2] = [
     [N, N, W_LOWER], // 2x
@@ -50,10 +46,8 @@ const END_PATTERN_REVERSED: [[u32; 3]; 2] = [
 
 // See ITFWriter.PATTERNS
 
-/**
- * Patterns of Wide / Narrow lines to indicate each digit
- */
-const PATTERNS: [[u32; 5]; 20] = [
+/// Patterns of Wide / Narrow lines to indicate each digit
+const PATTERNS: PatternTable<5, 20> = PatternTable::new([
     [N, N, W_LOWER, W_LOWER, N], // 0
     [W_LOWER, N, N, N, W_LOWER], // 1
     [N, W_LOWER, N, N, W_LOWER], // 2
@@ -74,29 +68,27 @@ const PATTERNS: [[u32; 5]; 20] = [
     [N, N, N, W, W],             // 7
     [W, N, N, W, N],             // 8
     [N, W, N, W, N],             // 9
-];
+]);
 
-/**
- * <p>Implements decoding of the ITF format, or Interleaved Two of Five.</p>
- *
- * <p>This Reader will scan ITF barcodes of certain lengths only.
- * At the moment it reads length 6, 8, 10, 12, 14, 16, 18, 20, 24, and 44 as these have appeared "in the wild". Not all
- * lengths are scanned, especially shorter ones, to avoid false positives. This in turn is due to a lack of
- * required checksum function.</p>
- *
- * <p>The checksum is optional and is not applied by this Reader. The consumer of the decoded
- * value will have to apply a checksum if required.</p>
- *
- * <p><a href="http://en.wikipedia.org/wiki/Interleaved_2_of_5">http://en.wikipedia.org/wiki/Interleaved_2_of_5</a>
- * is a great reference for Interleaved 2 of 5 information.</p>
- *
- * @author kevin.osullivan@sita.aero, SITA Lab.
- */
-#[derive(OneDReader)]
+/// Implements decoding of the ITF format, or Interleaved Two of Five.
+///  This Reader will scan ITF barcodes of certain lengths only. At the moment it reads length 6, 8,
+/// 10, 12, 14, 16, 18, 20, 24, and 44 as these have appeared "in the wild". Not all lengths are
+/// scanned, especially shorter ones, to avoid false positives. This in turn is due to a lack of
+/// required checksum function.
+///
+/// The checksum is optional and is not applied by this Reader. The consumer of the decoded
+/// value will have to apply a checksum if required.
+///
+/// <http://en.wikipedia.org/wiki/Interleaved_2_of_5>
+/// is a great reference for Interleaved 2 of 5 information.
+///
+/// Author: kevin.osullivan@sita.aero, SITA Lab.
 pub struct ITFReader {
     // Stores the actual narrow line width of the image being decoded.
     narrowLineWidth: i32,
 }
+
+crate::oned::impl_oned_reader!(ITFReader);
 
 impl Default for ITFReader {
     fn default() -> Self {
@@ -166,12 +158,15 @@ impl OneDReader for ITFReader {
     }
 }
 impl ITFReader {
-    /**
-     * @param row          row of black/white values to search
-     * @param payloadStart offset of start pattern
-     * @param resultString {@link StringBuilder} to append decoded chars to
-     * @throws NotFoundException if decoding could not complete successfully
-     */
+    /// # Arguments
+    ///
+    /// - `row`: row of black/white values to search
+    /// - `payloadStart`: offset of start pattern
+    /// - `resultString`: `StringBuilder` to append decoded chars to
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND` if decoding could not complete successfully
     fn decodeMiddle(
         &self,
         row: &BitArray,
@@ -209,13 +204,13 @@ impl ITFReader {
         Ok(())
     }
 
-    /**
-     * Identify where the start of the middle / payload section starts.
-     *
-     * @param row row of black/white values to search
-     * @return Array, containing index of start of 'start block' and end of
-     *         'start block'
-     */
+    /// Identify where the start of the middle / payload section starts.
+    ///
+    /// # Arguments
+    ///
+    /// - `row`: row of black/white values to search
+    ///
+    /// Returns array, containing index of start of 'start block' and end of 'start block'.
     fn decodeStart(&mut self, row: &BitArray) -> Result<[usize; 2]> {
         let endStart = Self::skipWhiteSpace(row)?;
         let startPattern = self.findGuardPattern(row, endStart, &START_PATTERN)?;
@@ -230,21 +225,24 @@ impl ITFReader {
         Ok(startPattern)
     }
 
-    /**
-     * The start & end patterns must be pre/post fixed by a quiet zone. This
-     * zone must be at least 10 times the width of a narrow line.  Scan back until
-     * we either get to the start of the barcode or match the necessary number of
-     * quiet zone pixels.
-     *
-     * Note: Its assumed the row is reversed when using this method to find
-     * quiet zone after the end pattern.
-     *
-     * ref: http://www.barcode-1.net/i25code.html
-     *
-     * @param row bit array representing the scanned barcode.
-     * @param startPattern index into row of the start or end pattern.
-     * @throws NotFoundException if the quiet zone cannot be found
-     */
+    /// The start & end patterns must be pre/post fixed by a quiet zone. This
+    /// zone must be at least 10 times the width of a narrow line.  Scan back until
+    /// we either get to the start of the barcode or match the necessary number of
+    /// quiet zone pixels.
+    ///
+    /// Note: Its assumed the row is reversed when using this method to find
+    /// quiet zone after the end pattern.
+    ///
+    /// ref: http://www.barcode-1.net/i25code.html
+    ///
+    /// # Arguments
+    ///
+    /// - `row`: bit array representing the scanned barcode.
+    /// - `startPattern`: index into row of the start or end pattern.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND` if the quiet zone cannot be found
     fn validateQuietZone(&self, row: &BitArray, startPattern: usize) -> Result<()> {
         let mut quietCount = self.narrowLineWidth * 10; // expect to find this many pixels of quiet zone
 
@@ -268,13 +266,17 @@ impl ITFReader {
         }
     }
 
-    /**
-     * Skip all whitespace until we get to the first black line.
-     *
-     * @param row row of black/white values to search
-     * @return index of the first black line.
-     * @throws NotFoundException Throws exception if no black lines are found in the row
-     */
+    /// Skip all whitespace until we get to the first black line.
+    ///
+    /// # Arguments
+    ///
+    /// - `row`: row of black/white values to search
+    ///
+    /// Returns index of the first black line.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND`: Throws exception if no black lines are found in the row
     fn skipWhiteSpace(row: &BitArray) -> Result<usize> {
         let width = row.get_size();
         let endStart = row.getNextSet(0);
@@ -285,13 +287,13 @@ impl ITFReader {
         Ok(endStart)
     }
 
-    /**
-     * Identify where the end of the middle / payload section ends.
-     *
-     * @param row row of black/white values to search
-     * @return Array, containing index of start of 'end block' and end of 'end
-     *         block'
-     */
+    /// Identify where the end of the middle / payload section ends.
+    ///
+    /// # Arguments
+    ///
+    /// - `row`: row of black/white values to search
+    ///
+    /// Returns array, containing index of start of 'end block' and end of 'end block'.
     fn decodeEnd(&self, row: &mut BitArray) -> Result<[usize; 2]> {
         // For convenience, reverse the row and then
         // search from 'the start' for the end block
@@ -325,85 +327,140 @@ impl ITFReader {
         res
     }
 
-    /**
-     * @param row       row of black/white values to search
-     * @param rowOffset position to start search
-     * @param pattern   pattern of counts of number of black and white pixels that are
-     *                  being searched for as a pattern
-     * @return start/end horizontal offset of guard pattern, as an array of two
-     *         ints
-     * @throws NotFoundException if pattern is not found
-     */
+    /// # Arguments
+    ///
+    /// - `row`: row of black/white values to search
+    /// - `rowOffset`: position to start search
+    /// - `pattern`: pattern of counts of number of black and white pixels that are being searched
+    ///   for as a pattern
+    ///
+    /// Returns start/end horizontal offset of guard pattern, as an array of two ints.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND` if pattern is not found
     fn findGuardPattern<const N: usize>(
         &self,
         row: &BitArray,
         rowOffset: usize,
         pattern: &[u32; N],
     ) -> Result<[usize; 2]> {
-        let patternLength = N;
-        let mut counters = [0u32; N]; //new int[patternLength];
-        let width = row.get_size();
-        let mut isWhite = false;
-
-        let mut counterPosition = 0;
-        let mut patternStart = rowOffset;
-        for x in rowOffset..width {
-            // for (int x = rowOffset; x < width; x++) {
-            if row.get(x) != isWhite {
-                counters[counterPosition] += 1;
-            } else {
-                if counterPosition == patternLength - 1 {
-                    if one_d_reader::pattern_match_variance(
-                        &counters,
-                        pattern,
-                        MAX_INDIVIDUAL_VARIANCE,
-                    ) < MAX_AVG_VARIANCE
-                    {
-                        return Ok([patternStart, x]);
-                    }
-                    patternStart += (counters[0] + counters[1]) as usize;
-
-                    counters.copy_within(2..(counterPosition - 1 + 2), 0);
-                    counters[counterPosition - 1] = 0;
-                    counters[counterPosition] = 0;
-                    counterPosition -= 1;
+        let mut counters = [0u32; N];
+        one_d_reader::find_pattern_in_row(
+            row,
+            rowOffset,
+            false,
+            &mut counters,
+            |counters, start, end| {
+                if one_d_reader::pattern_match_variance_fixed(
+                    counters,
+                    pattern,
+                    MAX_INDIVIDUAL_VARIANCE,
+                ) < MAX_AVG_VARIANCE
+                {
+                    Some([start, end])
                 } else {
-                    counterPosition += 1;
+                    None
                 }
-                counters[counterPosition] = 1;
-                isWhite = !isWhite;
-            }
-        }
-        Err(Exceptions::NOT_FOUND)
+            },
+        )
     }
 
-    /**
-     * Attempts to decode a sequence of ITF black/white lines into single
-     * digit.
-     *
-     * @param counters the counts of runs of observed black/white/black/... values
-     * @return The decoded digit
-     * @throws NotFoundException if digit cannot be decoded
-     */
+    /// Attempts to decode a sequence of ITF black/white lines into single
+    /// digit.
+    ///
+    /// # Arguments
+    ///
+    /// - `counters`: the counts of runs of observed black/white/black/... values
+    ///
+    /// Returns the decoded digit.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND` if digit cannot be decoded
     fn decodeDigit(&self, counters: &[u32; 5]) -> Result<u32> {
-        let mut bestVariance = MAX_AVG_VARIANCE; // worst variance we'll accept
-        let mut bestMatch = -1_isize;
-        for (i, pattern) in PATTERNS.iter().enumerate() {
-            let variance =
-                one_d_reader::pattern_match_variance(counters, pattern, MAX_INDIVIDUAL_VARIANCE);
-            if variance < bestVariance {
-                bestVariance = variance;
-                bestMatch = i as isize;
-            } else if variance == bestVariance {
-                // if we find a second 'best match' with the same variance, we can not reliably report to have a suitable match
-                bestMatch = -1;
-                continue;
+        one_d_reader::best_pattern_match::<5, true>(
+            counters,
+            PATTERNS.iter(),
+            MAX_AVG_VARIANCE,
+            MAX_INDIVIDUAL_VARIANCE,
+        )
+        .map(|m| m as u32 % 10)
+        .ok_or(Exceptions::NOT_FOUND)
+    }
+}
+
+#[cfg(test)]
+mod table_tests {
+    use super::*;
+
+    #[test]
+    fn every_digit_pattern_decodes_to_its_digit() {
+        let reader = ITFReader::default();
+        for (index, pattern) in PATTERNS.patterns().iter().enumerate() {
+            for scale in 1..=3 {
+                let counters = pattern.map(|w| w * scale);
+                assert_eq!(
+                    reader.decodeDigit(&counters),
+                    Ok(index as u32 % 10),
+                    "pattern {index} at scale {scale}"
+                );
             }
         }
-        if bestMatch >= 0 {
-            Ok(bestMatch as u32 % 10)
-        } else {
-            Err(Exceptions::NOT_FOUND)
+    }
+
+    #[test]
+    fn totals_match_narrow_and_wide_widths() {
+        // Each ITF digit has two wide and three narrow elements.
+        for (i, &total) in PATTERNS.totals().iter().enumerate() {
+            let wide = if i < 10 { W_LOWER } else { W };
+            assert_eq!(total, 2 * wide + 3 * N, "pattern {i}");
         }
+    }
+
+    /// Exhaustively compares the tie-rejecting matcher ITF uses with the first-match-wins one:
+    /// they must agree except where the best variance is tied, where ITF must reject. At least
+    /// one such tie must exist in the search space, so the rejection path is really exercised.
+    #[test]
+    fn ties_are_rejected_and_nothing_else_changes() {
+        let mut ties = 0;
+        let mut matches = 0;
+        let mut counters = [1u32; 5];
+        loop {
+            let strict = one_d_reader::best_pattern_match::<5, true>(
+                &counters,
+                PATTERNS.iter(),
+                MAX_AVG_VARIANCE,
+                MAX_INDIVIDUAL_VARIANCE,
+            );
+            let lenient = one_d_reader::best_pattern_match::<5, false>(
+                &counters,
+                PATTERNS.iter(),
+                MAX_AVG_VARIANCE,
+                MAX_INDIVIDUAL_VARIANCE,
+            );
+            match (strict, lenient) {
+                (Some(a), Some(b)) => {
+                    assert_eq!(a, b, "{counters:?}");
+                    matches += 1;
+                }
+                (None, Some(_)) => ties += 1,
+                (None, None) => {}
+                (Some(_), None) => panic!("strict matched where lenient did not: {counters:?}"),
+            }
+            // Odometer over 1..=7 for each of the five counters.
+            let mut i = 0;
+            while i < 5 && counters[i] == 7 {
+                counters[i] = 1;
+                i += 1;
+            }
+            if i == 5 {
+                break;
+            }
+            counters[i] += 1;
+        }
+        assert!(matches > 0, "search space should contain matches");
+        assert!(ties > 0, "search space should contain at least one tie");
+        assert!(ITFReader::default().decodeDigit(&[4, 4, 4, 4, 4]).is_err());
     }
 }

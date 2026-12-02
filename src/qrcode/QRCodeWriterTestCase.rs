@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+//! Authors: satorux@google.com (Satoru Takabayashi) - creator, dswitkin@google.com (Daniel Switkin)
+//! - ported and expanded from C++
+
 use std::path::PathBuf;
 
 use image::DynamicImage;
@@ -23,11 +26,6 @@ use crate::{
 };
 
 use super::common::ErrorCorrectionLevel;
-
-/**
- * @author satorux@google.com (Satoru Takabayashi) - creator
- * @author dswitkin@google.com (Daniel Switkin) - ported and expanded from C++
- */
 
 const BASE_IMAGE_PATH: &str = "test_resources/golden/qrcode/";
 

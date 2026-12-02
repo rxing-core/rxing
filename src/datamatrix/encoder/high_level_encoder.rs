@@ -26,83 +26,46 @@ use super::{
 #[allow(dead_code)]
 const DEFAULT_ENCODING: CharacterSet = CharacterSet::ISO8859_1;
 
-/**
- * DataMatrix ECC 200 data encoder following the algorithm described in ISO/IEC 16022:200(E) in
- * annex S.
- */
-/**
- * Padding character
- */
+/// DataMatrix ECC 200 data encoder following the algorithm described in ISO/IEC 16022:200(E) in
+/// annex S. Padding character
 const PAD: u8 = 129;
-/**
- * mode latch to C40 encodation mode
- */
+/// mode latch to C40 encodation mode
 pub const LATCH_TO_C40: u8 = 230;
-/**
- * mode latch to Base 256 encodation mode
- */
+/// mode latch to Base 256 encodation mode
 pub const LATCH_TO_BASE256: u8 = 231;
-/**
- * FNC1 Codeword
- */
+// FNC1 Codeword
 //private static final char FNC1 = 232;
-/**
- * Structured Append Codeword
- */
+// Structured Append Codeword
 //private static final char STRUCTURED_APPEND = 233;
-/**
- * Reader Programming
- */
+// Reader Programming
 //private static final char READER_PROGRAMMING = 234;
-/**
- * Upper Shift
- */
+/// Upper Shift
 pub const UPPER_SHIFT: u8 = 235;
-/**
- * 05 Macro
- */
+/// 05 Macro
 const MACRO_05: u8 = 236;
-/**
- * 06 Macro
- */
+/// 06 Macro
 const MACRO_06: u8 = 237;
-/**
- * mode latch to ANSI X.12 encodation mode
- */
+/// mode latch to ANSI X.12 encodation mode
 pub const LATCH_TO_ANSIX12: u8 = 238;
-/**
- * mode latch to Text encodation mode
- */
+/// mode latch to Text encodation mode
 pub const LATCH_TO_TEXT: u8 = 239;
-/**
- * mode latch to EDIFACT encodation mode
- */
+/// mode latch to EDIFACT encodation mode
 pub const LATCH_TO_EDIFACT: u8 = 240;
 /*
  * ECI character (Extended Channel Interpretation)
  */
 //private static final char ECI = 241;
 
-/**
- * Unlatch from C40 encodation
- */
+/// Unlatch from C40 encodation
 pub const C40_UNLATCH: u8 = 254;
-/**
- * Unlatch from X12 encodation
- */
+/// Unlatch from X12 encodation
 pub const X12_UNLATCH: u8 = 254;
 
-/**
- * 05 Macro header
- */
+/// 05 Macro header
 pub const MACRO_05_HEADER: &str = "[)>\u{001E}05\u{001D}"; // THIS MIGHT BE WRONG, CHECK IF IT SHOULD BE a long unicode
-/**
- * 06 Macro header
- */
+/// 06 Macro header
 pub const MACRO_06_HEADER: &str = "[)>\u{001E}06\u{001D}"; // THIS MIGHT BE WRONG, CHECK IF IT SHOULD BE a long unicode
-/**
- * Macro trailer
- */
+/// Macro trailer
 pub const MACRO_TRAILER: &str = "\u{001E}\u{0004}";
 
 pub const ASCII_ENCODATION: usize = 0;
@@ -126,24 +89,26 @@ fn randomize253State(codewordPosition: u32) -> String {
     // return (char) (tempVariable <= 254 ? tempVariable : tempVariable - 254);
 }
 
-/**
- * Performs message encoding of a DataMatrix message using the algorithm described in annex P
- * of ISO/IEC 16022:2000(E).
- *
- * @param msg the message
- * @return the encoded message (the char values range from 0 to 255)
- */
+/// Performs message encoding of a DataMatrix message using the algorithm described in annex P
+/// of ISO/IEC 16022:2000(E).
+///
+/// # Arguments
+///
+/// - `msg`: the message
+///
+/// Returns the encoded message (the char values range from 0 to 255).
 pub fn encodeHighLevel(msg: &str) -> Result<String> {
     encodeHighLevelWithDimensionForceC40(msg, SymbolShapeHint::FORCE_NONE, None, None, false)
 }
 
-/**
- * Performs message encoding of a DataMatrix message using the algorithm described in annex P
- * of ISO/IEC 16022:2000(E).
- *
- * @param msg the message
- * @return the encoded message (the char values range from 0 to 255)
- */
+/// Performs message encoding of a DataMatrix message using the algorithm described in annex P
+/// of ISO/IEC 16022:2000(E).
+///
+/// # Arguments
+///
+/// - `msg`: the message
+///
+/// Returns the encoded message (the char values range from 0 to 255).
 pub fn encodeHighLevelSIL(msg: &str, symbol_lookup: Option<SymbolInfoLookup>) -> Result<String> {
     encodeHighLevelWithDimensionForceC40WithSymbolInfoLookup(
         msg,
@@ -155,17 +120,18 @@ pub fn encodeHighLevelSIL(msg: &str, symbol_lookup: Option<SymbolInfoLookup>) ->
     )
 }
 
-/**
- * Performs message encoding of a DataMatrix message using the algorithm described in annex P
- * of ISO/IEC 16022:2000(E).
- *
- * @param msg     the message
- * @param shape   requested shape. May be {@code SymbolShapeHint.FORCE_NONE},
- *                {@code SymbolShapeHint.FORCE_SQUARE} or {@code SymbolShapeHint.FORCE_RECTANGLE}.
- * @param minSize the minimum symbol size constraint or null for no constraint
- * @param maxSize the maximum symbol size constraint or null for no constraint
- * @return the encoded message (the char values range from 0 to 255)
- */
+/// Performs message encoding of a DataMatrix message using the algorithm described in annex P
+/// of ISO/IEC 16022:2000(E).
+///
+/// # Arguments
+///
+/// - `msg`: the message
+/// - `shape`: requested shape. May be `SymbolShapeHint.FORCE_NONE`,
+///   `SymbolShapeHint.FORCE_SQUARE` or `SymbolShapeHint.FORCE_RECTANGLE`.
+/// - `minSize`: the minimum symbol size constraint or null for no constraint
+/// - `maxSize`: the maximum symbol size constraint or null for no constraint
+///
+/// Returns the encoded message (the char values range from 0 to 255).
 pub fn encodeHighLevelWithDimension(
     msg: &str,
     shape: SymbolShapeHint,
@@ -258,18 +224,19 @@ pub fn encodeHighLevelWithDimensionForceC40WithSymbolInfoLookup(
     Ok(context.getCodewords().to_owned())
 }
 
-/**
- * Performs message encoding of a DataMatrix message using the algorithm described in annex P
- * of ISO/IEC 16022:2000(E).
- *
- * @param msg     the message
- * @param shape   requested shape. May be {@code SymbolShapeHint.FORCE_NONE},
- *                {@code SymbolShapeHint.FORCE_SQUARE} or {@code SymbolShapeHint.FORCE_RECTANGLE}.
- * @param minSize the minimum symbol size constraint or null for no constraint
- * @param maxSize the maximum symbol size constraint or null for no constraint
- * @param forceC40 enforce C40 encoding
- * @return the encoded message (the char values range from 0 to 255)
- */
+/// Performs message encoding of a DataMatrix message using the algorithm described in annex P
+/// of ISO/IEC 16022:2000(E).
+///
+/// # Arguments
+///
+/// - `msg`: the message
+/// - `shape`: requested shape. May be `SymbolShapeHint.FORCE_NONE`,
+///   `SymbolShapeHint.FORCE_SQUARE` or `SymbolShapeHint.FORCE_RECTANGLE`.
+/// - `minSize`: the minimum symbol size constraint or null for no constraint
+/// - `maxSize`: the maximum symbol size constraint or null for no constraint
+/// - `forceC40`: enforce C40 encoding
+///
+/// Returns the encoded message (the char values range from 0 to 255).
 pub fn encodeHighLevelWithDimensionForceC40(
     msg: &str,
     shape: SymbolShapeHint,
@@ -551,7 +518,8 @@ pub const fn isDigit(ch: char) -> bool {
 
 #[inline]
 pub fn isExtendedASCII(ch: char) -> bool {
-    (ch as u8) >= 128 //&& (ch as u8) <= 255
+    let code = ch as u32;
+    (128..=255).contains(&code)
 }
 
 pub fn isNativeC40(ch: char) -> bool {
@@ -581,13 +549,14 @@ fn isSpecialB256(_ch: char) -> bool {
     false //TODO NOT IMPLEMENTED YET!!!
 }
 
-/**
- * Determines the number of consecutive characters that are encodable using numeric compaction.
- *
- * @param msg      the message
- * @param startpos the start position within the message
- * @return the requested character count
- */
+/// Determines the number of consecutive characters that are encodable using numeric compaction.
+///
+/// # Arguments
+///
+/// - `msg`: the message
+/// - `startpos`: the start position within the message
+///
+/// Returns the requested character count.
 pub fn determineConsecutiveDigitCount(msg: &str, startpos: u32) -> u32 {
     let len = msg.chars().count(); //len();
     let mut idx = startpos;

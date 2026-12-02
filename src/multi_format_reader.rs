@@ -16,13 +16,13 @@
 
 use std::collections::HashSet;
 
+use crate::DecodeHints;
 use crate::common::Result;
 #[cfg(feature = "oned")]
 use crate::oned::cpp::ODReader;
 #[cfg(feature = "qrcode")]
 use crate::qrcode::cpp_port::QrReader;
 use crate::{BarcodeFormat, Binarizer, BinaryBitmap, Exceptions, RXingResult, Reader};
-use crate::{DecodeHints, ONE_D_FORMATS};
 
 #[cfg(feature = "aztec")]
 use crate::aztec::AztecReader;
@@ -42,14 +42,43 @@ use crate::pdf417::PDF417Reader;
 #[cfg(feature = "qrcode")]
 use crate::qrcode::QRCodeReader;
 
-/**
- * MultiFormatReader is a convenience class and the main entry point into the library for most uses.
- * By default it attempts to decode all barcode formats that the library supports. Optionally, you
- * can provide a hints object to request different behavior, for example only decoding QR codes.
- *
- * @author Sean Owen
- * @author dswitkin@google.com (Daniel Switkin)
- */
+#[cfg(feature = "oned")]
+pub(crate) const ONE_D_FORMATS: [BarcodeFormat; 12] = [
+    BarcodeFormat::UPC_A,
+    BarcodeFormat::UPC_E,
+    BarcodeFormat::EAN_13,
+    BarcodeFormat::EAN_8,
+    BarcodeFormat::CODABAR,
+    BarcodeFormat::CODE_39,
+    BarcodeFormat::CODE_93,
+    BarcodeFormat::CODE_128,
+    BarcodeFormat::ITF,
+    BarcodeFormat::RSS_14,
+    BarcodeFormat::RSS_EXPANDED,
+    BarcodeFormat::TELEPEN,
+];
+
+/// Kept for compatibility: the same type as [`MultiFormatReader`].
+///
+/// It used to hold one instance of every format reader to reuse across calls. Every 2D reader is
+/// now stateless, and `MultiFormatReader` already keeps its 1D reader between calls (see
+/// [`set_hints`](MultiFormatReader::set_hints)), so the two are identical.
+pub type MultiUseMultiFormatReader = MultiFormatReader;
+
+/// The main entry point for decoding: tries every barcode format the library supports and
+/// returns the first that decodes. Pass [`DecodeHints`] to change that, for example with
+/// [`PossibleFormats`](DecodeHints::PossibleFormats) to look only for QR codes.
+///
+/// Formats are tried in this order: 1D formats (unless
+/// [`TryHarder`](DecodeHints::TryHarder) is set), QR Code family, Data Matrix, Aztec, PDF417,
+/// MaxiCode, DX film edge, then 1D formats when `TryHarder` is set. With
+/// [`AlsoInverted`](DecodeHints::AlsoInverted), the whole sequence is repeated on the inverted
+/// image.
+///
+/// For repeated decoding with the same hints, call [`set_hints`](Self::set_hints) once and then
+/// [`decode_with_state`](Self::decode_with_state).
+///
+/// Authors: Sean Owen, dswitkin@google.com (Daniel Switkin)
 #[derive(Default)]
 pub struct MultiFormatReader {
     hints: DecodeHints,
@@ -60,28 +89,36 @@ pub struct MultiFormatReader {
 }
 
 impl Reader for MultiFormatReader {
-    /**
-     * This version of decode honors the intent of Reader.decode(BinaryBitmap) in that it
-     * passes null as a hint to the decoders. However, that makes it inefficient to call repeatedly.
-     * Use setHints() followed by decodeWithState() for continuous scan applications.
-     *
-     * @param image The pixel data to decode
-     * @return The contents of the image
-     * @throws NotFoundException Any errors which occurred
-     */
+    /// This version of decode honors the intent of Reader.decode(BinaryBitmap) in that it passes
+    /// null as a hint to the decoders. However, that makes it inefficient to call repeatedly. Use
+    /// setHints() followed by decodeWithState() for continuous scan applications.
+    ///
+    /// # Arguments
+    ///
+    /// - `image`: The pixel data to decode
+    ///
+    /// Returns the contents of the image.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND`: Any errors which occurred
     fn decode<B: Binarizer>(&mut self, image: &mut BinaryBitmap<B>) -> Result<RXingResult> {
         self.set_hints(&DecodeHints::default());
         self.decode_internal(image)
     }
 
-    /**
-     * Decode an image using the hints provided. Does not honor existing state.
-     *
-     * @param image The pixel data to decode
-     * @param hints The hints to use, clearing the previous state.
-     * @return The contents of the image
-     * @throws NotFoundException Any errors which occurred
-     */
+    /// Decode an image using the hints provided. Does not honor existing state.
+    ///
+    /// # Arguments
+    ///
+    /// - `image`: The pixel data to decode
+    /// - `hints`: The hints to use, clearing the previous state.
+    ///
+    /// Returns the contents of the image.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND`: Any errors which occurred
     fn decode_with_hints<B: Binarizer>(
         &mut self,
         image: &mut BinaryBitmap<B>,
@@ -98,14 +135,18 @@ impl Reader for MultiFormatReader {
 }
 
 impl MultiFormatReader {
-    /**
-     * Decode an image using the state set up by calling setHints() previously. Continuous scan
-     * clients will get a <b>large</b> speed increase by using this instead of decode().
-     *
-     * @param image The pixel data to decode
-     * @return The contents of the image
-     * @throws NotFoundException Any errors which occurred
-     */
+    /// Decode an image using the state set up by calling setHints() previously. Continuous scan
+    /// clients will get a **large** speed increase by using this instead of decode().
+    ///
+    /// # Arguments
+    ///
+    /// - `image`: The pixel data to decode
+    ///
+    /// Returns the contents of the image.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND`: Any errors which occurred
     pub fn decode_with_state<B: Binarizer>(
         &mut self,
         image: &mut BinaryBitmap<B>,
@@ -116,16 +157,15 @@ impl MultiFormatReader {
         self.decode_internal(image)
     }
 
-    /**
-     * This method adds state to the MultiFormatReader. By setting the hints once, subsequent calls
-     * to decodeWithState(image) can reuse the same set of readers without reallocating memory. This
-     * is important for performance in continuous scan clients.
-     *
-     * @param hints The set of hints to use for subsequent calls to decode(image)
-     */
+    /// This method adds state to the MultiFormatReader. By setting the hints once, subsequent calls
+    /// to decodeWithState(image) can reuse the same set of readers without reallocating memory.
+    /// This is important for performance in continuous scan clients.
+    ///
+    /// # Arguments
+    ///
+    /// - `hints`: The set of hints to use for subsequent calls to decode(image)
     pub fn set_hints(&mut self, hints: &DecodeHints) {
         self.hints.clone_from(hints);
-        // self.hints = hints;
 
         self.try_harder = matches!(self.hints.TryHarder, Some(true));
         self.possible_formats = if let Some(formats) = &hints.PossibleFormats {
@@ -140,6 +180,8 @@ impl MultiFormatReader {
         }
     }
 
+    /// Decodes with the hints already set by [`set_hints`](Self::set_hints): the same as
+    /// [`decode_with_state`](Self::decode_with_state).
     pub fn decode_internal<B: Binarizer>(
         &mut self,
         image: &mut BinaryBitmap<B>,
@@ -165,107 +207,74 @@ impl MultiFormatReader {
         Err(Exceptions::NOT_FOUND)
     }
 
+    #[allow(unused_variables)]
     fn decode_formats<B: Binarizer>(&mut self, image: &mut BinaryBitmap<B>) -> Result<RXingResult> {
-        if !self.possible_formats.is_empty() {
-            let one_d = ONE_D_FORMATS
+        let has_formats = !self.possible_formats.is_empty();
+        let has = |fmt: BarcodeFormat| !has_formats || self.possible_formats.contains(&fmt);
+        #[cfg(feature = "oned")]
+        let one_d = !has_formats
+            || ONE_D_FORMATS
                 .iter()
                 .any(|e| self.possible_formats.contains(e));
-            if one_d && !self.try_harder {
-                #[cfg(feature = "oned")]
-                if let Ok(res) = self.one_d_reader.decode_with_hints(image, &self.hints) {
-                    return Ok(res);
-                }
-            }
-            for possible_format in self.possible_formats.iter() {
-                let res = match possible_format {
-                    #[cfg(feature = "qrcode")]
-                    BarcodeFormat::QR_CODE => {
-                        let cpp = QrReader.decode_with_hints(image, &self.hints);
-                        if cpp.is_ok() {
-                            cpp
-                        } else {
-                            QRCodeReader.decode_with_hints(image, &self.hints)
-                        }
-                    }
-                    #[cfg(feature = "qrcode")]
-                    BarcodeFormat::MICRO_QR_CODE => QrReader.decode_with_hints(image, &self.hints),
-                    #[cfg(feature = "qrcode")]
-                    BarcodeFormat::RECTANGULAR_MICRO_QR_CODE => {
-                        QrReader.decode_with_hints(image, &self.hints)
-                    }
-                    #[cfg(feature = "datamatrix")]
-                    BarcodeFormat::DATA_MATRIX => {
-                        DataMatrixReader.decode_with_hints(image, &self.hints)
-                    }
-                    #[cfg(feature = "aztec")]
-                    BarcodeFormat::AZTEC => AztecReader.decode_with_hints(image, &self.hints),
-                    #[cfg(feature = "pdf417")]
-                    BarcodeFormat::PDF_417 => PDF417Reader.decode_with_hints(image, &self.hints),
-                    #[cfg(feature = "maxicode")]
-                    BarcodeFormat::MAXICODE => {
-                        MaxiCodeReader::default().decode_with_hints(image, &self.hints)
-                    }
-                    #[cfg(feature = "oned")]
-                    BarcodeFormat::DXFilmEdge => {
-                        ODReader::new(&self.hints).decode_with_hints(image, &self.hints)
-                    }
-                    _ => Err(Exceptions::UNSUPPORTED_OPERATION),
-                };
-                if res.is_ok() {
-                    return res;
-                }
-            }
 
-            #[cfg(feature = "oned")]
-            if one_d
-                && self.try_harder
-                && let Ok(res) = self.one_d_reader.decode_with_hints(image, &self.hints)
-            {
-                return Ok(res);
-            }
-        } else {
-            if !self.try_harder {
-                #[cfg(feature = "oned")]
-                if let Ok(res) = self.one_d_reader.decode_with_hints(image, &self.hints) {
-                    return Ok(res);
-                }
-            }
+        #[cfg(feature = "oned")]
+        if one_d
+            && !self.try_harder
+            && let Ok(res) = self.one_d_reader.decode_with_hints(image, &self.hints)
+        {
+            return Ok(res);
+        }
 
-            #[cfg(feature = "qrcode")]
-            if let Ok(res) = QrReader.decode_with_hints(image, &self.hints) {
+        #[cfg(feature = "qrcode")]
+        {
+            let want_qr = has(BarcodeFormat::QR_CODE);
+            let want_any_qr = want_qr
+                || has(BarcodeFormat::MICRO_QR_CODE)
+                || has(BarcodeFormat::RECTANGULAR_MICRO_QR_CODE);
+            if want_any_qr && let Ok(res) = QrReader.decode_with_hints(image, &self.hints) {
                 return Ok(res);
             }
-            #[cfg(feature = "qrcode")]
-            if let Ok(res) = QRCodeReader.decode_with_hints(image, &self.hints) {
+            if want_qr && let Ok(res) = QRCodeReader.decode_with_hints(image, &self.hints) {
                 return Ok(res);
             }
-            #[cfg(feature = "datamatrix")]
-            if let Ok(res) = DataMatrixReader.decode_with_hints(image, &self.hints) {
-                return Ok(res);
-            }
-            #[cfg(feature = "aztec")]
-            if let Ok(res) = AztecReader.decode_with_hints(image, &self.hints) {
-                return Ok(res);
-            }
-            #[cfg(feature = "pdf417")]
-            if let Ok(res) = PDF417Reader.decode_with_hints(image, &self.hints) {
-                return Ok(res);
-            }
-            #[cfg(feature = "maxicode")]
-            if let Ok(res) = MaxiCodeReader::default().decode_with_hints(image, &self.hints) {
-                return Ok(res);
-            }
-            #[cfg(feature = "oned")]
-            if let Ok(res) = ODReader::new(&self.hints).decode_with_hints(image, &self.hints) {
-                return Ok(res);
-            }
+        }
+        #[cfg(feature = "datamatrix")]
+        if has(BarcodeFormat::DATA_MATRIX)
+            && let Ok(res) = DataMatrixReader.decode_with_hints(image, &self.hints)
+        {
+            return Ok(res);
+        }
+        #[cfg(feature = "aztec")]
+        if has(BarcodeFormat::AZTEC)
+            && let Ok(res) = AztecReader.decode_with_hints(image, &self.hints)
+        {
+            return Ok(res);
+        }
+        #[cfg(feature = "pdf417")]
+        if has(BarcodeFormat::PDF_417)
+            && let Ok(res) = PDF417Reader.decode_with_hints(image, &self.hints)
+        {
+            return Ok(res);
+        }
+        #[cfg(feature = "maxicode")]
+        if has(BarcodeFormat::MAXICODE)
+            && let Ok(res) = MaxiCodeReader::default().decode_with_hints(image, &self.hints)
+        {
+            return Ok(res);
+        }
+        #[cfg(feature = "oned")]
+        if has(BarcodeFormat::DXFilmEdge)
+            && let Ok(res) = ODReader::new(&self.hints).decode_with_hints(image, &self.hints)
+        {
+            return Ok(res);
+        }
 
-            if self.try_harder {
-                #[cfg(feature = "oned")]
-                if let Ok(res) = self.one_d_reader.decode_with_hints(image, &self.hints) {
-                    return Ok(res);
-                }
-            }
+        #[cfg(feature = "oned")]
+        if one_d
+            && self.try_harder
+            && let Ok(res) = self.one_d_reader.decode_with_hints(image, &self.hints)
+        {
+            return Ok(res);
         }
 
         Err(Exceptions::UNSUPPORTED_OPERATION)

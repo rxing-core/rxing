@@ -28,9 +28,7 @@ use crate::common::{BitArray, Result};
 
 use super::{AI01decoder, AbstractExpandedDecoder, GeneralAppIdDecoder};
 
-/**
- * @author Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
- */
+/// Author: Pablo Orduña, University of Deusto (pablo.orduna@deusto.es)
 pub struct AI01392xDecoder<'a> {
     information: &'a BitArray,
     general_decoder: GeneralAppIdDecoder<'a>,
@@ -38,7 +36,9 @@ pub struct AI01392xDecoder<'a> {
 impl AI01decoder for AI01392xDecoder<'_> {}
 impl AbstractExpandedDecoder for AI01392xDecoder<'_> {
     fn parseInformation(&mut self) -> Result<String> {
-        if self.information.get_size() < Self::HEADER_SIZE + Self::GTIN_SIZE as usize {
+        if self.information.get_size()
+            < Self::HEADER_SIZE + Self::GTIN_SIZE as usize + Self::LAST_DIGIT_SIZE
+        {
             return Err(crate::Exceptions::NOT_FOUND);
         }
 

@@ -95,15 +95,17 @@ The following feature flags are available:
 * `qrcode`: Enable support for QR Code barcodes.
 
 ### Advanced & Optional
-* `allow_forced_iso_ied_18004_compliance`: Allows the ability to force ISO/IED 18004 compliance. Leave disabled unless specifically needed.
 * `legacy_encoding`: Provides original encoding behavior using the legacy `encoding` crate. Use this if you require exact compatibility with older versions or specific non-standard character mappings.
 * `no_character_set_support`: Disable all CharacterSet support.
 * `otsu_level`: Adds the Otsu level binarizer (`OtsuLevelBinarizer`). Not well tested and does *not* pass the current test suite.
-* `reverse_pyramid_layers`: For `FilteredImageReader`, reverses the order of pyramid scans.
 * `svg_read`: Enable support for reading SVG files.
 * `svg_write`: Enable support for writing SVG files.
 * `wasm_support`: Make certain changes to support building this module in WASM.
 * `experimental_features`: Enable experimental features (risky).
+
+The former `allow_forced_iso_ied_18004_compliance` and `reverse_pyramid_layers` features are now
+runtime decode hints: set `DecodeHints::QrAssumeSpecConformInput` or
+`DecodeHints::ReversePyramidLayers` instead.
 
 The default feature set is:
 ```toml
@@ -143,6 +145,57 @@ fn main() {
 ```
 
 ## Latest Release Notes
+* *v0.10.0* -> Hardening, correctness fixes and performance work. Many panics, hangs and unbounded
+  allocations reachable from untrusted images or barcode contents now return errors instead, and hot
+  decode/encode paths are faster. This is a **breaking change**.
+
+    Crate features and dependencies:
+
+    * The `allow_forced_iso_ied_18004_compliance` and `reverse_pyramid_layers` features are removed. Set the
+      `DecodeHints::QrAssumeSpecConformInput` and `DecodeHints::ReversePyramidLayers` hints instead. The
+      `QrReader` (zxing-cpp port) now honours `QrAssumeSpecConformInput` too.
+    * The `rxing-one-d-proc-derive` crate is no longer used or maintained. Third-party 1D readers and writers
+      can use the `oned::impl_oned_reader!`, `impl_upcean_reader!` and `impl_oned_writer!` macros, backed by
+      the new `oned::decode_with_rotation` and `oned::encode_with_checks` functions. `Reader::decode` and
+      `Writer::encode` now have default implementations.
+    * `fancy-regex` is no longer a dependency, and `once_cell::sync::Lazy` statics are now
+      `std::sync::LazyLock`.
+    * `otsu_level` now enables `decoders`. When `encoding_rs` or `legacy_encoding` is enabled,
+      `no_character_set_support` has no effect.
+
+    Breaking API changes:
+
+    * `DecodeHints` gains the public `ReversePyramidLayers` field, and `QrAssumeSpecConformInput` is no longer
+      feature-gated. Code that builds `DecodeHints` with a struct literal must add them (or use
+      `..Default::default()`).
+    * `MultiUseMultiFormatReader` is now a type alias for `MultiFormatReader`; the two behaved identically.
+    * `DMRegressionLine` is now an alias for `RegressionLine`. Use `RegressionLine::with_two_points` in place
+      of `DMRegressionLine::new`.
+    * `PlanarYUVLuminanceSource::renderThumbnail` returns `Vec<u32>` of opaque ARGB pixels. It used to return
+      `Vec<u8>`, truncating every pixel.
+    * The `DynEq` trait requires `Send + Sync`, so `ParsedClientResult` is `Send + Sync`.
+    * `common::reedsolomon::GenericGF::new(primitive, size, b)` is now `GenericGF::new::<PRIMITIVE, SIZE>(b)`.
+      The field is built at compile time, and `SIZE` must be a power of two no larger than 65536. Use the
+      `PredefinedGenericGF` fields where possible.
+    * `common::cpp_essentials::pattern::FixedPattern` no longer has the unused `IS_SPARCE` parameter, so
+      `FixedPattern<N, SUM, false>` becomes `FixedPattern<N, SUM>`. The `FixedSparcePattern` alias is removed,
+      and `IsPattern`, `FindLeftGuard` and `IsRightGuard` lose the matching parameter.
+    * `pattern_match_variance` is generic over the float type (`f32` or `f64`).
+
+    Behaviour changes:
+
+    * Writers return an error instead of panicking on invalid input, such as negative sizes or margins
+      (Aztec, PDF417, QR Code, DataMatrix) or characters outside the Code 93 alphabet. The QR Code writer now
+      honours the `QrVersion` hint in compact mode.
+    * Calendar events: a time with a `TZID` is read in that time zone instead of as UTC.
+    * VIN: model years use the 7th character to pick the 30-year cycle for North American VINs, and country
+      codes are ISO 3166 (`KR` and `GB` instead of `KO` and `UK`).
+    * `MultiFormatReader` applies `PossibleFormats` when choosing readers, and only tries the 1D reader first
+      when `TryHarder` is off.
+
+    Additions: the `common::pattern_match_variance_fixed` and `pattern_match_variance_with_total` helpers,
+    and rustdoc for most of the public API, including which `Exceptions` variant each reader and writer
+    returns.
 * *v0.9.2* -> Dependency updates and edition fixes.
 * *v0.9.1* -> Maintenance release with performance and stability improvements.
 * *v0.9.0* -> Refactor crate features. This is a **breaking change**.

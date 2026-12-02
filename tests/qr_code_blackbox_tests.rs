@@ -19,10 +19,7 @@ use rxing::{BarcodeFormat, FilteredImageReader, MultiFormatReader, qrcode::QRCod
 
 mod common;
 
-/**
- * @author Sean Owen
- */
-
+/// Author: Sean Owen
 #[cfg(feature = "image_formats")]
 #[test]
 fn qrcode_black_box1_test_case() {
@@ -40,10 +37,7 @@ fn qrcode_black_box1_test_case() {
     tester.test_black_box();
 }
 
-/**
- * @author Sean Owen
- */
-
+/// Author: Sean Owen
 #[cfg(feature = "image_formats")]
 #[test]
 fn qrcode_black_box2_test_case() {
@@ -62,10 +56,7 @@ fn qrcode_black_box2_test_case() {
     tester.test_black_box();
 }
 
-/**
- * @author dswitkin@google.com (Daniel Switkin)
- */
-
+/// Author: dswitkin@google.com (Daniel Switkin)
 #[cfg(feature = "image_formats")]
 #[test]
 fn qrcode_black_box3_test_case() {
@@ -82,12 +73,9 @@ fn qrcode_black_box3_test_case() {
     tester.test_black_box();
 }
 
-/**
- * Tests of various QR Codes from t-shirts, which are notoriously not flat.
- *
- * @author dswitkin@google.com (Daniel Switkin)
- */
-
+/// Tests of various QR Codes from t-shirts, which are notoriously not flat.
+///
+/// Author: dswitkin@google.com (Daniel Switkin)
 #[cfg(feature = "image_formats")]
 #[test]
 fn qrcode_black_box4_test_case() {
@@ -105,14 +93,11 @@ fn qrcode_black_box4_test_case() {
     tester.test_black_box();
 }
 
-/**
- * Some very difficult exposure conditions including self-shadowing, which happens a lot when
- * pointing down at a barcode (i.e. the phone's shadow falls across part of the image).
- * The global histogram gets about 5/15, where the local one gets 15/15.
- *
- * @author dswitkin@google.com (Daniel Switkin)
- */
-
+/// Some very difficult exposure conditions including self-shadowing, which happens a lot when
+/// pointing down at a barcode (i.e. the phone's shadow falls across part of the image).
+/// The global histogram gets about 5/15, where the local one gets 15/15.
+///
+/// Author: dswitkin@google.com (Daniel Switkin)
 #[cfg(feature = "image_formats")]
 #[test]
 fn qrcode_black_box5_test_case() {
@@ -129,11 +114,8 @@ fn qrcode_black_box5_test_case() {
     tester.test_black_box();
 }
 
-/**
- * These tests are supplied by Tim Gernat and test finder pattern detection at small size and under
- * rotation, which was a weak spot.
- */
-
+/// These tests are supplied by Tim Gernat and test finder pattern detection at small size and under
+/// rotation, which was a weak spot.
 #[cfg(feature = "image_formats")]
 #[test]
 fn qrcode_black_box6_test_case() {

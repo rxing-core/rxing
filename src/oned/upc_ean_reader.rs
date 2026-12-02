@@ -17,9 +17,9 @@
 use crate::{
     BarcodeFormat, Binarizer, Exceptions, RXingResult, RXingResultMetadataType,
     RXingResultMetadataValue, Reader,
-    common::{BitArray, Result},
+    common::{BitArray, PatternTable, Result},
     oned::{
-        oned_constants::upc_ean_shared::START_END_PATTERN,
+        oned_constants::upc_ean_shared::{L_AND_G_PATTERNS, L_PATTERNS, START_END_PATTERN},
         upcean_common::checkStandardUPCEANChecksum,
     },
     point,
@@ -27,12 +27,40 @@ use crate::{
 
 use super::{EANManufacturerOrgSupport, OneDReader, UPCEANExtensionSupport, one_d_reader};
 
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
 
-pub static EAN_MANUFACTURER_SUPPORT: Lazy<EANManufacturerOrgSupport> =
-    Lazy::new(EANManufacturerOrgSupport::default);
-pub static UPC_EAN_EXTENSION_SUPPORT: Lazy<UPCEANExtensionSupport> =
-    Lazy::new(UPCEANExtensionSupport::default);
+/// [`L_PATTERNS`] with module totals precomputed for digit matching.
+pub(crate) const L_PATTERN_TABLE: PatternTable<4, 10> = PatternTable::new(L_PATTERNS);
+/// [`L_AND_G_PATTERNS`] with module totals precomputed for digit matching.
+pub(crate) const L_AND_G_PATTERN_TABLE: PatternTable<4, 20> = PatternTable::new(L_AND_G_PATTERNS);
+
+/// Records the run lengths at `row_offset` and returns the index of the best-matching digit
+/// pattern in `table` (see [`UPCEANReader::decodeDigit`]).
+///
+/// # Errors
+///
+/// - `Exceptions::NOT_FOUND` if the runs cannot be recorded or no pattern matches
+#[inline]
+pub(crate) fn decode_digit<const M: usize>(
+    row: &BitArray,
+    counters: &mut [u32; 4],
+    row_offset: usize,
+    table: &PatternTable<4, M>,
+) -> Result<usize> {
+    one_d_reader::record_pattern(row, row_offset, counters)?;
+    one_d_reader::best_pattern_match::<4, false>(
+        counters,
+        table.iter(),
+        MAX_AVG_VARIANCE,
+        MAX_INDIVIDUAL_VARIANCE,
+    )
+    .ok_or(Exceptions::NOT_FOUND)
+}
+
+pub static EAN_MANUFACTURER_SUPPORT: LazyLock<EANManufacturerOrgSupport> =
+    LazyLock::new(EANManufacturerOrgSupport::default);
+pub static UPC_EAN_EXTENSION_SUPPORT: LazyLock<UPCEANExtensionSupport> =
+    LazyLock::new(UPCEANExtensionSupport::default);
 
 // These two values are critical for determining how permissive the decoding will be.
 // We've arrived at these values through a lot of trial and error. Setting them any higher
@@ -40,14 +68,11 @@ pub static UPC_EAN_EXTENSION_SUPPORT: Lazy<UPCEANExtensionSupport> =
 pub const MAX_AVG_VARIANCE: f32 = 0.48;
 pub const MAX_INDIVIDUAL_VARIANCE: f32 = 0.7;
 
-/**
- * <p>Encapsulates functionality and implementation that is common to UPC and EAN families
- * of one-dimensional barcodes.</p>
- *
- * @author dswitkin@google.com (Daniel Switkin)
- * @author Sean Owen
- * @author alasdair@google.com (Alasdair Mackintosh)
- */
+/// Encapsulates functionality and implementation that is common to UPC and EAN families
+/// of one-dimensional barcodes.
+///
+/// Authors: dswitkin@google.com (Daniel Switkin), Sean Owen, alasdair@google.com (Alasdair
+/// Mackintosh)
 pub trait UPCEANReader: OneDReader {
     fn find_start_guard_pattern(&self, row: &BitArray) -> Result<[usize; 2]> {
         let mut foundStart = false;
@@ -79,20 +104,24 @@ pub trait UPCEANReader: OneDReader {
         Ok(startRange)
     }
 
-    /**
-     * <p>Like {@link #decodeRow(int, BitArray, Map)}, but
-     * allows caller to inform method about where the UPC/EAN start pattern is
-     * found. This allows this to be computed once and reused across many implementations.</p>
-     *
-     * @param rowNumber row index into the image
-     * @param row encoding of the row of the barcode image
-     * @param startGuardRange start/end column where the opening start pattern was found
-     * @param hints optional hints that influence decoding
-     * @return {@link RXingResult} encapsulating the result of decoding a barcode in the row
-     * @throws NotFoundException if no potential barcode is found
-     * @throws ChecksumException if a potential barcode is found but does not pass its checksum
-     * @throws FormatException if a potential barcode is found but format is invalid
-     */
+    /// Like `decodeRow(int, BitArray, Map)`, but
+    /// allows caller to inform method about where the UPC/EAN start pattern is
+    /// found. This allows this to be computed once and reused across many implementations.
+    ///
+    /// # Arguments
+    ///
+    /// - `rowNumber`: row index into the image
+    /// - `row`: encoding of the row of the barcode image
+    /// - `startGuardRange`: start/end column where the opening start pattern was found
+    /// - `hints`: optional hints that influence decoding
+    ///
+    /// Returns `RXingResult` encapsulating the result of decoding a barcode in the row.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND` if no potential barcode is found
+    /// - `Exceptions::CHECKSUM` if a potential barcode is found but does not pass its checksum
+    /// - `Exceptions::FORMAT` if a potential barcode is found but format is invalid
     fn decodeRowWithGuardRange(
         &self,
         rowNumber: u32,
@@ -213,11 +242,15 @@ pub trait UPCEANReader: OneDReader {
         Ok(decodeRXingResult)
     }
 
-    /**
-     * @param s string of digits to check
-     * @return {@link #checkStandardUPCEANChecksum(CharSequence)}
-     * @throws FormatException if the string does not contain only digits
-     */
+    /// # Arguments
+    ///
+    /// - `s`: string of digits to check
+    ///
+    /// Returns `checkStandardUPCEANChecksum(CharSequence)`.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::FORMAT` if the string does not contain only digits
     fn checkChecksum(&self, s: &str) -> Result<bool> {
         checkStandardUPCEANChecksum(s)
     }
@@ -236,17 +269,21 @@ pub trait UPCEANReader: OneDReader {
         self.findGuardPatternWithCounters(row, rowOffset, whiteFirst, pattern, &mut [0u32; N])
     }
 
-    /**
-     * @param row row of black/white values to search
-     * @param rowOffset position to start search
-     * @param whiteFirst if true, indicates that the pattern specifies white/black/white/...
-     * pixel counts, otherwise, it is interpreted as black/white/black/...
-     * @param pattern pattern of counts of number of black and white pixels that are being
-     * searched for as a pattern
-     * @param counters array of counters, as long as pattern, to re-use
-     * @return start/end horizontal offset of guard pattern, as an array of two ints
-     * @throws NotFoundException if pattern is not found
-     */
+    /// # Arguments
+    ///
+    /// - `row`: row of black/white values to search
+    /// - `rowOffset`: position to start search
+    /// - `whiteFirst`: if true, indicates that the pattern specifies white/black/white/... pixel
+    ///   counts, otherwise, it is interpreted as black/white/black/...
+    /// - `pattern`: pattern of counts of number of black and white pixels that are being searched
+    ///   for as a pattern
+    /// - `counters`: array of counters, as long as pattern, to re-use
+    ///
+    /// Returns start/end horizontal offset of guard pattern, as an array of two ints.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND` if pattern is not found
     fn findGuardPatternWithCounters<const N: usize>(
         &self,
         row: &BitArray,
@@ -255,60 +292,46 @@ pub trait UPCEANReader: OneDReader {
         pattern: &[u32; N],
         counters: &mut [u32; N],
     ) -> Result<[usize; 2]> {
-        let width = row.get_size();
         let rowOffset = if whiteFirst {
             row.getNextUnset(rowOffset)
         } else {
             row.getNextSet(rowOffset)
         };
-        let mut counterPosition = 0;
-        let mut patternStart = rowOffset;
-        let patternLength = N;
-        let mut isWhite = whiteFirst;
-        for x in rowOffset..width {
-            // for (int x = rowOffset; x < width; x++) {
-            if row.get(x) != isWhite {
-                counters[counterPosition] += 1;
-            } else {
-                if counterPosition == patternLength - 1 {
-                    if one_d_reader::pattern_match_variance(
-                        counters,
-                        pattern,
-                        MAX_INDIVIDUAL_VARIANCE,
-                    ) < MAX_AVG_VARIANCE
-                    {
-                        return Ok([patternStart, x]);
-                    }
-                    patternStart += (counters[0] + counters[1]) as usize;
-
-                    counters.copy_within(2..(counterPosition - 1 + 2), 0);
-
-                    counters[counterPosition - 1] = 0;
-                    counters[counterPosition] = 0;
-                    counterPosition -= 1;
+        one_d_reader::find_pattern_in_row(
+            row,
+            rowOffset,
+            whiteFirst,
+            counters,
+            |counters, start, end| {
+                if one_d_reader::pattern_match_variance_fixed(
+                    counters,
+                    pattern,
+                    MAX_INDIVIDUAL_VARIANCE,
+                ) < MAX_AVG_VARIANCE
+                {
+                    Some([start, end])
                 } else {
-                    counterPosition += 1;
+                    None
                 }
-                counters[counterPosition] = 1;
-                isWhite = !isWhite;
-            }
-        }
-
-        Err(Exceptions::NOT_FOUND)
+            },
+        )
     }
 
-    /**
-     * Attempts to decode a single UPC/EAN-encoded digit.
-     *
-     * @param row row of black/white values to decode
-     * @param counters the counts of runs of observed black/white/black/... values
-     * @param rowOffset horizontal offset to start decoding from
-     * @param patterns the set of patterns to use to decode -- sometimes different encodings
-     * for the digits 0-9 are used, and this indicates the encodings for 0 to 9 that should
-     * be used
-     * @return horizontal offset of first pixel beyond the decoded digit
-     * @throws NotFoundException if digit cannot be decoded
-     */
+    /// Attempts to decode a single UPC/EAN-encoded digit.
+    ///
+    /// # Arguments
+    ///
+    /// - `row`: row of black/white values to decode
+    /// - `counters`: the counts of runs of observed black/white/black/... values
+    /// - `rowOffset`: horizontal offset to start decoding from
+    /// - `patterns`: the set of patterns to use to decode -- sometimes different encodings for the
+    ///   digits 0-9 are used, and this indicates the encodings for 0 to 9 that should be used
+    ///
+    /// Returns horizontal offset of first pixel beyond the decoded digit.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND` if digit cannot be decoded
     fn decodeDigit(
         &self,
         row: &BitArray,
@@ -316,42 +339,37 @@ pub trait UPCEANReader: OneDReader {
         rowOffset: usize,
         patterns: &[[u32; 4]],
     ) -> Result<usize> {
+        // Arbitrary caller-supplied tables have no precomputed totals; the crate's own readers use
+        // `decode_digit` with a `PatternTable` instead.
         one_d_reader::record_pattern(row, rowOffset, counters)?;
-        let mut bestVariance = MAX_AVG_VARIANCE; // worst variance we'll accept
-        let mut bestMatch = -1_isize;
-        let max = patterns.len();
-        for (i, pattern) in patterns.iter().enumerate().take(max) {
-            let variance: f32 =
-                one_d_reader::pattern_match_variance(counters, pattern, MAX_INDIVIDUAL_VARIANCE);
-            if variance < bestVariance {
-                bestVariance = variance;
-                bestMatch = i as isize;
-            }
-        }
-        if bestMatch >= 0 {
-            Ok(bestMatch as usize)
-        } else {
-            Err(Exceptions::NOT_FOUND)
-        }
+        one_d_reader::best_pattern_match::<4, false>(
+            counters,
+            patterns.iter().map(|p| (p, p.iter().sum())),
+            MAX_AVG_VARIANCE,
+            MAX_INDIVIDUAL_VARIANCE,
+        )
+        .ok_or(Exceptions::NOT_FOUND)
     }
 
-    /**
-     * Get the format of this decoder.
-     *
-     * @return The 1D format.
-     */
+    /// Get the format of this decoder.
+    ///
+    /// Returns the 1D format.
     fn getBarcodeFormat(&self) -> BarcodeFormat;
 
-    /**
-     * Subclasses override this to decode the portion of a barcode between the start
-     * and end guard patterns.
-     *
-     * @param row row of black/white values to search
-     * @param startRange start/end offset of start guard pattern
-     * @param resultString {@link StringBuilder} to append decoded chars to
-     * @return horizontal offset of first pixel after the "middle" that was decoded
-     * @throws NotFoundException if decoding could not complete successfully
-     */
+    /// Subclasses override this to decode the portion of a barcode between the start
+    /// and end guard patterns.
+    ///
+    /// # Arguments
+    ///
+    /// - `row`: row of black/white values to search
+    /// - `startRange`: start/end offset of start guard pattern
+    /// - `resultString`: `StringBuilder` to append decoded chars to
+    ///
+    /// Returns horizontal offset of first pixel after the "middle" that was decoded.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND` if decoding could not complete successfully
     fn decodeMiddle(
         &self,
         row: &BitArray,
@@ -401,3 +419,62 @@ impl Reader for StandInStruct {
 }
 
 pub(crate) const STAND_IN: StandInStruct = StandInStruct {};
+
+#[cfg(test)]
+mod table_tests {
+    use super::*;
+    use crate::oned::one_d_reader::tests::row_from_runs;
+
+    fn decode_with_both_paths<const M: usize>(
+        table: &PatternTable<4, M>,
+        runs: &[u32],
+    ) -> Result<usize> {
+        let row = row_from_runs(runs, true);
+        let mut counters = [0u32; 4];
+        let via_table = decode_digit(&row, &mut counters, 0, table);
+        // The public trait method takes a plain slice and sums each pattern itself; both paths
+        // must agree.
+        let via_trait = STAND_IN.decodeDigit(&row, &mut counters, 0, table.patterns());
+        assert_eq!(via_table, via_trait, "runs {runs:?}");
+        via_table
+    }
+
+    #[test]
+    fn every_digit_is_seven_modules() {
+        assert!(L_PATTERN_TABLE.totals().iter().all(|&t| t == 7));
+        assert!(L_AND_G_PATTERN_TABLE.totals().iter().all(|&t| t == 7));
+    }
+
+    #[test]
+    fn every_l_and_g_pattern_decodes_to_its_index() {
+        for scale in 1..=3 {
+            for (index, pattern) in L_AND_G_PATTERN_TABLE.patterns().iter().enumerate() {
+                // Digits start on a space; a trailing space terminates the final bar.
+                let mut runs: Vec<u32> = pattern.iter().map(|w| w * scale).collect();
+                runs.push(scale);
+                assert_eq!(
+                    decode_with_both_paths(&L_AND_G_PATTERN_TABLE, &runs),
+                    Ok(index),
+                    "pattern {index} at scale {scale}"
+                );
+            }
+            for (index, pattern) in L_PATTERN_TABLE.patterns().iter().enumerate() {
+                let mut runs: Vec<u32> = pattern.iter().map(|w| w * scale).collect();
+                runs.push(scale);
+                assert_eq!(decode_with_both_paths(&L_PATTERN_TABLE, &runs), Ok(index));
+            }
+        }
+    }
+
+    #[test]
+    fn noise_and_failures_agree_between_paths() {
+        for runs in [
+            [4, 3, 2, 1, 2],
+            [1, 1, 1, 9, 1],
+            [2, 2, 2, 2, 2],
+            [9, 1, 1, 1, 1],
+        ] {
+            let _ = decode_with_both_paths(&L_AND_G_PATTERN_TABLE, &runs);
+        }
+    }
+}

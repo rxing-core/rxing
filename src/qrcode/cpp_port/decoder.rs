@@ -4,7 +4,6 @@
 */
 // SPDX-License-Identifier: Apache-2.0
 
-use crate::Exceptions;
 use crate::common::cpp_essentials::{DecoderResult, StructuredAppendInfo};
 use crate::common::reedsolomon::{PredefinedGenericGF, ReedSolomonDecoder};
 use crate::common::{
@@ -15,15 +14,17 @@ use crate::qrcode::cpp_port::bitmatrix_parser::{
     ReadCodewords, ReadFormatInformation, ReadVersion,
 };
 use crate::qrcode::decoder::DataBlock;
+use crate::{DecodeHints, Exceptions};
 
-/**
-* <p>Given data and error-correction codewords received, possibly corrupted by errors, attempts to
-* correct the errors in-place using Reed-Solomon error correction.</p>
-*
-* @param codewordBytes data and error correction codewords
-* @param numDataCodewords number of codewords that are data bytes
-* @return false if error correction fails
-*/
+/// Given data and error-correction codewords received, possibly corrupted by errors, attempts to
+/// correct the errors in-place using Reed-Solomon error correction.
+///
+/// # Arguments
+///
+/// - `codewordBytes`: data and error correction codewords
+/// - `numDataCodewords`: number of codewords that are data bytes
+///
+/// Returns false if error correction fails.
 pub fn CorrectErrors(codewordBytes: &mut [u8], numDataCodewords: u32) -> Result<bool> {
     let numECCodewords = ((codewordBytes.len() as u32) - numDataCodewords) as i32;
     let rs = ReedSolomonDecoder::new(PredefinedGenericGF::QrCodeField256.into());
@@ -33,9 +34,7 @@ pub fn CorrectErrors(codewordBytes: &mut [u8], numDataCodewords: u32) -> Result<
     Ok(true)
 }
 
-/**
-* See specification GBT 18284-2000
-*/
+/// See specification GBT 18284-2000
 pub fn DecodeHanziSegment(
     bits: &mut BitSource,
     count: u32,
@@ -43,6 +42,9 @@ pub fn DecodeHanziSegment(
 ) -> Result<()> {
     let mut count = count;
 
+    if (count as usize).saturating_mul(13) > bits.available() {
+        return Err(Exceptions::FORMAT);
+    }
     // Each character will require 2 bytes, decode as GB2312
     // There is no ECI value for GB2312, use GB18030 which is a superset
     result.switch_encoding(CharacterSet::GB18030, false);
@@ -71,10 +73,31 @@ pub fn DecodeKanjiSegment(
     count: u32,
     result: &mut ECIStringBuilder,
 ) -> Result<()> {
+    decode_kanji_segment(bits, count, result, false)
+}
+
+/// Decodes a Kanji-mode segment. Without an ECI in effect, its bytes are read as Shift_JIS, or
+/// as ISO-8859-1 when `spec_conform` is set (`DecodeHints::QrAssumeSpecConformInput`).
+fn decode_kanji_segment(
+    bits: &mut BitSource,
+    count: u32,
+    result: &mut ECIStringBuilder,
+    spec_conform: bool,
+) -> Result<()> {
     let mut count = count;
+    if (count as usize).saturating_mul(13) > bits.available() {
+        return Err(Exceptions::FORMAT);
+    }
     // Each character will require 2 bytes. Read the characters as 2-byte pairs
-    // and decode as Shift_JIS afterwards
-    result.switch_encoding(CharacterSet::Shift_JIS, false);
+    // and decode as Shift_JIS afterwards (ISO-8859-1 per ISO/IEC 18004 if spec_conform)
+    result.switch_encoding(
+        if spec_conform {
+            CharacterSet::ISO8859_1
+        } else {
+            CharacterSet::Shift_JIS
+        },
+        false,
+    );
     result.reserve(2 * count as usize);
 
     while count > 0 {
@@ -100,7 +123,29 @@ pub fn DecodeByteSegment(
     count: u32,
     result: &mut ECIStringBuilder,
 ) -> Result<()> {
-    result.switch_encoding(CharacterSet::Unknown, false);
+    decode_byte_segment(bits, count, result, false)
+}
+
+/// Decodes a byte-mode segment. Without an ECI in effect, its encoding is left unknown (taken
+/// from `DecodeHints::CharacterSet` or guessed later), or is ISO-8859-1 when `spec_conform` is
+/// set (`DecodeHints::QrAssumeSpecConformInput`).
+fn decode_byte_segment(
+    bits: &mut BitSource,
+    count: u32,
+    result: &mut ECIStringBuilder,
+    spec_conform: bool,
+) -> Result<()> {
+    if (count as usize).saturating_mul(8) > bits.available() {
+        return Err(Exceptions::FORMAT);
+    }
+    result.switch_encoding(
+        if spec_conform {
+            CharacterSet::ISO8859_1
+        } else {
+            CharacterSet::Unknown
+        },
+        false,
+    );
     result.reserve(count as usize);
 
     for _i in 0..count {
@@ -112,9 +157,7 @@ pub fn DecodeByteSegment(
 
 pub fn ToAlphaNumericChar(value: u32) -> Result<char> {
     let value = value as usize;
-    /**
-     * See ISO 18004:2006, 6.4.4 Table 5
-     */
+    /// See ISO 18004:2006, 6.4.4 Table 5
     const ALPHANUMERIC_CHARS: [char; 45] = [
         '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H',
         'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z',
@@ -227,41 +270,48 @@ pub fn ParseECIValue(bits: &mut BitSource) -> Result<Eci> {
     Err(Exceptions::format_with("ParseECIValue: invalid value"))
 }
 
-/**
- * QR codes encode mode indicators and terminator codes into a constant bit length of 4.
- * Micro QR codes have terminator codes that vary in bit length but are always longer than
- * the mode indicators.
- * M1 - 0 length mode code, 3 bits terminator code
- * M2 - 1 bit mode code, 5 bits terminator code
- * M3 - 2 bit mode code, 7 bits terminator code
- * M4 - 3 bit mode code, 9 bits terminator code
- * IsTerminator peaks into the bit stream to see if the current position is at the start of
- * a terminator code.  If true, then the decoding can finish. If false, then the decoding
- * can read off the next mode code.
- *
- * See ISO 18004:2015, 7.4.1 Table 2
- *
- * @param bits the stream of bits that might have a terminator code
- * @param version the QR or micro QR code version
- */
+/// QR codes encode mode indicators and terminator codes into a constant bit length of 4. Micro QR
+/// codes have terminator codes that vary in bit length but are always longer than the mode
+/// indicators. M1 - 0 length mode code, 3 bits terminator code M2 - 1 bit mode code, 5 bits
+/// terminator code M3 - 2 bit mode code, 7 bits terminator code M4 - 3 bit mode code, 9 bits
+/// terminator code IsTerminator peaks into the bit stream to see if the current position is at the
+/// start of a terminator code.  If true, then the decoding can finish. If false, then the decoding
+/// can read off the next mode code.
+///
+/// See ISO 18004:2015, 7.4.1 Table 2
+///
+/// # Arguments
+///
+/// - `bits`: the stream of bits that might have a terminator code
+/// - `version`: the QR or micro QR code version
 pub fn IsEndOfStream(bits: &mut BitSource, version: &Version) -> Result<bool> {
     let bitsRequired = Mode::get_terminator_bit_length(version); //super::qr_codec_mode::TerminatorBitsLength(version);
     let bitsAvailable = std::cmp::min(bits.available(), bitsRequired as usize);
     Ok(bitsAvailable == 0 || bits.peak_bits(bitsAvailable)? == 0)
 }
 
-/**
-* <p>QR Codes can encode text as bits in one of several modes, and can use multiple modes
-* in one QR Code. This method decodes the bits back into text.</p>
-*
-* <p>See ISO 18004:2006, 6.4.3 - 6.4.7</p>
-*/
+/// QR Codes can encode text as bits in one of several modes, and can use multiple modes
+/// in one QR Code. This method decodes the bits back into text.
+///
+/// See ISO 18004:2006, 6.4.3 - 6.4.7
 // ZXING_EXPORT_TEST_ONLY
 pub fn DecodeBitStream(
     bytes: &[u8],
     version: &Version,
     ecLevel: ErrorCorrectionLevel,
 ) -> Result<DecoderResult<bool>> {
+    DecodeBitStreamWithHints(bytes, version, ecLevel, &DecodeHints::default())
+}
+
+/// Like [`DecodeBitStream`], applying the text hints `QrAssumeSpecConformInput` and
+/// `CharacterSet`.
+pub fn DecodeBitStreamWithHints(
+    bytes: &[u8],
+    version: &Version,
+    ecLevel: ErrorCorrectionLevel,
+    hints: &DecodeHints,
+) -> Result<DecoderResult<bool>> {
+    let spec_conform = hints.QrAssumeSpecConformInput == Some(true);
     let mut bits = BitSource::new(bytes);
     let mut result = ECIStringBuilder::default();
     // Error error;
@@ -354,8 +404,12 @@ pub fn DecodeBitStream(
                         Mode::ALPHANUMERIC => {
                             DecodeAlphanumericSegment(&mut bits, count, &mut result)?
                         }
-                        Mode::BYTE => DecodeByteSegment(&mut bits, count, &mut result)?,
-                        Mode::KANJI => DecodeKanjiSegment(&mut bits, count, &mut result)?,
+                        Mode::BYTE => {
+                            decode_byte_segment(&mut bits, count, &mut result, spec_conform)?
+                        }
+                        Mode::KANJI => {
+                            decode_kanji_segment(&mut bits, count, &mut result, spec_conform)?
+                        }
                         _ => return Err(Exceptions::format_with("Invalid CodecMode")), //throw FormatError("Invalid CodecMode");
                     };
                 }
@@ -369,16 +423,25 @@ pub fn DecodeBitStream(
         .withEcLevel(ecLevel.to_string())
         .withVersionNumber(version.getVersionNumber())
         .withStructuredAppend(structuredAppend)
-        .withIsModel1(version.isModel1()))
+        .withIsModel1(version.isModel1())
+        .withCharacterSetHint(hints.CharacterSet.clone()))
 }
 
 pub fn Decode(bits: &BitMatrix) -> Result<DecoderResult<bool>> {
+    DecodeWithHints(bits, &DecodeHints::default())
+}
+
+/// Like [`Decode`], applying the text hints `QrAssumeSpecConformInput` and `CharacterSet`.
+pub fn DecodeWithHints(bits: &BitMatrix, hints: &DecodeHints) -> Result<DecoderResult<bool>> {
     if !Version::HasValidSize(bits) {
         return Err(Exceptions::format_with("Invalid symbol size"));
     }
     let Ok(formatInfo) = ReadFormatInformation(bits) else {
         return Err(Exceptions::format_with("Invalid format information"));
     };
+    if !formatInfo.isValid() {
+        return Err(Exceptions::format_with("Invalid format information"));
+    }
 
     let Ok(pversion) = ReadVersion(bits, formatInfo.qr_type()) else {
         return Err(Exceptions::format_with("Invalid version"));
@@ -422,10 +485,13 @@ pub fn Decode(bits: &BitMatrix) -> Result<DecoderResult<bool>> {
     }
 
     // Decode the contents of that stream of bytes
-    Ok(
-        DecodeBitStream(&resultBytes, version, formatInfo.error_correction_level)?
-            .withIsMirrored(formatInfo.isMirrored),
-    )
+    Ok(DecodeBitStreamWithHints(
+        &resultBytes,
+        version,
+        formatInfo.error_correction_level,
+        hints,
+    )?
+    .withIsMirrored(formatInfo.isMirrored))
 }
 
 // } // namespace ZXing::QRCode

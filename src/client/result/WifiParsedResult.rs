@@ -18,11 +18,9 @@
 
 use super::{ParsedRXingResult, ParsedRXingResultType, ResultParser};
 
-/**
- * Represents a parsed result that encodes wifi network information, like SSID and password.
- *
- * @author Vikram Aggarwal
- */
+/// Represents a parsed result that encodes wifi network information, like SSID and password.
+///
+/// Author: Vikram Aggarwal
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct WifiParsedRXingResult {
     ssid: String,
@@ -52,10 +50,12 @@ impl ParsedRXingResult for WifiParsedRXingResult {
 }
 
 impl WifiParsedRXingResult {
+    /// Creates a result. Parsing builds these for you; this is for custom parsers and tests.
     pub fn new(networkEncryption: String, ssid: String, password: String) -> Self {
         Self::with_hidden(networkEncryption, ssid, password, false)
     }
 
+    /// Like [`new`](Self::new), also setting whether the network is hidden.
     pub fn with_hidden(
         networkEncryption: String,
         ssid: String,
@@ -74,6 +74,7 @@ impl WifiParsedRXingResult {
         )
     }
 
+    /// Like [`with_hidden`](Self::with_hidden), also setting the WPA2 Enterprise (EAP) fields.
     #[allow(clippy::too_many_arguments)]
     pub fn with_details(
         networkEncryption: String,
@@ -97,34 +98,44 @@ impl WifiParsedRXingResult {
         }
     }
 
+    /// Returns the network name (the `S:` field).
     pub fn getSsid(&self) -> &str {
         &self.ssid
     }
 
+    /// Returns the encryption type from the `T:` field, such as `"WPA"`, `"WEP"` or
+    /// `"WPA2-EAP"`; `"nopass"` when the field is absent.
     pub fn getNetworkEncryption(&self) -> &str {
         &self.networkEncryption
     }
 
+    /// Returns the password (the `P:` field), or an empty string.
     pub fn getPassword(&self) -> &str {
         &self.password
     }
 
+    /// Returns `true` if the network is hidden (`H:true`).
     pub fn isHidden(&self) -> bool {
         self.hidden
     }
 
+    /// Returns the WPA2 Enterprise user name (the `I:` field), or an empty string.
     pub fn getIdentity(&self) -> &str {
         &self.identity
     }
 
+    /// Returns the WPA2 Enterprise anonymous identity (the `A:` field), or an empty string.
     pub fn getAnonymousIdentity(&self) -> &str {
         &self.anonymousIdentity
     }
 
+    /// Returns the EAP method (the `E:` field), such as `"TTLS"` or `"PEAP"`, or an empty string.
     pub fn getEapMethod(&self) -> &str {
         &self.eapMethod
     }
 
+    /// Returns the phase 2 authentication method (the `PH2:` field), such as `"MSCHAPV2"`, or an
+    /// empty string.
     pub fn getPhase2Method(&self) -> &str {
         &self.phase2Method
     }

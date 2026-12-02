@@ -16,12 +16,12 @@
 #[cfg(feature = "decoders")]
 use crate::LuminanceSource;
 use crate::common::BitArray;
-use once_cell::sync::Lazy;
 use regex::Regex;
 use std::borrow::Cow;
+use std::sync::LazyLock;
 
-static SPACES: Lazy<Regex> = Lazy::new(|| Regex::new("\\s+").unwrap());
-static DOTX: Lazy<Regex> = Lazy::new(|| Regex::new("[^.X]").unwrap());
+static SPACES: LazyLock<Regex> = LazyLock::new(|| Regex::new("\\s+").unwrap());
+static DOTX: LazyLock<Regex> = LazyLock::new(|| Regex::new("[^.X]").unwrap());
 
 #[derive(Clone)]
 #[cfg(feature = "decoders")]

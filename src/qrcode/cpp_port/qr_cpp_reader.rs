@@ -129,7 +129,7 @@ use crate::{
 use crate::multi::MultipleBarcodeReader;
 
 use super::{
-    decoder::Decode,
+    decoder::DecodeWithHints,
     detector::{
         DetectPureMQR, DetectPureQR, DetectPureRMQR, FindFinderPatterns, FinderPatternSet,
         GenerateFinderPatternSets, SampleMQR, SampleQR, SampleRMQR,
@@ -139,17 +139,29 @@ use super::{
 /// Dilation radii tried by [`QrReader::decode_qr_dilated`], as fractions of the module size.
 const DILATION_MODULE_FRACTIONS: [f32; 2] = [0.2, 0.35];
 
+/// Reads QR Code, Micro QR Code and rMQR (rectangular Micro QR Code) symbols. Ported from
+/// zxing-cpp.
+///
+/// Compared with [`QRCodeReader`](crate::qrcode::QRCodeReader), the port of ZXing's Java reader:
+///
+/// - It also reads Micro QR Code and rMQR. Use
+///   [`PossibleFormats`](crate::DecodeHints::PossibleFormats) to limit which of the three
+///   it looks for.
+/// - For stylized codes whose dark modules are drawn as dots or thin strokes, it retries on a
+///   dilated copy of the image.
+/// - It can return every symbol in the image through `MultipleBarcodeReader`, with the
+///   `multi_barcode_readers` feature.
+/// - It implements [`ImmutableReader`](crate::ImmutableReader), so it can decode through a shared
+///   reference.
+///
+/// [`MultiFormatReader`](crate::MultiFormatReader) tries this reader first and falls back to
+/// `QRCodeReader` for QR Code. It honors the same decode hints, including
+/// [`CharacterSet`](crate::DecodeHints::CharacterSet) and
+/// [`QrAssumeSpecConformInput`](crate::DecodeHints::QrAssumeSpecConformInput).
 #[derive(Default)]
 pub struct QrReader;
 
 impl Reader for QrReader {
-    fn decode<B: crate::Binarizer>(
-        &mut self,
-        image: &mut crate::BinaryBitmap<B>,
-    ) -> crate::common::Result<crate::RXingResult> {
-        self.decode_with_hints(image, &DecodeHints::default())
-    }
-
     fn decode_with_hints<B: crate::Binarizer>(
         &mut self,
         image: &mut crate::BinaryBitmap<B>,
@@ -190,10 +202,7 @@ impl MultipleBarcodeReader for QrReader {
 impl QrReader {
     /// Decode sampled QR bits, returning the result only if it is valid.
     fn decode_qr_bits(bits: &BitMatrix, hints: &DecodeHints) -> Option<DecoderResult<bool>> {
-        Decode(bits)
-            .ok()
-            .map(|r| r.withCharacterSetHint(hints.CharacterSet.clone()))
-            .filter(|r| r.isValid())
+        DecodeWithHints(bits, hints).ok().filter(|r| r.isValid())
     }
 
     /// Fallback for stylized QR codes whose dark modules are drawn as marks much
@@ -218,22 +227,38 @@ impl QrReader {
         let module_size =
             fpSet.tl.distance(fpSet.tr).max(fpSet.tl.distance(fpSet.bl)) / (dimension - 7) as f32;
 
+        // Each dilated copy costs O(width * height) time and width * height / 8 bytes,
+        // whatever its radius, so the work is bounded by the number of copies, not by
+        // the radius. Once the cache is full, the closest cached radius is reused, so
+        // every finder pattern set still gets a dilated retry.
+        const MAX_DILATED_CACHE_ENTRIES: usize = 8;
+        // A radius at least this large already spreads every set pixel across the image.
+        let max_radius = binImg.getWidth().max(binImg.getHeight());
+
         let mut last_radius = 0;
         for fraction in DILATION_MODULE_FRACTIONS {
-            let radius = (module_size * fraction).round() as u32;
-            if radius == 0 || radius == last_radius {
+            let wanted = ((module_size * fraction).round() as u32).min(max_radius);
+            if wanted == 0 {
+                continue;
+            }
+
+            let idx = match cache.iter().position(|(r, _)| *r == wanted) {
+                Some(idx) => idx,
+                None if cache.len() < MAX_DILATED_CACHE_ENTRIES => {
+                    cache.push((wanted, dilate(binImg, wanted)?));
+                    cache.len() - 1
+                }
+                None => cache
+                    .iter()
+                    .enumerate()
+                    .min_by_key(|(_, (r, _))| r.abs_diff(wanted))
+                    .map(|(idx, _)| idx)?,
+            };
+            let (radius, dilated) = (cache[idx].0, &cache[idx].1);
+            if radius == last_radius {
                 continue;
             }
             last_radius = radius;
-
-            let idx = match cache.iter().position(|(r, _)| *r == radius) {
-                Some(idx) => idx,
-                None => {
-                    cache.push((radius, dilate(binImg, radius)?));
-                    cache.len() - 1
-                }
-            };
-            let dilated = &cache[idx].1;
 
             let Ok(detectorResult) = SampleQR(dilated, fpSet) else {
                 continue;
@@ -346,8 +371,7 @@ impl QrReader {
                 let detectorResult = SampleMQR(binImg, *fp);
                 if let Ok(detectorResult) = detectorResult {
                     // if (detectorResult.is_ok()) {
-                    let decoderResult = Decode(detectorResult.getBits())
-                        .map(|r| r.withCharacterSetHint(hints.CharacterSet.clone()));
+                    let decoderResult = DecodeWithHints(detectorResult.getBits(), hints);
                     let position = detectorResult.getPoints();
                     if let Ok(decoderResult) = decoderResult
                         && decoderResult.isValid()
@@ -375,8 +399,7 @@ impl QrReader {
                 let detectorResult = SampleRMQR(binImg, *fp);
                 if let Ok(detectorResult) = detectorResult {
                     // if (detectorResult.is_ok()) {
-                    let decoderResult = Decode(detectorResult.getBits())
-                        .map(|r| r.withCharacterSetHint(hints.CharacterSet.clone()));
+                    let decoderResult = DecodeWithHints(detectorResult.getBits(), hints);
                     let position = detectorResult.getPoints();
                     if let Ok(decoderResult) = decoderResult
                         && decoderResult.isValid()
@@ -434,9 +457,7 @@ impl QrReader {
             {
                 detectorResult = DetectPureRMQR(binImg);
             }
-        }
-
-        if detectorResult.is_err() {
+        } else {
             for decode_function in [DetectPureQR, DetectPureMQR, DetectPureRMQR] {
                 detectorResult = decode_function(binImg);
                 if detectorResult.is_ok() {
@@ -457,8 +478,7 @@ impl QrReader {
         // if (!detectorResult.isValid())
         // 	{return {};}
 
-        let decoderResult =
-            Decode(detectorResult.getBits())?.withCharacterSetHint(hints.CharacterSet.clone());
+        let decoderResult = DecodeWithHints(detectorResult.getBits(), hints)?;
         let position = detectorResult.getPoints();
 
         Ok(RXingResult::with_decoder_result(
@@ -500,14 +520,14 @@ fn dilate(image: &BitMatrix, radius: u32) -> Option<BitMatrix> {
 fn dilate_line(len: u32, radius: u32, get: impl Fn(u32) -> bool, mut set: impl FnMut(u32)) {
     let mut last_set: Option<u32> = None;
     // Scan ahead by `radius` so `last_set` covers [i - radius, i + radius].
-    for lead in 0..len + radius {
+    for lead in 0..len.saturating_add(radius) {
         if lead < len && get(lead) {
             last_set = Some(lead);
         }
         let Some(i) = lead.checked_sub(radius) else {
             continue;
         };
-        if last_set.is_some_and(|s| s + radius >= i) {
+        if last_set.is_some_and(|s| s.saturating_add(radius) >= i) {
             set(i);
         }
     }

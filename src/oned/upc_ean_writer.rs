@@ -16,13 +16,10 @@
 
 use super::OneDimensionalCodeWriter;
 
-/**
- * <p>Encapsulates functionality and implementation that is common to UPC and EAN families
- * of one-dimensional barcodes.</p>
- *
- * @author aripollak@gmail.com (Ari Pollak)
- * @author dsbnatut@gmail.com (Kazuki Nishiura)
- */
+/// Encapsulates functionality and implementation that is common to UPC and EAN families
+/// of one-dimensional barcodes.
+///
+/// Authors: aripollak@gmail.com (Ari Pollak), dsbnatut@gmail.com (Kazuki Nishiura)
 pub trait UPCEANWriter: OneDimensionalCodeWriter {
     const DEFAULT_MARGIN: u32 = 9;
 }

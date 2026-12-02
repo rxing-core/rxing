@@ -14,6 +14,10 @@
  * limitations under the License.
  */
 
+//! Tries to parse results that are a URI of some kind.
+//!
+//! Author: Sean Owen
+
 // package com.google.zxing.client.result;
 
 // import com.google.zxing.RXingResult;
@@ -21,32 +25,29 @@
 // import java.util.regex.Matcher;
 // import java.util.regex.Pattern;
 
-use once_cell::sync::Lazy;
-/**
- * Tries to parse results that are a URI of some kind.
- *
- * @author Sean Owen
- */
 // public final class URIRXingResultParser extends RXingResultParser {
 use regex::Regex;
+use std::sync::LazyLock;
 
 use crate::RXingResult;
 
 use super::{ParsedClientResult, ResultParser, URIParsedRXingResult};
 
-static ALLOWED_URI_CHARS: Lazy<Regex> = Lazy::new(|| {
+static ALLOWED_URI_CHARS: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(ALLOWED_URI_CHARS_PATTERN).expect("Regex patterns should always compile")
 });
-static USER_IN_HOST: Lazy<Regex> =
-    Lazy::new(|| Regex::new(":/*([^/@]+)@[^/]+").expect("Regex patterns should always compile"));
+static USER_IN_HOST: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(":/*([^/@]+)@[^/]+").expect("Regex patterns should always compile")
+});
 
 /// See http://www.ietf.org/rfc/rfc2396.txt
-static URL_WITH_PROTOCOL_PATTERN: Lazy<Regex> =
-    Lazy::new(|| Regex::new("[a-zA-Z][a-zA-Z0-9+-.]+:").unwrap());
+static URL_WITH_PROTOCOL_PATTERN: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("[a-zA-Z][a-zA-Z0-9+\\-.]+:").unwrap());
 
 /// (host name elements; allow up to say 6 domain elements), (maybe port), (query, path or nothing)
-static URL_WITHOUT_PROTOCOL_PATTERN: Lazy<Regex> =
-    Lazy::new(|| Regex::new("([a-zA-Z0-9\\-]+\\.){1,6}[a-zA-Z]{2,}(:\\d{1,5})?(/|\\?|$)").unwrap());
+static URL_WITHOUT_PROTOCOL_PATTERN: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("([a-zA-Z0-9\\-]+\\.){1,6}[a-zA-Z]{2,}(:\\d{1,5})?(/|\\?|$)").unwrap()
+});
 
 const ALLOWED_URI_CHARS_PATTERN: &str = "[-._~:/?#\\[\\]@!$&'()*+,;=%A-Za-z0-9]+";
 
@@ -71,14 +72,11 @@ pub fn parse(result: &RXingResult) -> Option<ParsedClientResult> {
     )))
 }
 
-/**
- * @return true if the URI contains suspicious patterns that may suggest it intends to
- *  mislead the user about its true nature. At the moment this looks for the presence
- *  of user/password syntax in the host/authority portion of a URI which may be used
- *  in attempts to make the URI's host appear to be other than it is. Example:
- *  http://yourbank.com@phisher.com  This URI connects to phisher.com but may appear
- *  to connect to yourbank.com at first glance.
- */
+/// Returns true if the URI contains suspicious patterns that may suggest it intends to mislead the
+/// user about its true nature. At the moment this looks for the presence of user/password syntax in
+/// the host/authority portion of a URI which may be used in attempts to make the URI's host appear
+/// to be other than it is. Example: http://yourbank.com@phisher.com  This URI connects to
+/// phisher.com but may appear to connect to yourbank.com at first glance.
 pub fn is_possibly_malicious_uri(uri: &str) -> bool {
     let allowed = if let Some(fnd) = ALLOWED_URI_CHARS.find(uri) {
         fnd.start() == 0 && fnd.end() == uri.len()

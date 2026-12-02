@@ -21,28 +21,21 @@ use crate::common::Result;
 
 use super::{GenericGF, GenericGFPoly, GenericGFRef};
 
-/**
- * <p>Implements Reed-Solomon decoding, as the name implies.</p>
- *
- * <p>The algorithm will not be explained here, but the following references were helpful
- * in creating this implementation:</p>
- *
- * <ul>
- * <li>Bruce Maggs.
- * <a href="http://www.cs.cmu.edu/afs/cs.cmu.edu/project/pscico-guyb/realworld/www/rs_decode.ps">
- * "Decoding Reed-Solomon Codes"</a> (see discussion of Forney's Formula)</li>
- * <li>J.I. Hall. <a href="www.mth.msu.edu/~jhall/classes/codenotes/GRS.pdf">
- * "Chapter 5. Generalized Reed-Solomon Codes"</a>
- * (see discussion of Euclidean algorithm)</li>
- * </ul>
- *
- * <p>Much credit is due to William Rucklidge since portions of this code are an indirect
- * port of his C++ Reed-Solomon implementation.</p>
- *
- * @author Sean Owen
- * @author William Rucklidge
- * @author sanfordsquires
- */
+/// Implements Reed-Solomon decoding, as the name implies.
+///
+/// The algorithm will not be explained here, but the following references were helpful
+/// in creating this implementation:
+/// - Bruce Maggs, ["Decoding Reed-Solomon
+///   Codes"](http://www.cs.cmu.edu/afs/cs.cmu.edu/project/pscico-guyb/realworld/www/rs_decode.ps)
+///   (see discussion of Forney's Formula)
+/// - J.I. Hall, ["Chapter 5. Generalized Reed-Solomon
+///   Codes"](https://www.mth.msu.edu/~jhall/classes/codenotes/GRS.pdf)
+///   (see discussion of Euclidean algorithm)
+///
+/// Much credit is due to William Rucklidge since portions of this code are an indirect
+/// port of his C++ Reed-Solomon implementation.
+///
+/// Authors: Sean Owen, William Rucklidge, sanfordsquires
 pub struct ReedSolomonDecoder {
     field: GenericGFRef,
 }
@@ -52,20 +45,40 @@ impl ReedSolomonDecoder {
         Self { field }
     }
 
-    /**
-     * <p>Decodes given set of received codewords, which include both data and error-correction
-     * codewords. Really, this means it uses Reed-Solomon to detect and correct errors, in-place,
-     * in the input.</p>
-     *
-     * @param received data and error-correction codewords
-     * @param twoS number of error-correction codewords available
-     * @throws ReedSolomonException if decoding fails for any reason
-     */
-    pub fn decode<T: Copy>(&self, received: &mut [T], twoS: i32) -> Result<usize>
+    /// Decodes given set of received codewords, which include both data and error-correction
+    /// codewords. Really, this means it uses Reed-Solomon to detect and correct errors, in-place,
+    /// in the input.
+    ///
+    /// # Arguments
+    ///
+    /// - `received`: data and error-correction codewords
+    /// - `twoS`: number of error-correction codewords available
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::REED_SOLOMON` if decoding fails for any reason
+    pub fn decode<T>(&self, received: &mut [T], twoS: i32) -> Result<usize>
     where
+        T: Copy + TryFrom<i32>,
         i32: From<T>,
-        T: TryFrom<i32>,
     {
+        if twoS < 0 {
+            return Err(Exceptions::illegal_argument_with(
+                "twoS must not be negative",
+            ));
+        }
+        let field_size = self.field.getSize() as i32;
+        if twoS + self.field.getGeneratorBase() > field_size {
+            return Err(Exceptions::reed_solomon_with(
+                "twoS exceeds Galois field size",
+            ));
+        }
+        if received.iter().any(|&v| {
+            let val = i32::from(v);
+            val < 0 || val >= field_size
+        }) {
+            return Err(Exceptions::reed_solomon_with("codeword out of field range"));
+        }
         let poly = GenericGFPoly::new(self.field, received)?;
         // The error-location/magnitude search is `i32`-only; keep it monomorphization-free.
         let corrections = self.computeCorrections(&poly, received.len(), twoS)?;
@@ -89,7 +102,6 @@ impl ReedSolomonDecoder {
         let mut syndromeCoefficients = vec![0; twoS as usize];
         let mut noError = true;
         for i in 0..twoS {
-            //for (int i = 0; i < twoS; i++) {
             let eval = poly.evaluateAt(self.field.exp(i + self.field.getGeneratorBase()) as usize);
             let len = syndromeCoefficients.len();
             syndromeCoefficients[len - 1 - i as usize] = eval;
@@ -100,18 +112,17 @@ impl ReedSolomonDecoder {
         if noError {
             return Ok(Vec::new());
         }
-        let Ok(syndrome) = GenericGFPoly::new::<i32>(self.field, &syndromeCoefficients) else {
+        let Ok(syndrome) = GenericGFPoly::from_coefficients(self.field, syndromeCoefficients)
+        else {
             return Err(Exceptions::REED_SOLOMON);
         };
-        let sigmaOmega = self.runEuclideanAlgorithm(
+        let (sigma, omega) = self.runEuclideanAlgorithm(
             &GenericGF::buildMonomial(self.field, twoS as usize, 1),
             &syndrome,
             twoS as usize,
         )?;
-        let sigma = &sigmaOmega[0];
-        let omega = &sigmaOmega[1];
-        let errorLocations = self.findErrorLocations(sigma)?;
-        let errorMagnitudes = self.findErrorMagnitudes(omega, &errorLocations)?;
+        let errorLocations = self.findErrorLocations(&sigma)?;
+        let errorMagnitudes = self.findErrorMagnitudes(&omega, &errorLocations)?;
         let mut corrections = Vec::with_capacity(errorLocations.len());
         for (error_location, error_magnitude) in errorLocations.iter().zip(errorMagnitudes) {
             // for i in 0..errorLocations.len() {
@@ -134,7 +145,7 @@ impl ReedSolomonDecoder {
         a: &GenericGFPoly,
         b: &GenericGFPoly,
         R: usize,
-    ) -> Result<Vec<GenericGFPoly>> {
+    ) -> Result<(GenericGFPoly, GenericGFPoly)> {
         // Assume a's degree is >= b's
         let mut a = a.clone();
         let mut b = b.clone();
@@ -193,7 +204,7 @@ impl ReedSolomonDecoder {
         };
         let sigma = t.multiply_with_scalar(inverse);
         let omega = r.multiply_with_scalar(inverse);
-        Ok(vec![sigma, omega])
+        Ok((sigma, omega))
     }
 
     fn findErrorLocations(&self, errorLocator: &GenericGFPoly) -> Result<Vec<usize>> {

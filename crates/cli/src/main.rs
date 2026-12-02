@@ -6,8 +6,6 @@ use std::{
 
 use clap::{ArgGroup, Parser, Subcommand};
 use rxing::{BarcodeFormat, MultiFormatWriter, Writer, datamatrix::encoder::SymbolShapeHint};
-#[allow(unused_imports)]
-use serde_json::de;
 
 #[derive(Parser)]
 #[command(author, version, about, long_about = None)]
@@ -98,7 +96,7 @@ enum Commands {
         return_codabar_start_end: Option<bool>,
 
         /// Allowed extension lengths for EAN or UPC barcodes. Other formats will ignore this.
-        /// Maps to an {@code int[]} of the allowed extension lengths, for example [2], [5], or [2, 5].
+        /// Takes the allowed extension lengths, for example 2, 5, or both.
         /// If it is optional to have an extension, do not set this hint. If this is set,
         /// and a UPC or EAN barcode is found but an extension is not, then no result will be returned
         /// at all.
@@ -177,19 +175,15 @@ enum Commands {
         #[arg(long, verbatim_doc_comment)]
         margin: Option<String>,
 
-        /**
-         Specifies whether to use compact mode for PDF417.
-        */
+        /// Specifies whether to use compact mode for PDF417.
         #[arg(long)]
         pdf_417_compact: Option<bool>,
 
-        /**
-         Specifies what compaction mode to use for PDF417
-         AUTO = 0,
-         TEXT = 1,
-         BYTE = 2,
-         NUMERIC = 3
-        */
+        /// Specifies what compaction mode to use for PDF417
+        /// AUTO = 0,
+        /// TEXT = 1,
+        /// BYTE = 2,
+        /// NUMERIC = 3
         #[arg(long)]
         pdf_417_compaction: Option<String>,
 
@@ -208,9 +202,7 @@ enum Commands {
         #[arg(long, verbatim_doc_comment)]
         aztec_layers: Option<i32>,
 
-        /**
-         Specifies the exact version of QR code to be encoded.
-        */
+        /// Specifies the exact version of QR code to be encoded.
         #[arg(long)]
         qr_version: Option<String>,
 
@@ -228,9 +220,7 @@ enum Commands {
         #[arg(long, verbatim_doc_comment)]
         qr_compact: Option<bool>,
 
-        /**
-         Specifies whether the data should be encoded to the GS1 standard/
-        */
+        /// Specifies whether the data should be encoded to the GS1 standard.
         #[arg(long)]
         gs1_format: Option<bool>,
 
@@ -239,16 +229,12 @@ enum Commands {
         #[arg(long, verbatim_doc_comment)]
         force_code_set: Option<String>,
 
-        /**
-         Forces C40 encoding for data-matrix. This
-        */
+        /// Forces C40 encoding for Data Matrix.
         #[arg(long)]
         force_c40: Option<bool>,
 
-        /**
-         Specifies whether to use compact mode for Code-128 code.
-         This can yield slightly smaller bar codes.
-        */
+        /// Specifies whether to use compact mode for Code-128 code.
+        /// This can yield slightly smaller bar codes.
         #[arg(long)]
         code_128_compact: Option<bool>,
     },
@@ -443,11 +429,9 @@ fn decode_command(
     }
 
     let path = PathBuf::from(file_name);
-    let extension = if let Some(ext) = path.extension() {
-        ext.to_string_lossy().to_string()
-    } else {
-        String::default()
-    };
+    let is_svg = path
+        .extension()
+        .is_some_and(|ext| ext.to_string_lossy().eq_ignore_ascii_case("svg"));
 
     if *decode_multi && *filtered {
         eprintln!("error: --filtered is not supported with --decode-multi");
@@ -455,55 +439,51 @@ fn decode_command(
     }
 
     if *decode_multi {
-        let results = if extension == "svg" {
+        let results = if is_svg {
             rxing::helpers::detect_multiple_in_svg_with_hints(file_name, &mut hints.into())
         } else {
             rxing::helpers::detect_multiple_in_file_with_hints(file_name, &mut hints.into())
         };
         match results {
             Ok(result_array) => {
-                if !*detailed_results_json {
-                    println!("Found {} results", result_array.len());
-                } else {
-                    println!("[");
-                }
-                for (i, result) in result_array.into_iter().enumerate() {
-                    let json_prefix = if *detailed_results_json && i > 0 {
-                        ","
-                    } else {
-                        ""
-                    };
-                    let prefix = if *detailed_results_json {
-                        json_prefix.to_string()
-                    } else {
-                        format!("\nResult {}:", i)
-                    };
-                    println!(
-                        "{}\n{}",
-                        prefix,
-                        print_result(
-                            &result,
-                            *detailed_result,
-                            *detailed_results_json,
-                            *raw_bytes,
-                            *parsed_bytes
-                        )
-                    );
-                }
                 if *detailed_results_json {
-                    println!("]");
+                    match serde_json::to_string_pretty(&result_array) {
+                        Ok(json) => println!("{json}"),
+                        Err(err) => {
+                            eprintln!("Error serializing results to JSON: {err}");
+                            return ExitCode::FAILURE;
+                        }
+                    }
+                } else {
+                    println!("Found {} results", result_array.len());
+                    for (i, result) in result_array.iter().enumerate() {
+                        println!(
+                            "\nResult {i}:\n{}",
+                            print_result(
+                                result,
+                                *detailed_result,
+                                false,
+                                *raw_bytes,
+                                *parsed_bytes
+                            )
+                        );
+                    }
                 }
                 ExitCode::SUCCESS
             }
             Err(search_err) => {
-                println!(
+                eprintln!(
                     "Error while attempting to locate multiple barcodes in '{file_name}': {search_err}"
                 );
                 ExitCode::FAILURE
             }
         }
     } else {
-        let result = if extension == "svg" {
+        if is_svg && *filtered {
+            eprintln!("error: --filtered is not supported with SVG input");
+            return ExitCode::FAILURE;
+        }
+        let result = if is_svg {
             rxing::helpers::detect_in_svg_with_hints(file_name, None, &mut hints.into())
         } else if *filtered {
             rxing::helpers::detect_in_file_filtered_with_hints(file_name, None, &mut hints.into())
@@ -532,7 +512,9 @@ fn decode_command(
                 ExitCode::SUCCESS
             }
             Err(search_err) => {
-                println!("Error while attempting to locate barcode in '{file_name}': {search_err}");
+                eprintln!(
+                    "Error while attempting to locate barcode in '{file_name}': {search_err}"
+                );
                 ExitCode::FAILURE
             }
         }
@@ -574,20 +556,20 @@ fn encode_command(
     // }
 
     let input_data = if let Some(path_from) = data_file {
-        if path_from.exists() {
-            let Ok(fl) = std::fs::File::open(path_from) else {
-                println!("file cannot be opened");
+        match std::fs::read_to_string(path_from) {
+            Ok(content) => content,
+            Err(err) => {
+                eprintln!(
+                    "Could not read data file '{}': {err}",
+                    path_from.to_string_lossy()
+                );
                 return ExitCode::FAILURE;
-            };
-            std::io::read_to_string(fl).expect("file should read")
-        } else {
-            println!("{} does not exist", path_from.to_string_lossy());
-            return ExitCode::FAILURE;
+            }
         }
     } else if let Some(ds) = data {
         ds.to_owned()
     } else {
-        println!("Unknown error getting data");
+        eprintln!("Unknown error getting data");
         return ExitCode::FAILURE;
     };
 
@@ -671,7 +653,7 @@ fn encode_command(
     }
 
     if let Some(qr_compact) = qr_compact {
-        println!("Warning, QRCompact can generate unreadable barcodes");
+        eprintln!("Warning: QRCompact can generate unreadable barcodes");
         hints.insert(
             rxing::EncodeHintType::QR_COMPACT,
             rxing::EncodeHintValue::QrCompact(qr_compact.to_string()),
@@ -708,12 +690,21 @@ fn encode_command(
 
     // println!("Encode: file_name: {}, barcode_type: {}, width: {:?}, height: {:?}, data: '{:?}', data_file: {:?}", file_name, barcode_type, width, height, data, data_file);
 
+    let Ok(width_i32) = i32::try_from(*width) else {
+        eprintln!("Width {width} exceeds maximum supported size");
+        return ExitCode::FAILURE;
+    };
+    let Ok(height_i32) = i32::try_from(*height) else {
+        eprintln!("Height {height} exceeds maximum supported size");
+        return ExitCode::FAILURE;
+    };
+
     let writer = MultiFormatWriter;
     match writer.encode_with_hints(
         &input_data,
         barcode_type,
-        *width as i32,
-        *height as i32,
+        width_i32,
+        height_i32,
         &hints.into(),
     ) {
         Ok(result) => {
@@ -724,13 +715,13 @@ fn encode_command(
                     ExitCode::SUCCESS
                 }
                 Err(error) => {
-                    println!("Could not save '{file_name}': {error}");
+                    eprintln!("Could not save '{file_name}': {error}");
                     ExitCode::FAILURE
                 }
             }
         }
         Err(encode_error) => {
-            println!("Couldn't encode: {encode_error}");
+            eprintln!("Couldn't encode: {encode_error}");
             ExitCode::FAILURE
         }
     }
@@ -751,7 +742,7 @@ fn print_result(
             "[Barcode Format] {}\n[Metadata] {:?}\n[Points] {:?}\n[Number of Bits] {}\n[Timestamp] {}\n[Data] {}",
             result.getBarcodeFormat(),
             result.getRXingResultMetadata(),
-            result.getRXingResultPoints(),
+            result.getPoints(),
             result.getNumBits(),
             result.getTimestamp(),
             result_data
@@ -760,7 +751,9 @@ fn print_result(
         result
             .getRawBytes()
             .iter()
-            .fold(String::from(""), |acc, b| acc + " " + &b.to_string())
+            .map(u8::to_string)
+            .collect::<Vec<_>>()
+            .join(" ")
     } else if parsed {
         let parsed_data = rxing::client::result::parseRXingResult(result);
         parsed_data.to_string()

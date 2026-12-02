@@ -23,11 +23,9 @@ use crate::BarcodeFormat;
 
 use super::{ISBNParsedRXingResult, ParsedClientResult, ResultParser};
 
-/**
- * Parses strings of digits that represent a ISBN.
- *
- * @author jbreiden@google.com (Jeff Breidenbach)
- */
+/// Parses strings of digits that represent a ISBN.
+///
+/// Author: jbreiden@google.com (Jeff Breidenbach)
 pub fn parse(theRXingResult: &crate::RXingResult) -> Option<super::ParsedClientResult> {
     let format = theRXingResult.getBarcodeFormat();
     if *format != BarcodeFormat::EAN_13 {

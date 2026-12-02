@@ -14,9 +14,7 @@
  * limitations under the License.
  */
 
-/**
- * @author Guenther Grau
- */
+/// Author: Guenther Grau
 #[derive(Clone, Copy)]
 pub struct BarcodeMetadata {
     columnCount: u32,

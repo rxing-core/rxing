@@ -134,11 +134,9 @@ impl Quadrilateral {
             let d2 = self.0[i] - self.0[(i + 1) % N];
             let cp = d1.cross(d2);
 
-            // m = if m.abs() > cp { cp } else { m.abs() };
-
-            // M = if M.abs() > cp { M.abs() } else { cp };
-            m = f32::min((m).abs(), cp);
-            M = f32::max((M).abs(), cp);
+            let abs_cp = cp.abs();
+            m = f32::min(m, abs_cp);
+            M = f32::max(M, abs_cp);
 
             if i == 0 {
                 sign = cp > 0.0;
@@ -182,7 +180,7 @@ impl Quadrilateral {
         let mirror = mirror.unwrap_or_default();
 
         let mut res = *self;
-        res.0.rotate_left(((n + 4) % 4) as usize);
+        res.0.rotate_left(n.rem_euclid(4) as usize);
         // std::rotate_copy(q.begin(), q.begin() + ((n + 4) % 4), q.end(), res.begin());
         if mirror {
             res.0.swap(1, 3);

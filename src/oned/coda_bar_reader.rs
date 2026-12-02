@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-use rxing_one_d_proc_derive::OneDReader;
-
 use super::oned_constants::coda_bar::*;
 use crate::Exceptions;
 use crate::RXingResult;
@@ -25,19 +23,17 @@ use crate::{RXingResultMetadataType, RXingResultMetadataValue};
 
 use super::OneDReader;
 
-/**
- * <p>Decodes Codabar barcodes.</p>
- *
- * @author Bas Vijfwinkel
- * @author David Walker
- */
-#[derive(OneDReader)]
+/// Decodes Codabar barcodes.
+///
+/// Authors: Bas Vijfwinkel, David Walker
 pub struct CodaBarReader {
     // Keep some instance variables to avoid reallocations
     decodeRowRXingResult: String,
     counters: Vec<u32>,
     counterLength: usize,
 }
+
+crate::oned::impl_oned_reader!(CodaBarReader);
 
 impl Default for CodaBarReader {
     fn default() -> Self {
@@ -144,7 +140,7 @@ impl OneDReader for CodaBarReader {
             .counters
             .iter()
             .skip(startOffset)
-            .take(nextStart)
+            .take(nextStart.saturating_sub(1).saturating_sub(startOffset))
             .sum::<u32>();
         // for i in startOffset..(nextStart - 1) {
         //     runningCount += self.counters[i];
@@ -247,12 +243,13 @@ impl CodaBarReader {
         Ok(())
     }
 
-    /**
-     * Records the size of all runs of white and black pixels, starting with white.
-     * This is just like recordPattern, except it records all the counters, and
-     * uses our builtin "counters" member for storage.
-     * @param row row to count from
-     */
+    /// Records the size of all runs of white and black pixels, starting with white.
+    /// This is just like recordPattern, except it records all the counters, and
+    /// uses our builtin "counters" member for storage.
+    ///
+    /// # Arguments
+    ///
+    /// - `row`: row to count from
     fn setCounters(&mut self, row: &BitArray) -> Result<()> {
         self.counterLength = 0;
         // Start from the first white bit.
@@ -360,8 +357,8 @@ impl CodaBarReader {
             }
         }
 
-        for i in 0..CHARACTER_ENCODINGS.len() {
-            if CHARACTER_ENCODINGS[i] == pattern {
+        for (i, &encoding) in CHARACTER_ENCODINGS.iter().enumerate() {
+            if encoding == pattern {
                 return i as i32;
             }
         }

@@ -18,11 +18,9 @@
 
 use super::{ParsedRXingResult, ParsedRXingResultType, ResultParser, URIResultParser};
 
-/**
- * A simple result type encapsulating a URI that has no further interpretation.
- *
- * @author Sean Owen
- */
+/// A simple result type encapsulating a URI that has no further interpretation.
+///
+/// Author: Sean Owen
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct URIParsedRXingResult {
     uri: String,
@@ -41,6 +39,7 @@ impl ParsedRXingResult for URIParsedRXingResult {
     }
 }
 impl URIParsedRXingResult {
+    /// Creates a result. Parsing builds these for you; this is for custom parsers and tests. A URI without a scheme, or with only a host and port, gets `http://` prepended.
     pub fn new(uri: String, title: String) -> Self {
         Self {
             uri: Self::massage_uri(&uri),
@@ -48,28 +47,27 @@ impl URIParsedRXingResult {
         }
     }
 
+    /// Returns the URI, with `http://` added if it had no scheme.
     pub fn getURI(&self) -> &str {
         &self.uri
     }
 
+    /// Returns the page title from a `URLTO:` or `MEBKM:` entry, or an empty string.
     pub fn getTitle(&self) -> &str {
         &self.title
     }
 
-    /**
-     * @return true if the URI contains suspicious patterns that may suggest it intends to
-     *  mislead the user about its true nature
-     * @deprecated see {@link URIRXingResultParser#isPossiblyMaliciousURI(String)}
-     */
+    /// **Deprecated:** see `URIRXingResultParser::isPossiblyMaliciousURI(String)`
+    ///
+    /// Returns true if the URI contains suspicious patterns that may suggest it intends to mislead
+    /// the user about its true nature.
     #[deprecated]
     pub fn is_possibly_malicious_uri(&self) -> bool {
         URIResultParser::is_possibly_malicious_uri(&self.uri)
     }
 
-    /**
-     * Transforms a string that represents a URI into something more proper, by adding or canonicalizing
-     * the protocol.
-     */
+    /// Transforms a string that represents a URI into something more proper, by adding or
+    /// canonicalizing the protocol.
     fn massage_uri(uri: &str) -> String {
         let mut uri = String::from(uri.trim());
         // let protocolEnd = uri.find(':');
@@ -92,12 +90,8 @@ impl URIParsedRXingResult {
         let nextSlash = if let Some(pos) = uri[start..].find('/') {
             pos + start
         } else {
-            uri.chars().count()
+            uri.len()
         };
-        // let nextSlash = uri.indexOf('/', start);
-        // if (nextSlash < 0) {
-        //   nextSlash = uri.length();
-        // }
         ResultParser::isSubstringOfDigits(uri, start, nextSlash - start)
     }
 }

@@ -18,9 +18,7 @@ use std::fmt::Display;
 
 const BARCODE_ROW_UNKNOWN: i32 = -1;
 
-/**
- * @author Guenther Grau
- */
+/// Author: Guenther Grau
 #[derive(Clone, Copy)]
 pub struct Codeword {
     startX: u32,

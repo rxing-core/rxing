@@ -18,20 +18,13 @@ use crate::{BarcodeFormat, Binarizer, Exceptions, RXingResult, Reader, common::R
 
 use super::{EAN13Reader, OneDReader, UPCEANReader};
 
-/**
- * <p>Implements decoding of the UPC-A format.</p>
- *
- * @author dswitkin@google.com (Daniel Switkin)
- * @author Sean Owen
- */
+/// Implements decoding of the UPC-A format.
+///
+/// Authors: dswitkin@google.com (Daniel Switkin), Sean Owen
 #[derive(Default)]
 pub struct UPCAReader(EAN13Reader);
 
 impl Reader for UPCAReader {
-    fn decode<B: Binarizer>(&mut self, image: &mut crate::BinaryBitmap<B>) -> Result<RXingResult> {
-        Self::maybeReturnRXingResult(self.0.decode(image)?)
-    }
-
     fn decode_with_hints<B: Binarizer>(
         &mut self,
         image: &mut crate::BinaryBitmap<B>,

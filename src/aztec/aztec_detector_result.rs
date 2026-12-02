@@ -25,12 +25,10 @@ use crate::{
     common::{BitMatrix, DetectorRXingResult},
 };
 
-/**
- * <p>Extends {@link DetectorRXingResult} with more information specific to the Aztec format,
- * like the number of layers and whether it's compact.</p>
- *
- * @author Sean Owen
- */
+/// Extends `DetectorRXingResult` with more information specific to the Aztec format,
+/// like the number of layers and whether it's compact.
+///
+/// Author: Sean Owen
 pub struct AztecDetectorRXingResult {
     bits: BitMatrix,
     points: [Point; 4],

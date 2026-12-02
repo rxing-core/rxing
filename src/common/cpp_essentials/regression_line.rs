@@ -10,7 +10,7 @@ use super::RegressionLineTrait;
 
 #[derive(Clone)]
 pub struct RegressionLine {
-    points: Vec<Point>,
+    pub(super) points: Vec<Point>,
     direction_inward: Point,
     pub(super) a: f32,
     pub(super) b: f32,

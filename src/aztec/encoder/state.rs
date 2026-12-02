@@ -23,10 +23,8 @@ use crate::{
 
 use super::{HighLevelEncoder, Token};
 
-/**
- * State represents all information about a sequence necessary to generate the current output.
- * Note that a state is immutable.
- */
+/// State represents all information about a sequence necessary to generate the current output.
+/// Note that a state is immutable.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct State {
     // static final State INITIAL_STATE = new State(Token.EMPTY, HighLevelEncoder.MODE_UPPER, 0, 0);
@@ -72,9 +70,9 @@ impl State {
     }
 
     pub fn appendFLGn(self, eci: Eci) -> Result<Self> {
-        let bit_count = self.bit_count;
-        let mode = self.mode;
         let result = self.shiftAndAppend(HighLevelEncoder::MODE_PUNCT as u32, 0); // 0: FLG(n)
+        let bit_count = result.bit_count;
+        let mode = result.mode;
         let mut token = result.token;
         let mut bits_added = 3;
         /*if eci < 0 {

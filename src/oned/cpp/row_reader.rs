@@ -49,10 +49,8 @@ pub struct DecodingState {
     pub clocks: Vec<Clock>,
 }
 
-/**
-* Encapsulates functionality and implementation that is common to all families
-* of one-dimensional barcodes.
-*/
+/// Encapsulates functionality and implementation that is common to all families
+/// of one-dimensional barcodes.
 pub trait RowReader {
     // type DS: DecodingState;
 
@@ -63,46 +61,28 @@ pub trait RowReader {
         state: &mut Option<DecodingState>,
     ) -> Result<RXingResult>;
 
-    /**
-     * Determines how closely a set of observed counts of runs of black/white values matches a given
-     * target pattern. This is reported as the ratio of the total variance from the expected pattern
-     * proportions across all pattern elements, to the length of the pattern.
-     *
-     * @param counters observed counters
-     * @param pattern expected pattern
-     * @param maxIndividualVariance The most any counter can differ before we give up
-     * @return ratio of total variance between counters and pattern compared to total pattern size
-     */
+    /// Determines how closely a set of observed counts of runs of black/white values matches a
+    /// given target pattern. This is reported as the ratio of the total variance from the expected
+    /// pattern proportions across all pattern elements, to the length of the pattern.
+    ///
+    /// # Arguments
+    ///
+    /// - `counters`: observed counters
+    /// - `pattern`: expected pattern
+    /// - `maxIndividualVariance`: The most any counter can differ before we give up
+    ///
+    /// Returns ratio of total variance between counters and pattern compared to total pattern size.
     fn PatternMatchVariance(
         counters: &Counter,
         pattern: &Pattern,
         length: usize,
         maxIndividualVariance: f32,
     ) -> f32 {
-        let mut maxIndividualVariance = maxIndividualVariance;
-
-        let total: PatternType = counters.sum(); //counters.into_iter().take(length).copied().reduce(|acc,e| {acc + e} ).unwrap_or_default().into(); //Reduce(counters, counters + length, 0);
-        let patternLength: PatternType = pattern.sum(); //pattern.into().take(length).copied().reduce(|acc, e| {acc + e}).unwrap_or_default().into(); //Reduce(pattern, pattern + length, 0);
-        if total < patternLength {
-            // If we don't even have one pixel per unit of bar width, assume this is too small
-            // to reliably match, so fail:
-            return f32::MAX;
-            // return std::numeric_limits<float>::max();
-        }
-
-        let unitBarWidth: f32 = total as f32 / patternLength as f32;
-        maxIndividualVariance *= unitBarWidth;
-
-        let mut totalVariance: f32 = 0.0;
-        for x in 0..length {
-            // for (size_t x = 0; x < length; ++x) {
-            let variance: f32 = (counters[x] as f32 - pattern[x] as f32 * unitBarWidth).abs();
-            if variance > maxIndividualVariance {
-                return f32::MAX;
-            }
-            totalVariance += variance;
-        }
-        totalVariance / total as f32
+        crate::common::pattern_match_variance(
+            &counters.as_slice()[..length],
+            pattern.as_slice(),
+            maxIndividualVariance,
+        )
     }
 
     fn PatternMatchVarianceNoLength(
@@ -114,15 +94,16 @@ pub trait RowReader {
         Self::PatternMatchVariance(counters, pattern, counters.len(), maxIndividualVariance)
     }
 
-    /**
-     * Attempts to decode a sequence of black/white lines into single
-     * digit.
-     *
-     * @param counters the counts of runs of observed black/white/black/... values
-     * @param patterns the list of patterns to compare the contents of counters to
-     * @param requireUnambiguousMatch the 'best match' must be better than all other matches
-     * @return The decoded digit index, -1 if no pattern matched
-     */
+    /// Attempts to decode a sequence of black/white lines into single
+    /// digit.
+    ///
+    /// # Arguments
+    ///
+    /// - `counters`: the counts of runs of observed black/white/black/... values
+    /// - `patterns`: the list of patterns to compare the contents of counters to
+    /// - `requireUnambiguousMatch`: the 'best match' must be better than all other matches
+    ///
+    /// Returns the decoded digit index, -1 if no pattern matched.
     fn DecodeDigit(
         counters: &Counter,
         patterns: Vec<Pattern>,
@@ -149,15 +130,13 @@ pub trait RowReader {
         bestMatch
     }
 
-    /**
-     * @brief NarrowWideThreshold calculates width thresholds to separate narrow and wide bars and spaces.
-     *
-     * This is useful for codes like Codabar, Code39 and ITF which distinguish between narrow and wide
-     * bars/spaces. Where wide ones are between 2 and 3 times as wide as the narrow ones.
-     *
-     * @param view containing one character
-     * @return threshold value for bars and spaces
-     */
+    /// NarrowWideThreshold calculates width thresholds to separate narrow and wide bars and spaces.
+    ///
+    /// # Arguments
+    ///
+    /// - `view`: containing one character
+    ///
+    /// Returns threshold value for bars and spaces.
     fn NarrowWideThreshold(view: &PatternView) -> BarAndSpace<i32> {
         let mut m: BarAndSpace<i32> = BarAndSpace::new(view[0] as i32, view[1] as i32);
         let mut M: BarAndSpace<i32> = m.clone();
@@ -182,10 +161,8 @@ pub trait RowReader {
         res
     }
 
-    /**
-     * @brief ToNarrowWidePattern takes a PatternView, calculates a NarrowWideThreshold and returns int where a '0' bit
-     * means narrow and a '1' bit means 'wide'.
-     */
+    /// ToNarrowWidePattern takes a PatternView, calculates a NarrowWideThreshold and returns int
+    /// where a '0' bit means narrow and a '1' bit means 'wide'.
     fn NarrowWideBitPattern(view: &PatternView) -> i32 {
         let threshold = Self::NarrowWideThreshold(view);
         if !threshold.isValid() {
@@ -204,19 +181,18 @@ pub trait RowReader {
         pattern
     }
 
-    /**
-     * @brief each bar/space is 1-4 modules wide, we have N bars/spaces, they are SUM modules wide in total
-     */
+    /// each bar/space is 1-4 modules wide, we have N bars/spaces, they are SUM modules wide in
+    /// total
     fn OneToFourBitPattern<const LEN: usize, const SUM: usize>(view: &PatternView) -> Option<u32> {
         // TODO: make sure none of the elements in the normalized pattern exceeds 4
         ToInt(&NormalizedPattern::<LEN, SUM>(view).ok()?)
         //  ToInt(NormalizedPattern::<LEN, SUM>(view).unwrap_or_default()).unwrap_or(-1)
     }
 
-    /**
-     * @brief Lookup the pattern in the table and return the character in alphabet at the same index.
-     * @returns 0 if pattern is not found. Used to be -1 but that fails on systems where char is unsigned.
-     */
+    /// Lookup the pattern in the table and return the character in alphabet at the same index.
+    ///
+    /// Returns 0 if pattern is not found. Used to be -1 but that fails on systems where char is
+    /// unsigned.
     fn LookupBitPattern(pattern: u32, table: &Index, alphabet: &Alphabet) -> char {
         if let Some(i) = table.iter().position(|e| *e == pattern) {
             alphabet[i]

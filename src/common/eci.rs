@@ -46,11 +46,12 @@ const ECI_24: u64 = 0b1100_0000_0000_0000_0000_0000;
 
 impl Eci {
     pub const fn can_encode(self) -> bool {
-        (self as i32) >= 899
+        let v = self as i32;
+        v >= 0 && v < 899
     }
 
     pub const fn get_bitwidth(self) -> u8 {
-        match self as u64 {
+        match self as i32 {
             0..=127 => 8,
             128..=16383 => 16,
             _ => 24,
@@ -58,16 +59,11 @@ impl Eci {
     }
 
     pub const fn get_qreci_encode_bits(self) -> u64 {
-        match self as u64 {
-            0..=127 => ECI_8 | (self as u64),
-            128..=16383 => ECI_16 | (self as u64),
-            16384..=999999 => ECI_24 | (self as u64),
-            _ => self as u64,
-            // Self::Binary => {
-            //     let raw_bits = self as u64;
-            //     ECI_16 | raw_bits
-            // },
-            // _ => ECI_8 | (self as u64),
+        match self as i32 {
+            v @ 0..=127 => ECI_8 | (v as u64),
+            v @ 128..=16383 => ECI_16 | (v as u64),
+            v @ 16384..=999999 => ECI_24 | (v as u64),
+            _ => 0,
         }
     }
 

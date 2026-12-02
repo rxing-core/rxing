@@ -21,6 +21,7 @@
 // import com.google.zxing.NotFoundException;
 
 use std::borrow::Cow;
+use std::sync::OnceLock;
 
 use once_cell::sync::OnceCell;
 
@@ -33,25 +34,21 @@ const LUMINANCE_BITS: usize = 5;
 const LUMINANCE_SHIFT: usize = 8 - LUMINANCE_BITS;
 const LUMINANCE_BUCKETS: usize = 1 << LUMINANCE_BITS;
 
-/**
- * This Binarizer implementation uses the old ZXing global histogram approach. It is suitable
- * for low-end mobile devices which don't have enough CPU or memory to use a local thresholding
- * algorithm. However, because it picks a global black point, it cannot handle difficult shadows
- * and gradients.
- *
- * Faster mobile devices and all desktop applications should probably use HybridBinarizer instead.
- *
- * @author dswitkin@google.com (Daniel Switkin)
- * @author Sean Owen
- */
+/// This Binarizer implementation uses the old ZXing global histogram approach. It is suitable
+/// for low-end mobile devices which don't have enough CPU or memory to use a local thresholding
+/// algorithm. However, because it picks a global black point, it cannot handle difficult shadows
+/// and gradients.
+///
+/// Faster mobile devices and all desktop applications should probably use HybridBinarizer instead.
+///
+/// Authors: dswitkin@google.com (Daniel Switkin), Sean Owen
 pub struct GlobalHistogramBinarizer<LS: LuminanceSource> {
-    //_luminances: Vec<u8>,
     width: usize,
     height: usize,
     source: LS,
     black_matrix: OnceCell<BitMatrix>,
-    black_row_cache: Vec<OnceCell<BitArray>>,
-    black_column_cache: Vec<OnceCell<BitArray>>,
+    black_row_cache: OnceLock<Vec<OnceCell<BitArray>>>,
+    black_column_cache: OnceLock<Vec<OnceCell<BitArray>>>,
 }
 
 impl<LS: LuminanceSource> Binarizer for GlobalHistogramBinarizer<LS> {
@@ -63,18 +60,22 @@ impl<LS: LuminanceSource> Binarizer for GlobalHistogramBinarizer<LS> {
 
     // Applies simple sharpening to the row data to improve performance of the 1D Readers.
     fn get_black_row(&'_ self, y: usize) -> Result<Cow<'_, BitArray>> {
-        let row = self.black_row_cache[y].get_or_try_init(|| {
+        if y >= self.height {
+            return Err(Exceptions::index_out_of_bounds_with("row out of bounds"));
+        }
+        let cache = self
+            .black_row_cache
+            .get_or_init(|| vec![OnceCell::default(); self.height]);
+        let row = cache[y].get_or_try_init(|| {
             let source = self.get_luminance_source();
             let width = source.get_width();
             let mut row = BitArray::with_size(width);
 
-            // self.initArrays(width);
             let localLuminances = source
                 .get_row(y)
                 .ok_or(Exceptions::index_out_of_bounds_with("row out of bounds"))?;
-            let mut localBuckets = [0; LUMINANCE_BUCKETS]; //self.buckets.clone();
+            let mut localBuckets = [0; LUMINANCE_BUCKETS];
             for x in 0..width {
-                // for (int x = 0; x < width; x++) {
                 localBuckets[((localLuminances[x]) >> LUMINANCE_SHIFT) as usize] += 1;
             }
             let blackPoint = Self::estimateBlackPoint(&localBuckets)?;
@@ -82,17 +83,14 @@ impl<LS: LuminanceSource> Binarizer for GlobalHistogramBinarizer<LS> {
             if width < 3 {
                 // Special case for very small images
                 for (x, &lum) in localLuminances.iter().enumerate().take(width) {
-                    // for x in 0..width {
-                    //   for (int x = 0; x < width; x++) {
                     if (lum as u32) < blackPoint {
                         row.set(x);
                     }
                 }
             } else {
-                let mut left = localLuminances[0]; // & 0xff;
-                let mut center = localLuminances[1]; // & 0xff;
+                let mut left = localLuminances[0];
+                let mut center = localLuminances[1];
                 for x in 1..width - 1 {
-                    //   for (int x = 1; x < width - 1; x++) {
                     let right = localLuminances[x + 1];
                     // A simple -1 4 -1 box filter with a weight of 2.
                     if ((center as i64 * 4) - left as i64 - right as i64) / 2 < blackPoint as i64 {
@@ -113,16 +111,23 @@ impl<LS: LuminanceSource> Binarizer for GlobalHistogramBinarizer<LS> {
         if lt == LineOrientation::Row {
             self.get_black_row(l)
         } else {
-            let col = self.black_column_cache[l].get_or_try_init(|| {
+            if l >= self.width {
+                return Err(Exceptions::index_out_of_bounds_with("column out of bounds"));
+            }
+            let cache = self
+                .black_column_cache
+                .get_or_init(|| vec![OnceCell::default(); self.width]);
+            let col = cache[l].get_or_try_init(|| {
                 let source = self.get_luminance_source();
                 let width = source.get_height();
                 let mut col = BitArray::with_size(width);
 
-                // self.initArrays(width);
                 let localLuminances = source.get_column(l);
-                let mut localBuckets = [0; LUMINANCE_BUCKETS]; //self.buckets.clone();
+                if localLuminances.len() < width {
+                    return Err(Exceptions::index_out_of_bounds_with("column out of bounds"));
+                }
+                let mut localBuckets = [0; LUMINANCE_BUCKETS];
                 for x in 0..width {
-                    // for (int x = 0; x < width; x++) {
                     localBuckets[((localLuminances[x]) >> LUMINANCE_SHIFT) as usize] += 1;
                 }
                 let blackPoint = Self::estimateBlackPoint(&localBuckets)?;
@@ -130,17 +135,14 @@ impl<LS: LuminanceSource> Binarizer for GlobalHistogramBinarizer<LS> {
                 if width < 3 {
                     // Special case for very small images
                     for (x, lum) in localLuminances.iter().enumerate().take(width) {
-                        // for x in 0..width {
-                        //   for (int x = 0; x < width; x++) {
                         if (*lum as u32) < blackPoint {
                             col.set(x);
                         }
                     }
                 } else {
-                    let mut left = localLuminances[0]; // & 0xff;
-                    let mut center = localLuminances[1]; // & 0xff;
+                    let mut left = localLuminances[0];
+                    let mut center = localLuminances[1];
                     for x in 1..width - 1 {
-                        //   for (int x = 1; x < width - 1; x++) {
                         let right = localLuminances[x + 1];
                         // A simple -1 4 -1 box filter with a weight of 2.
                         if ((center as i64 * 4) - left as i64 - right as i64) / 2
@@ -181,6 +183,9 @@ impl<LS: LuminanceSource> Binarizer for GlobalHistogramBinarizer<LS> {
     }
 
     fn get_black_row_from_matrix(&'_ self, y: usize) -> Result<Cow<'_, BitArray>> {
+        if y >= self.height {
+            return Err(Exceptions::index_out_of_bounds_with("row out of bounds"));
+        }
         if let Some(matrix) = self.black_matrix.get() {
             Ok(Cow::Owned(matrix.getRow(y as u32)))
         } else {
@@ -190,16 +195,13 @@ impl<LS: LuminanceSource> Binarizer for GlobalHistogramBinarizer<LS> {
 }
 
 impl<LS: LuminanceSource> GlobalHistogramBinarizer<LS> {
-    // const EMPTY: [u8; 0] = [0; 0];
-
     pub fn new(source: LS) -> Self {
         Self {
-            //_luminances: vec![0; source.getWidth()],
             width: source.get_width(),
             height: source.get_height(),
             black_matrix: OnceCell::new(),
-            black_row_cache: vec![OnceCell::default(); source.get_height()],
-            black_column_cache: vec![OnceCell::default(); source.get_width()],
+            black_row_cache: OnceLock::new(),
+            black_column_cache: OnceLock::new(),
             source,
         }
     }
@@ -289,18 +291,18 @@ impl<LS: LuminanceSource> GlobalHistogramBinarizer<LS> {
 
         // Find a valley between them that is low and closer to the white peak.
         let mut bestValley = secondPeak as isize - 1;
-        let mut bestValleyScore = -1;
+        let mut bestValleyScore: i64 = -1;
 
         let mut x = secondPeak as isize;
         while x > firstPeak as isize {
-            let fromFirst = x - firstPeak as isize;
+            let fromFirst = (x - firstPeak as isize) as i64;
             let score = fromFirst
                 * fromFirst
-                * (secondPeak as isize - x)
-                * (maxBucketCount - buckets[x as usize]) as isize;
-            if score as i32 > bestValleyScore {
+                * (secondPeak as isize - x) as i64
+                * (maxBucketCount - buckets[x as usize]) as i64;
+            if score > bestValleyScore {
                 bestValley = x;
-                bestValleyScore = score as i32;
+                bestValleyScore = score;
             }
             x -= 1;
         }

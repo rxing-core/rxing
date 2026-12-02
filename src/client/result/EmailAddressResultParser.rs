@@ -24,22 +24,19 @@
 use regex::Regex;
 
 use crate::RXingResult;
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
 
-// static COMMA: Lazy<Regex> = Lazy::new(|| Regex::new(",").unwrap());
-static ATEXT_ALPHANUMERIC: Lazy<Regex> =
-    Lazy::new(|| Regex::new("[a-zA-Z0-9@.!#$%&'*+\\-/=?^_`{|}~]+").unwrap());
+static ATEXT_ALPHANUMERIC: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("[a-zA-Z0-9@.!#$%&'*+\\-/=?^_`{|}~]+").unwrap());
 
 use super::{
     EmailAddressParsedRXingResult, EmailDoCoMoResultParser, ParsedClientResult, ResultParser,
 };
 
-/**
- * Represents a result that encodes an e-mail address, either as a plain address
- * like "joe@example.org" or a mailto: URL like "mailto:joe@example.org".
- *
- * @author Sean Owen
- */
+/// Represents a result that encodes an e-mail address, either as a plain address
+/// like "joe@example.org" or a mailto: URL like "mailto:joe@example.org".
+///
+/// Author: Sean Owen
 pub fn parse(result: &RXingResult) -> Option<ParsedClientResult> {
     let rawText = ResultParser::getMassagedText(result);
     if rawText.starts_with("mailto:") || rawText.starts_with("MAILTO:") {

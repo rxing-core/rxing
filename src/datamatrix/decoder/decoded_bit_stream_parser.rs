@@ -19,15 +19,12 @@ use crate::{
     common::{BitSource, DecoderRXingResult, ECIStringBuilder, Eci, Result},
 };
 
-/**
- * <p>Data Matrix Codes can encode text as bits in one of several modes, and can use multiple modes
- * in one Data Matrix Code. This class decodes the bits back into text.</p>
- *
- * <p>See ISO 16022:2006, 5.2.1 - 5.2.9.2</p>
- *
- * @author bbrown@google.com (Brian Brown)
- * @author Sean Owen
- */
+/// Data Matrix Codes can encode text as bits in one of several modes, and can use multiple modes
+/// in one Data Matrix Code. This class decodes the bits back into text.
+///
+/// See ISO 16022:2006, 5.2.1 - 5.2.9.2
+///
+/// Authors: bbrown@google.com (Brian Brown), Sean Owen
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 enum Mode {
@@ -41,10 +38,8 @@ enum Mode {
     ECI_ENCODE,
 }
 
-/**
- * See ISO 16022:2006, Annex C Table C.1
- * The C40 Basic Character Set (*'s used for placeholders for the shift values)
- */
+/// See ISO 16022:2006, Annex C Table C.1
+/// The C40 Basic Character Set (*'s used for placeholders for the shift values)
 const C40_BASIC_SET_CHARS: [char; 40] = [
     '*', '*', '*', ' ', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E',
     'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X',
@@ -56,10 +51,8 @@ const C40_SHIFT2_SET_CHARS: [char; 27] = [
     '>', '?', '@', '[', '\\', ']', '^', '_',
 ];
 
-/**
- * See ISO 16022:2006, Annex C Table C.2
- * The Text Basic Character Set (*'s used for placeholders for the shift values)
- */
+/// See ISO 16022:2006, Annex C Table C.2
+/// The Text Basic Character Set (*'s used for placeholders for the shift values)
 const TEXT_BASIC_SET_CHARS: [char; 40] = [
     '*', '*', '*', ' ', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e',
     'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x',
@@ -206,9 +199,7 @@ pub fn decode(bytes: &[u8], is_flipped: bool) -> Result<DecoderRXingResult> {
     Ok(result)
 }
 
-/**
- * See ISO 16022:2006, 5.2.3 and Annex C, Table C.2
- */
+/// See ISO 16022:2006, 5.2.3 and Annex C, Table C.2
 fn decodeAsciiSegment(
     bits: &mut BitSource,
     result: &mut ECIStringBuilder,
@@ -342,9 +333,7 @@ fn decodeAsciiSegment(
     Ok(Mode::ASCII_ENCODE)
 }
 
-/**
- * See ISO 16022:2006, 5.2.5 and Annex C, Table C.1
- */
+/// See ISO 16022:2006, 5.2.5 and Annex C, Table C.1
 fn decodeC40Segment(
     bits: &mut BitSource,
     result: &mut ECIStringBuilder,
@@ -451,9 +440,7 @@ fn decodeC40Segment(
     Ok(())
 }
 
-/**
- * See ISO 16022:2006, 5.2.6 and Annex C, Table C.2
- */
+/// See ISO 16022:2006, 5.2.6 and Annex C, Table C.2
 fn decodeTextSegment(
     bits: &mut BitSource,
     result: &mut ECIStringBuilder,
@@ -564,9 +551,7 @@ fn decodeTextSegment(
     Ok(())
 }
 
-/**
- * See ISO 16022:2006, 5.2.7
- */
+/// See ISO 16022:2006, 5.2.7
 fn decodeAnsiX12Segment(bits: &mut BitSource, result: &mut ECIStringBuilder) -> Result<()> {
     // Three ANSI X12 values are encoded in a 16-bit value as
     // (1600 * C1) + (40 * C2) + C3 + 1
@@ -635,7 +620,7 @@ fn decodeAnsiX12Segment(bits: &mut BitSource, result: &mut ECIStringBuilder) -> 
 }
 
 fn parseTwoBytes(firstByte: u32, secondByte: u32, result: &mut [u32]) {
-    let mut fullBitValue = (firstByte << 8) + secondByte - 1;
+    let mut fullBitValue = ((firstByte << 8) + secondByte).saturating_sub(1);
     let mut temp = fullBitValue / 1600;
     result[0] = temp;
     fullBitValue -= temp * 1600;
@@ -644,9 +629,7 @@ fn parseTwoBytes(firstByte: u32, secondByte: u32, result: &mut [u32]) {
     result[2] = fullBitValue - temp * 40;
 }
 
-/**
- * See ISO 16022:2006, 5.2.8 and Annex C Table C.3
- */
+/// See ISO 16022:2006, 5.2.8 and Annex C Table C.3
 fn decodeEdifactSegment(bits: &mut BitSource, result: &mut ECIStringBuilder) -> Result<()> {
     loop {
         // If there is only two or less bytes left then it will be encoded as ASCII
@@ -684,9 +667,7 @@ fn decodeEdifactSegment(bits: &mut BitSource, result: &mut ECIStringBuilder) -> 
     Ok(())
 }
 
-/**
- * See ISO 16022:2006, 5.2.9 and Annex B, B.2
- */
+/// See ISO 16022:2006, 5.2.9 and Annex B, B.2
 fn decodeBase256Segment(
     bits: &mut BitSource,
     result: &mut ECIStringBuilder,
@@ -729,35 +710,40 @@ fn decodeBase256Segment(
     Ok(())
 }
 
-/**
- * See ISO 16022:2007, 5.4.1
- *
- * Returns whether the ECI can be processed: ECIs 0 to 899 are character sets (AIM ECI Part 1).
- */
+/// See ISO 16022:2007, 5.4.1
+///
+/// Returns whether the ECI can be processed: ECIs 0 to 899 are character sets (AIM ECI Part 1).
 fn decodeECISegment(bits: &mut BitSource, result: &mut ECIStringBuilder) -> Result<bool> {
     let firstByte = bits.readBits(8)?;
+    if firstByte == 0 {
+        return Err(Exceptions::FORMAT);
+    }
     if firstByte <= 127 {
         result.append_eci(Eci::from(firstByte - 1));
         return Ok(true);
     }
 
     let secondByte = bits.readBits(8)?;
+    if secondByte == 0 {
+        return Err(Exceptions::FORMAT);
+    }
     if firstByte <= 191 {
-        result.append_eci(Eci::from((firstByte - 128) * 254 + 127 + secondByte - 1));
-        return Ok((firstByte - 128) * 254 + 127 + secondByte - 1 <= 899);
+        let eci_val = (firstByte - 128) * 254 + 127 + (secondByte - 1);
+        result.append_eci(Eci::from(eci_val));
+        return Ok(eci_val <= 899);
     }
 
     let thirdByte = bits.readBits(8)?;
+    if thirdByte == 0 {
+        return Err(Exceptions::FORMAT);
+    }
 
-    result.append_eci(Eci::from(
-        (firstByte - 192) * 64516 + 16383 + (secondByte - 1) * 254 + thirdByte - 1,
-    ));
-    Ok((firstByte - 192) * 64516 + 16383 + (secondByte - 1) * 254 + thirdByte - 1 <= 899)
+    let eci_val = (firstByte - 192) * 64516 + 16383 + (secondByte - 1) * 254 + (thirdByte - 1);
+    result.append_eci(Eci::from(eci_val));
+    Ok(eci_val <= 899)
 }
 
-/**
-* See ISO 16022:2006, 5.6
-*/
+/// See ISO 16022:2006, 5.6
 fn parse_structured_append(bits: &mut BitSource, sai: &mut StructuredAppendInfo) -> Result<()> {
     // 5.6.2 Table 8
     let symbolSequenceIndicator = bits.readBits(8)?;
@@ -794,9 +780,7 @@ impl Default for StructuredAppendInfo {
     }
 }
 
-/**
- * See ISO 16022:2006, Annex B, B.2
- */
+/// See ISO 16022:2006, Annex B, B.2
 fn unrandomize255State(randomizedBase256Codeword: u32, base256CodewordPosition: usize) -> u32 {
     let pseudoRandomNumber = ((149 * base256CodewordPosition as u32) % 255) + 1;
     let tempVariable = randomizedBase256Codeword as i32 - pseudoRandomNumber as i32;

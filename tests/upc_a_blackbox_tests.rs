@@ -19,9 +19,7 @@ use rxing::{BarcodeFormat, MultiFormatReader};
 
 mod common;
 
-/**
- * @author Sean Owen
- */
+/// Author: Sean Owen
 #[cfg(feature = "image_formats")]
 #[test]
 fn upcablack_box1_test_case() {
@@ -39,9 +37,7 @@ fn upcablack_box1_test_case() {
     tester.test_black_box()
 }
 
-/**
- * @author dswitkin@google.com (Daniel Switkin)
- */
+/// Author: dswitkin@google.com (Daniel Switkin)
 #[cfg(feature = "image_formats")]
 #[test]
 fn upcablack_box2_test_case() {
@@ -59,9 +55,7 @@ fn upcablack_box2_test_case() {
     tester.test_black_box()
 }
 
-/**
- * @author dswitkin@google.com (Daniel Switkin)
- */
+/// Author: dswitkin@google.com (Daniel Switkin)
 #[cfg(feature = "image_formats")]
 #[test]
 fn upcablack_box3_reflective_test_case() {
@@ -79,9 +73,7 @@ fn upcablack_box3_reflective_test_case() {
     tester.test_black_box()
 }
 
-/**
- * @author dswitkin@google.com (Daniel Switkin)
- */
+/// Author: dswitkin@google.com (Daniel Switkin)
 #[cfg(feature = "image_formats")]
 #[test]
 fn upcablack_box4_test_case() {
@@ -99,9 +91,7 @@ fn upcablack_box4_test_case() {
     tester.test_black_box()
 }
 
-/**
- * @author dswitkin@google.com (Daniel Switkin)
- */
+/// Author: dswitkin@google.com (Daniel Switkin)
 #[cfg(feature = "image_formats")]
 #[test]
 fn upcablack_box5_test_case() {
@@ -119,10 +109,9 @@ fn upcablack_box5_test_case() {
     tester.test_black_box()
 }
 
-/**
- * A set of blurry images taken with a fixed-focus device.
- * @author dswitkin@google.com (Daniel Switkin)
- */
+/// A set of blurry images taken with a fixed-focus device.
+///
+/// Author: dswitkin@google.com (Daniel Switkin)
 #[cfg(feature = "image_formats")]
 #[test]
 fn upcablack_box6_blurry_test_case() {

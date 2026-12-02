@@ -14,27 +14,25 @@
  * limitations under the License.
  */
 
-use rxing_one_d_proc_derive::{EANReader, OneDReader};
-
 use super::UPCEANReader;
 
-use super::OneDReader;
 use super::oned_constants::ean_13::FIRST_DIGIT_ENCODINGS;
 use super::oned_constants::upc_ean_shared::*;
+use super::upc_ean_reader::{L_AND_G_PATTERN_TABLE, L_PATTERN_TABLE, decode_digit};
 
 use crate::BarcodeFormat;
 use crate::Exceptions;
 use crate::common::Result;
 
-/**
- * <p>Implements decoding of the EAN-13 format.</p>
- *
- * @author dswitkin@google.com (Daniel Switkin)
- * @author Sean Owen
- * @author alasdair@google.com (Alasdair Mackintosh)
- */
-#[derive(OneDReader, EANReader, Default)]
+/// Implements decoding of the EAN-13 format.
+///
+/// Authors: dswitkin@google.com (Daniel Switkin), Sean Owen, alasdair@google.com (Alasdair
+/// Mackintosh)
+#[derive(Default)]
 pub struct EAN13Reader;
+
+crate::oned::impl_upcean_reader!(EAN13Reader);
+
 impl UPCEANReader for EAN13Reader {
     fn getBarcodeFormat(&self) -> crate::BarcodeFormat {
         BarcodeFormat::EAN_13
@@ -60,7 +58,7 @@ impl UPCEANReader for EAN13Reader {
 
         while x < 6 && rowOffset < end {
             // for (int x = 0; x < 6 && rowOffset < end; x++) {
-            let bestMatch = self.decodeDigit(row, &mut counters, rowOffset, &L_AND_G_PATTERNS)?;
+            let bestMatch = decode_digit(row, &mut counters, rowOffset, &L_AND_G_PATTERN_TABLE)?;
             resultString
                 .push(char::from_u32('0' as u32 + bestMatch as u32 % 10).ok_or(Exceptions::PARSE)?);
 
@@ -81,7 +79,7 @@ impl UPCEANReader for EAN13Reader {
         let mut x = 0;
 
         while x < 6 && rowOffset < end {
-            let bestMatch = self.decodeDigit(row, &mut counters, rowOffset, &L_PATTERNS)?;
+            let bestMatch = decode_digit(row, &mut counters, rowOffset, &L_PATTERN_TABLE)?;
             resultString
                 .push(char::from_u32('0' as u32 + bestMatch as u32).ok_or(Exceptions::PARSE)?);
 
@@ -94,16 +92,19 @@ impl UPCEANReader for EAN13Reader {
     }
 }
 impl EAN13Reader {
-    /**
-     * Based on pattern of odd-even ('L' and 'G') patterns used to encoded the explicitly-encoded
-     * digits in a barcode, determines the implicitly encoded first digit and adds it to the
-     * result string.
-     *
-     * @param resultString string to insert decoded first digit into
-     * @param lgPatternFound int whose bits indicates the pattern of odd/even L/G patterns used to
-     *  encode digits
-     * @throws NotFoundException if first digit cannot be determined
-     */
+    /// Based on pattern of odd-even ('L' and 'G') patterns used to encoded the explicitly-encoded
+    /// digits in a barcode, determines the implicitly encoded first digit and adds it to the
+    /// result string.
+    ///
+    /// # Arguments
+    ///
+    /// - `resultString`: string to insert decoded first digit into
+    /// - `lgPatternFound`: int whose bits indicates the pattern of odd/even L/G patterns used to
+    ///   encode digits
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND` if first digit cannot be determined
     fn determineFirstDigit(resultString: &mut String, lgPatternFound: usize) -> Result<()> {
         for (d, &fde) in FIRST_DIGIT_ENCODINGS.iter().enumerate() {
             // for (int d = 0; d < 10; d++) {

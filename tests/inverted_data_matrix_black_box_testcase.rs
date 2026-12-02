@@ -19,9 +19,7 @@ use rxing::{DecodeHintType, DecodeHintValue, MultiFormatReader};
 
 mod common;
 
-/**
- * Inverted barcodes
- */
+/// Inverted barcodes
 #[cfg(feature = "image_formats")]
 #[test]
 fn inverted_data_matrix_black_box_test_case() {

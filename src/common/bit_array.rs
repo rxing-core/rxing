@@ -20,8 +20,6 @@
 
 use std::{cmp, fmt};
 
-use num::traits::ops::overflowing::OverflowingSub;
-
 use crate::Exceptions;
 use crate::common::Result;
 
@@ -33,18 +31,38 @@ const SHIFT_BITS: usize = super::BIT_FIELD_SHIFT_BITS;
 const LF_NUM: usize = 3; // numerator of load‐factor
 const LF_DEN: usize = 4; // denominator
 
-/**
- * <p>A simple, fast array of bits, represented compactly by an array of ints internally.</p>
- *
- * @author Sean Owen
- */
-#[derive(Debug, PartialEq, Eq, Clone)]
+/// A simple, fast array of bits, represented compactly by an array of ints internally.
+///
+/// Author: Sean Owen
+#[derive(Debug, Clone)]
 pub struct BitArray {
     bits: Vec<BaseType>,
     size: usize,
     read_offset: usize,
     reversed: Option<Vec<BaseType>>,
 }
+
+impl PartialEq for BitArray {
+    fn eq(&self, other: &Self) -> bool {
+        if self.size != other.size {
+            return false;
+        }
+        let full_words = self.size / BASE_BITS;
+        if self.bits[..full_words] != other.bits[..full_words] {
+            return false;
+        }
+        let rem = self.size % BASE_BITS;
+        if rem != 0 {
+            let mask = ((1 as BaseType) << rem) - 1;
+            if (self.bits[full_words] & mask) != (other.bits[full_words] & mask) {
+                return false;
+            }
+        }
+        true
+    }
+}
+
+impl Eq for BitArray {}
 
 impl BitArray {
     pub const fn new() -> Self {
@@ -111,59 +129,62 @@ impl BitArray {
         }
     }
 
-    /**
-     * @param i bit to get
-     * @return true iff bit i is set
-     */
+    /// # Arguments
+    ///
+    /// - `i`: bit to get
+    ///
+    /// Returns true iff bit i is set.
     pub fn get(&self, i: usize) -> bool {
         (self.bits[i / BASE_BITS] & (1 << (i & SHIFT_BITS))) != 0
     }
 
     pub fn try_get(&self, i: usize) -> Option<bool> {
-        if (i / BASE_BITS) >= self.bits.len() {
+        if i >= self.size {
             None
         } else {
             Some(self.get(i))
         }
     }
 
-    /**
-     * Sets bit i.
-     *
-     * @param i bit to set
-     */
+    /// Sets bit i.
+    ///
+    /// # Arguments
+    ///
+    /// - `i`: bit to set
     pub fn set(&mut self, i: usize) {
         self.reversed = None;
         self.bits[i / BASE_BITS] |= 1 << (i & SHIFT_BITS);
     }
 
-    /**
-     * Sets bit i.
-     *
-     * @param i bit to set
-     */
+    /// Sets bit i.
+    ///
+    /// # Arguments
+    ///
+    /// - `i`: bit to set
     pub fn unset(&mut self, i: usize) {
         self.reversed = None;
         // self.bits[i / BASE_BITS] |= 0 << (i & SHIFT_BITS);
         self.bits[i / BASE_BITS] &= !(1 << (i & SHIFT_BITS));
     }
 
-    /**
-     * Flips bit i.
-     *
-     * @param i bit to set
-     */
+    /// Flips bit i.
+    ///
+    /// # Arguments
+    ///
+    /// - `i`: bit to set
     pub fn flip(&mut self, i: usize) {
         self.reversed = None;
         self.bits[i / BASE_BITS] ^= 1 << (i & SHIFT_BITS);
     }
 
-    /**
-     * @param from first bit to check
-     * @return index of first bit that is set, starting from the given index, or size if none are set
-     *  at or beyond this given index
-     * @see #getNextUnset(int)
-     */
+    /// # Arguments
+    ///
+    /// - `from`: first bit to check
+    ///
+    /// Returns index of first bit that is set, starting from the given index, or size if none are
+    /// set at or beyond this given index.
+    ///
+    /// See also: `#getNextUnset(int)`
     pub fn getNextSet(&self, from: usize) -> usize {
         if from >= self.size {
             return self.size;
@@ -183,11 +204,13 @@ impl BitArray {
         cmp::min(result, self.size)
     }
 
-    /**
-     * @param from index to start looking for unset bit
-     * @return index of next unset bit, or {@code size} if none are unset until the end
-     * @see #getNextSet(int)
-     */
+    /// # Arguments
+    ///
+    /// - `from`: index to start looking for unset bit
+    ///
+    /// Returns index of next unset bit, or `size` if none are unset until the end.
+    ///
+    /// See also: `#getNextSet(int)`
     pub fn getNextUnset(&self, from: usize) -> usize {
         if from >= self.size {
             return self.size;
@@ -207,29 +230,30 @@ impl BitArray {
         cmp::min(result, self.size)
     }
 
-    /**
-     * Sets a block of 32 bits, starting at bit i.
-     *
-     * @param i first bit to set
-     * @param newBits the new value of the next 32 bits. Note again that the least-significant bit
-     * corresponds to bit i, the next-least-significant to i+1, and so on.
-     */
+    /// Sets a block of 32 bits, starting at bit i.
+    ///
+    /// # Arguments
+    ///
+    /// - `i`: first bit to set
+    /// - `newBits`: the new value of the next 32 bits. Note again that the least-significant bit
+    ///   corresponds to bit i, the next-least-significant to i+1, and so on.
     pub fn setBulk(&mut self, i: usize, newBits: BaseType) {
         self.reversed = None;
-        let bits = if !i.is_multiple_of(BASE_BITS) {
-            newBits << i
+        let shift = i & SHIFT_BITS;
+        let bits = if shift != 0 {
+            newBits << shift
         } else {
             newBits
         };
         self.bits[i / BASE_BITS] = bits;
     }
 
-    /**
-     * Sets a range of bits.
-     *
-     * @param start start of range, inclusive.
-     * @param end end of range, exclusive
-     */
+    /// Sets a range of bits.
+    ///
+    /// # Arguments
+    ///
+    /// - `start`: start of range, inclusive.
+    /// - `end`: end of range, exclusive
     pub fn setRange(&mut self, start: usize, end: usize) -> Result<()> {
         self.reversed = None;
         let mut end = end;
@@ -243,7 +267,6 @@ impl BitArray {
         let firstInt = start / BASE_BITS;
         let lastInt = end / BASE_BITS;
         for i in firstInt..=lastInt {
-            //for (int i = firstInt; i <= lastInt; i++) {
             let firstBit = if i > firstInt { 0 } else { start & SHIFT_BITS };
             let lastBit = if i < lastInt {
                 SHIFT_BITS
@@ -251,30 +274,35 @@ impl BitArray {
                 end & SHIFT_BITS
             };
             // Ones from firstBit to lastBit, inclusive
-            let mask: u64 = (2 << lastBit) - (1 << firstBit);
-            self.bits[i] |= mask as BaseType;
+            let mask: BaseType =
+                ((2 as BaseType) << lastBit).wrapping_sub((1 as BaseType) << firstBit);
+            self.bits[i] |= mask;
         }
         Ok(())
     }
 
-    /**
-     * Clears all bits (sets to false).
-     */
+    /// Clears all bits (sets to false).
     #[inline]
     pub fn clear(&mut self) {
         self.reversed = None;
         self.bits.fill(0);
     }
 
-    /**
-     * Efficient method to check if a range of bits is set, or not set.
-     *
-     * @param start start of range, inclusive.
-     * @param end end of range, exclusive
-     * @param value if true, checks that bits in range are set, otherwise checks that they are not set
-     * @return true iff all bits are set or not set in range, according to value argument
-     * @throws IllegalArgumentException if end is less than start or the range is not contained in the array
-     */
+    /// Efficient method to check if a range of bits is set, or not set.
+    ///
+    /// # Arguments
+    ///
+    /// - `start`: start of range, inclusive.
+    /// - `end`: end of range, exclusive
+    /// - `value`: if true, checks that bits in range are set, otherwise checks that they are not
+    ///   set
+    ///
+    /// Returns true iff all bits are set or not set in range, according to value argument.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::ILLEGAL_ARGUMENT` if end is less than start or the range is not contained in
+    ///   the array
     pub fn isRange(&self, start: usize, end: usize, value: bool) -> Result<bool> {
         let mut end = end;
         if end < start || end > self.size {
@@ -295,12 +323,12 @@ impl BitArray {
                 end & SHIFT_BITS
             };
             // Ones from firstBit to lastBit, inclusive
-            let (mask, _): (BaseType, _) = (2 << lastBit).overflowing_sub(&(1 << firstBit));
-            // let mask: u128 = (2 << lastBit) - (1 << firstBit);
+            let mask: BaseType =
+                ((2 as BaseType) << lastBit).wrapping_sub((1 as BaseType) << firstBit);
 
             // Return false if we're looking for 1s and the masked bits[i] isn't all 1s (that is,
             // equals the mask, or we're looking for 0s and the masked portion is not all 0s
-            if (self.bits[i] & mask as BaseType) != (if value { mask as BaseType } else { 0 }) {
+            if (self.bits[i] & mask) != (if value { mask } else { 0 }) {
                 return Ok(false);
             }
         }
@@ -316,14 +344,14 @@ impl BitArray {
         self.size += 1;
     }
 
-    /**
-     * Appends the least-significant bits, from value, in order from most-significant to
-     * least-significant. For example, appending 6 bits from 0x000001E will append the bits
-     * 0, 1, 1, 1, 1, 0 in that order.
-     *
-     * @param value {@code int} containing bits to append
-     * @param numBits bits from value to append
-     */
+    /// Appends the least-significant bits, from value, in order from most-significant to
+    /// least-significant. For example, appending 6 bits from 0x000001E will append the bits
+    /// 0, 1, 1, 1, 1, 0 in that order.
+    ///
+    /// # Arguments
+    ///
+    /// - `value`: `int` containing bits to append
+    /// - `numBits`: bits from value to append
     pub fn appendBits(&mut self, value: BaseType, num_bits: usize) -> Result<()> {
         self.reversed = None;
         if num_bits > BASE_BITS {
@@ -376,22 +404,20 @@ impl BitArray {
         Ok(())
     }
 
-    /**
-     *
-     * @param bitOffset first bit to start writing
-     * @param array array to write into. Bytes are written most-significant byte first. This is the opposite
-     *  of the internal representation, which is exposed by {@link #getBitArray()}
-     * @param offset position in array to start writing
-     * @param numBytes how many bytes to write
-     */
+    /// # Arguments
+    ///
+    /// - `bitOffset`: first bit to start writing
+    /// - `array`: array to write into. Bytes are written most-significant byte first. This is the
+    ///   opposite of the internal representation, which is exposed by `getBitArray()`
+    /// - `offset`: position in array to start writing
+    /// - `numBytes`: how many bytes to write
     pub fn toBytes(&self, bitOffset: usize, array: &mut [u8], offset: usize, numBytes: usize) {
         let mut bitOffset = bitOffset;
         for i in 0..numBytes {
             //for (int i = 0; i < numBytes; i++) {
             let mut the_byte = 0;
             for j in 0..8 {
-                //for (int j = 0; j < 8; j++) {
-                if self.get(bitOffset) {
+                if self.try_get(bitOffset).unwrap_or(false) {
                     the_byte |= 1 << (7 - j);
                 }
                 bitOffset += 1;
@@ -400,21 +426,21 @@ impl BitArray {
         }
     }
 
-    /**
-     * @return underlying array of ints. The first element holds the first 32 bits, and the least
-     *         significant bit is bit 0.
-     */
+    /// Returns underlying array of ints. The first element holds the first 32 bits, and the least
+    /// significant bit is bit 0.
     pub fn getBitArray(&self) -> &[BaseType] {
         &self.bits
     }
 
-    /**
-     * Reverses all bits in the array.
-     */
+    /// Reverses all bits in the array.
     pub fn reverse(&mut self) {
-        // check if we've already done the rever operation once
-        if self.reversed.is_some() {
-            self.bits = self.reversed.replace(self.bits.clone()).unwrap();
+        if self.size == 0 {
+            return;
+        }
+
+        // check if we've already done the reverse operation once
+        if let Some(reversed) = self.reversed.as_mut() {
+            std::mem::swap(&mut self.bits, reversed);
             return;
         }
 
@@ -501,7 +527,7 @@ impl From<&BitArray> for Vec<bool> {
 
 impl From<Vec<u8>> for BitArray {
     fn from(val: Vec<u8>) -> Self {
-        let mut new_array = BitArray::with_capacity(val.len());
+        let mut new_array = BitArray::with_size(val.len());
         for (pos, byte) in val.into_iter().enumerate() {
             if byte == 0 {
                 new_array.set(pos)
@@ -517,21 +543,12 @@ fn makeArray(size: usize) -> Vec<BaseType> {
 
 impl std::io::Read for BitArray {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        let size = self.size;
-        let desired = buf.len();
-        let current_offset = self.read_offset;
+        let available_bits = self.size.saturating_sub(self.read_offset);
+        let available_bytes = available_bits.div_ceil(8);
+        let to_read = buf.len().min(available_bytes);
 
-        let available = size - current_offset;
-
-        let to_read = if desired <= available {
-            desired
-        } else {
-            available
-        };
-
-        self.toBytes(current_offset, buf, 0, to_read);
-
-        self.read_offset = current_offset + to_read;
+        self.toBytes(self.read_offset, buf, 0, to_read);
+        self.read_offset = (self.read_offset + to_read * 8).min(self.size);
 
         Ok(to_read)
     }
@@ -553,11 +570,23 @@ impl std::io::Write for BitArray {
 
 impl std::io::Seek for BitArray {
     fn seek(&mut self, pos: std::io::SeekFrom) -> std::io::Result<u64> {
-        self.read_offset = match pos {
-            std::io::SeekFrom::Start(s) => s as usize,
-            std::io::SeekFrom::End(e) => self.size - e as usize,
-            std::io::SeekFrom::Current(c) => self.read_offset + c as usize,
+        let byte_len = self.size / 8;
+        let cur_byte = self.read_offset / 8;
+        let new_byte: i128 = match pos {
+            std::io::SeekFrom::Start(s) => s as i128,
+            std::io::SeekFrom::End(e) => byte_len as i128 + e as i128,
+            std::io::SeekFrom::Current(c) => cur_byte as i128 + c as i128,
         };
-        Ok(self.read_offset as u64)
+        if new_byte < 0 {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "invalid seek to a negative position",
+            ));
+        }
+        let new_byte = usize::try_from(new_byte).map_err(|_| {
+            std::io::Error::new(std::io::ErrorKind::InvalidInput, "seek position overflow")
+        })?;
+        self.read_offset = new_byte.saturating_mul(8);
+        Ok(new_byte as u64)
     }
 }

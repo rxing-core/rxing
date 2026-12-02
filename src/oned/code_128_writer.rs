@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-use rxing_one_d_proc_derive::OneDWriter;
-
 use crate::common::Result;
 use crate::{BarcodeFormat, EncodeHints, Exceptions};
 
@@ -27,7 +25,6 @@ const CODE_START_C: usize = 105;
 const CODE_CODE_A: usize = 101;
 const CODE_CODE_B: usize = 100;
 const CODE_CODE_C: usize = 99;
-const CODE_STOP: usize = 106;
 
 // Dummy characters used to specify control characters in input
 const ESCAPE_FNC_1: char = '\u{00f1}';
@@ -50,13 +47,13 @@ enum CType {
     Fnc1,
 }
 
-/**
- * This object renders a CODE128 code as a {@link BitMatrix}.
- *
- * @author erik.barbara@gmail.com (Erik Barbara)
- */
-#[derive(OneDWriter, Default)]
+/// This object renders a CODE128 code as a `BitMatrix`.
+///
+/// Author: erik.barbara@gmail.com (Erik Barbara)
+#[derive(Default)]
 pub struct Code128Writer;
+
+crate::oned::impl_oned_writer!(Code128Writer);
 
 impl OneDimensionalCodeWriter for Code128Writer {
     fn encode_oned(&self, contents: &str) -> Result<Vec<bool>> {
@@ -85,7 +82,7 @@ impl OneDimensionalCodeWriter for Code128Writer {
         // let hasCompactionHint = hints != null && hints.containsKey(EncodeHintType::CODE128_COMPACT) &&
         //     Boolean.parseBoolean(hints.get(EncodeHintType::CODE128_COMPACT).toString());
 
-        if hasCompactionHint {
+        if hasCompactionHint && forcedCodeSet == -1 {
             MinimalEncoder::encode(contents)
         } else {
             encodeFast(contents, forcedCodeSet)
@@ -169,7 +166,7 @@ fn check(contents: &str, hints: &crate::EncodeHints) -> Result<i32> {
 fn encodeFast(contents: &str, forcedCodeSet: i32) -> Result<Vec<bool>> {
     let length = contents.chars().count();
 
-    let mut patterns: Vec<Vec<usize>> = Vec::new(); //new ArrayList<>(); // temporary storage for patterns
+    let mut pattern_indices: Vec<u8> = Vec::with_capacity(length + 3);
     let mut checkSum = 0;
     let mut checkWeight = 1;
     let mut codeSet = 0; // selected code (CODE_CODE_B or CODE_CODE_C)
@@ -267,13 +264,8 @@ fn encodeFast(contents: &str, forcedCodeSet: i32) -> Result<Vec<bool>> {
             codeSet = newCodeSet;
         }
 
-        // Get the pattern
-        patterns.push(
-            code_128::CODE_PATTERNS[patternIndex as usize]
-                .iter()
-                .map(|x| *x as usize)
-                .collect(),
-        );
+        // Record the symbol index; patterns are looked up directly during emission.
+        pattern_indices.push(patternIndex as u8);
 
         // Compute checksum
         checkSum += patternIndex * checkWeight;
@@ -282,41 +274,34 @@ fn encodeFast(contents: &str, forcedCodeSet: i32) -> Result<Vec<bool>> {
         }
     }
 
-    Ok(produceRXingResult(&mut patterns, checkSum as usize))
+    Ok(produceRXingResult(&mut pattern_indices, checkSum as usize))
 }
 
-fn produceRXingResult(patterns: &mut Vec<Vec<usize>>, checkSum: usize) -> Vec<bool> {
-    // Compute and append checksum
-    let mut checkSum = checkSum;
-    checkSum %= 103;
-    patterns.push(
-        code_128::CODE_PATTERNS[checkSum]
-            .iter()
-            .map(|x| *x as usize)
-            .collect(),
-    );
+fn produceRXingResult(pattern_indices: &mut Vec<u8>, checkSum: usize) -> Vec<bool> {
+    // Append checksum symbol index
+    pattern_indices.push((checkSum % 103) as u8);
 
-    // Append stop code
-    patterns.push(
-        code_128::CODE_PATTERNS[CODE_STOP]
+    // Compute code width: each regular symbol plus the 7-bar stop code
+    let mut codeWidth: usize = code_128::STOP_PATTERN.iter().map(|&x| x as usize).sum();
+    for &idx in pattern_indices.iter() {
+        codeWidth += code_128::CODE_PATTERNS[idx as usize]
             .iter()
-            .map(|x| *x as usize)
-            .collect(),
-    );
-
-    // Compute code width
-    let mut codeWidth = 0_usize;
-    for pattern in &mut *patterns {
-        codeWidth += pattern.iter().sum::<usize>();
+            .map(|&x| x as usize)
+            .sum::<usize>();
     }
 
     // Compute result
     let mut result = vec![false; codeWidth];
     let mut pos = 0;
-    for pattern in patterns {
-        // for (int[] pattern : patterns) {
-        pos += Code128Writer::appendPattern(&mut result, pos, pattern, true) as usize;
+    for &idx in pattern_indices.iter() {
+        pos += Code128Writer::appendPattern(
+            &mut result,
+            pos,
+            &code_128::CODE_PATTERNS[idx as usize],
+            true,
+        ) as usize;
     }
+    Code128Writer::appendPattern(&mut result, pos, &code_128::STOP_PATTERN, true);
 
     result
 }
@@ -416,15 +401,13 @@ fn chooseCode(value: &str, start: usize, oldCode: usize) -> Option<usize> {
     Some(CODE_CODE_B)
 }
 
-/**
- * Encodes minimally using Divide-And-Conquer with Memoization
- **/
+/// Encodes minimally using Divide-And-Conquer with Memoization
 // struct MinimalEncoder {
 //    memoizedCost:Vec<Vec<u32>>,
 //    minPath:Vec<Vec<Latch>>,
 // }
 mod MinimalEncoder {
-    use crate::{Exceptions, common::Result, oned::oned_constants::code_128};
+    use crate::{Exceptions, common::Result};
 
     use super::{
         CODE_CODE_A, CODE_CODE_B, CODE_CODE_C, CODE_FNC_1, CODE_FNC_2, CODE_FNC_3, CODE_FNC_4_A,
@@ -448,9 +431,9 @@ mod MinimalEncoder {
         None,
     }
 
-    const A : &str = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_\u{0000}\u{0001}\u{0002}/
-\u{0003}\u{0004}\u{0005}\u{0006}\u{0007}\u{0008}\u{0009}\n\u{000B}\u{000C}\r\u{000E}\u{000F}\u{0010}\u{0011}/
-\u{0012}\u{0013}\u{0014}\u{0015}\u{0016}\u{0017}\u{0018}\u{0019}\u{001A}\u{001B}\u{001C}\u{001D}\u{001E}\u{001F}/
+    const A: &str = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_\u{0000}\u{0001}\u{0002}\
+\u{0003}\u{0004}\u{0005}\u{0006}\u{0007}\u{0008}\u{0009}\n\u{000B}\u{000C}\r\u{000E}\u{000F}\u{0010}\u{0011}\
+\u{0012}\u{0013}\u{0014}\u{0015}\u{0016}\u{0017}\u{0018}\u{0019}\u{001A}\u{001B}\u{001C}\u{001D}\u{001E}\u{001F}\
 \u{00FF}";
     const B: &str = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqr\
 stuvwxyz{|}~\u{007F}\u{00FF}";
@@ -458,20 +441,22 @@ stuvwxyz{|}~\u{007F}\u{00FF}";
     const CODE_SHIFT: usize = 98;
 
     pub fn encode(contents: &str) -> Result<Vec<bool>> {
-        let length = contents.chars().count();
-        let mut memoizedCost = vec![vec![0_u32; length]; 4]; //new int[4][contents.length()];
-        let mut minPath = vec![vec![Latch::None; length]; 4]; //new Latch[4][contents.length()];
+        let chars: Vec<char> = contents.chars().collect();
+        let length = chars.len();
+        if length == 0 {
+            return Err(Exceptions::illegal_argument_with("Found empty contents"));
+        }
+        let mut memoizedCost = vec![vec![u32::MAX; length]; 4];
+        let mut minPath = vec![vec![Latch::None; length]; 4];
 
-        encode_with_start_position(contents, Charset::None, 0, &mut memoizedCost, &mut minPath)?;
+        compute_min_paths(&chars, &mut memoizedCost, &mut minPath)?;
 
-        let mut patterns: Vec<Vec<usize>> = Vec::new(); //new ArrayList<>();
-        let mut checkSum = vec![0_usize]; //new int[] {0};
-        let mut checkWeight = vec![1]; //new int[] {1};
+        let mut patterns: Vec<u8> = Vec::with_capacity(length + 3);
+        let mut checkSum = 0_usize;
+        let mut checkWeight = 1_u32;
         let mut charset = Charset::None;
         let mut i = 0;
         while i < length {
-            // for i in 0..length {
-            // for (int i = 0; i < length; i++) {
             let latch = minPath[charset.ordinal()][i];
             match latch {
                 Latch::A => {
@@ -514,12 +499,7 @@ stuvwxyz{|}~\u{007F}\u{00FF}";
                 Latch::None => { /* skip */ }
             }
             if charset == Charset::C {
-                if contents
-                    .chars()
-                    .nth(i)
-                    .ok_or(Exceptions::INDEX_OUT_OF_BOUNDS)?
-                    == ESCAPE_FNC_1
-                {
+                if chars[i] == ESCAPE_FNC_1 {
                     addPattern(
                         &mut patterns,
                         CODE_FNC_1,
@@ -528,12 +508,7 @@ stuvwxyz{|}~\u{007F}\u{00FF}";
                         i,
                     );
                 } else {
-                    let s: String = contents
-                        .char_indices()
-                        .skip(i)
-                        .take(2)
-                        .map(|(_u, c)| c)
-                        .collect();
+                    let s: String = [chars[i], chars[i + 1]].iter().collect();
                     addPattern(
                         &mut patterns,
                         s.parse::<usize>().map_err(|e| {
@@ -550,11 +525,8 @@ stuvwxyz{|}~\u{007F}\u{00FF}";
                 }
             } else {
                 // charset A or B
-                let mut patternIndex = match contents
-                    .chars()
-                    .nth(i)
-                    .ok_or(Exceptions::INDEX_OUT_OF_BOUNDS)?
-                {
+                let c = chars[i];
+                let mut patternIndex = match c {
                     ESCAPE_FNC_1 => CODE_FNC_1 as isize,
                     ESCAPE_FNC_2 => CODE_FNC_2 as isize,
                     ESCAPE_FNC_3 => CODE_FNC_3 as isize,
@@ -567,14 +539,7 @@ stuvwxyz{|}~\u{007F}\u{00FF}";
                             CODE_FNC_4_B as isize
                         }
                     }
-                    _ => {
-                        contents
-                            .chars()
-                            .nth(i)
-                            .ok_or(Exceptions::INDEX_OUT_OF_BOUNDS)?
-                            as isize
-                            - ' ' as isize
-                    }
+                    _ => c as isize - ' ' as isize,
                 };
                 if ((charset == Charset::A && latch != Latch::Shift)
                     || (charset == Charset::B && latch == Latch::Shift))
@@ -593,37 +558,30 @@ stuvwxyz{|}~\u{007F}\u{00FF}";
 
             i += 1;
         }
-        // memoizedCost.clear();
-        // minPath.clear();
 
-        Ok(produceRXingResult(&mut patterns, checkSum[0]))
+        Ok(produceRXingResult(&mut patterns, checkSum))
     }
 
     fn addPattern(
-        patterns: &mut Vec<Vec<usize>>,
+        patterns: &mut Vec<u8>,
         patternIndex: usize,
-        checkSum: &mut [usize],
-        checkWeight: &mut [u32],
+        checkSum: &mut usize,
+        checkWeight: &mut u32,
         position: usize,
     ) {
-        patterns.push(
-            code_128::CODE_PATTERNS[patternIndex]
-                .iter()
-                .map(|x| *x as usize)
-                .collect(),
-        );
+        patterns.push(patternIndex as u8);
         if position != 0 {
-            checkWeight[0] += 1;
+            *checkWeight += 1;
         }
-        checkSum[0] += patternIndex * checkWeight[0] as usize;
+        *checkSum += patternIndex * *checkWeight as usize;
     }
 
     fn isDigit(c: char) -> bool {
         c.is_ascii_digit()
     }
 
-    fn canEncode(contents: &str, charset: Charset, position: usize) -> bool {
-        let Some(c) = contents.chars().nth(position) else {
+    fn canEncode(chars: &[char], charset: Charset, position: usize) -> bool {
+        let Some(&c) = chars.get(position) else {
             return false;
         };
         match charset {
@@ -632,127 +590,132 @@ stuvwxyz{|}~\u{007F}\u{00FF}";
                     || c == ESCAPE_FNC_2
                     || c == ESCAPE_FNC_3
                     || c == ESCAPE_FNC_4
-                    || A.find(c).is_some()
+                    || A.contains(c)
             }
             Charset::B => {
                 c == ESCAPE_FNC_1
                     || c == ESCAPE_FNC_2
                     || c == ESCAPE_FNC_3
                     || c == ESCAPE_FNC_4
-                    || B.find(c).is_some()
+                    || B.contains(c)
             }
             Charset::C => {
-                let Some(c_p_1) = contents.chars().nth(position + 1) else {
-                    return false;
-                };
                 c == ESCAPE_FNC_1
-                    || (position + 1 < contents.chars().count() && isDigit(c) && isDigit(c_p_1))
+                    || (position + 1 < chars.len() && isDigit(c) && isDigit(chars[position + 1]))
             }
             _ => false,
         }
     }
 
-    /**
-     * Encode the string starting at position position starting with the character set charset
-     **/
-    fn encode_with_start_position(
-        contents: &str,
-        charset: Charset,
-        position: usize,
-        memoizedCost: &mut Vec<Vec<u32>>,
-        minPath: &mut Vec<Vec<Latch>>,
-    ) -> Result<u32> {
-        if position >= contents.chars().count() {
-            return Err(Exceptions::ILLEGAL_STATE);
-        }
-        let mCost = memoizedCost[charset.ordinal()][position];
-        if mCost > 0 {
-            return Ok(mCost);
-        }
-
-        let mut minCost = u32::MAX;
-        let mut minLatch = Latch::None;
-        let atEnd = position + 1 >= contents.chars().count();
-
+    /// Iterative bottom-up DP computing minimal encoding costs and latches for arbitrarily long
+    /// inputs.
+    fn compute_min_paths(
+        chars: &[char],
+        memoizedCost: &mut [Vec<u32>],
+        minPath: &mut [Vec<Latch>],
+    ) -> Result<()> {
+        let length = chars.len();
+        let all_charsets = [Charset::A, Charset::B, Charset::C, Charset::None];
         let sets = [Charset::A, Charset::B];
-        for i in 0..=1 {
-            // for (int i = 0; i <= 1; i++) {
-            if canEncode(contents, sets[i], position) {
-                let mut cost = 1;
-                let mut latch = Latch::None;
-                if charset != sets[i] {
-                    cost += 1;
-                    latch = sets[i].into();
-                }
-                if !atEnd {
-                    cost += encode_with_start_position(
-                        contents,
-                        sets[i],
-                        position + 1,
-                        memoizedCost,
-                        minPath,
-                    )?;
-                }
-                if cost < minCost {
-                    minCost = cost;
-                    minLatch = latch;
-                }
-                cost = 1;
-                if charset == sets[(i + 1) % 2] {
-                    cost += 1;
-                    latch = Latch::Shift;
-                    if !atEnd {
-                        cost += encode_with_start_position(
-                            contents,
-                            charset,
-                            position + 1,
-                            memoizedCost,
-                            minPath,
-                        )?;
-                    }
-                    if cost < minCost {
-                        minCost = cost;
-                        minLatch = latch;
-                    }
-                }
+
+        for position in (0..length).rev() {
+            let atEnd = position + 1 >= length;
+            let can_a = canEncode(chars, Charset::A, position);
+            let can_b = canEncode(chars, Charset::B, position);
+            let can_c = canEncode(chars, Charset::C, position);
+            if !can_a && !can_b && !can_c {
+                return Err(Exceptions::illegal_argument_with(format!(
+                    "Bad character in input: ASCII value={}",
+                    chars[position] as u32
+                )));
             }
-        }
-        if canEncode(contents, Charset::C, position) {
-            let mut cost = 1;
-            let mut latch = Latch::None;
-            if charset != Charset::C {
-                cost += 1;
-                latch = Latch::C;
-            }
-            let advance = if contents.chars().nth(position).unwrap_or_default() == ESCAPE_FNC_1 {
-                1
+
+            let charsets_to_compute: &[Charset] = if position == 0 {
+                &[Charset::None]
             } else {
-                2
+                &all_charsets[..3]
             };
-            if position + advance < contents.chars().count() {
-                cost += encode_with_start_position(
-                    contents,
-                    Charset::C,
-                    position + advance,
-                    memoizedCost,
-                    minPath,
-                )?;
-            }
-            if cost < minCost {
-                minCost = cost;
-                minLatch = latch;
+
+            for &charset in charsets_to_compute {
+                let mut minCost = u32::MAX;
+                let mut minLatch = Latch::None;
+
+                for (i, &target_set) in sets.iter().enumerate() {
+                    let can_encode = if i == 0 { can_a } else { can_b };
+                    if can_encode {
+                        let tail = if atEnd {
+                            0
+                        } else {
+                            memoizedCost[target_set.ordinal()][position + 1]
+                        };
+                        if tail != u32::MAX {
+                            let mut cost = 1u32;
+                            let mut latch = Latch::None;
+                            if charset != target_set {
+                                cost += 1;
+                                latch = target_set.into();
+                            }
+                            cost = cost.saturating_add(tail);
+                            if cost < minCost {
+                                minCost = cost;
+                                minLatch = latch;
+                            }
+                        }
+                        if charset == sets[(i + 1) % 2] {
+                            let shift_tail = if atEnd {
+                                0
+                            } else {
+                                memoizedCost[charset.ordinal()][position + 1]
+                            };
+                            if shift_tail != u32::MAX {
+                                let cost = 2u32.saturating_add(shift_tail);
+                                if cost < minCost {
+                                    minCost = cost;
+                                    minLatch = Latch::Shift;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if can_c {
+                    let advance = if chars[position] == ESCAPE_FNC_1 {
+                        1
+                    } else {
+                        2
+                    };
+                    let tail = if position + advance < length {
+                        memoizedCost[Charset::C.ordinal()][position + advance]
+                    } else {
+                        0
+                    };
+                    if tail != u32::MAX {
+                        let mut cost = 1u32;
+                        let mut latch = Latch::None;
+                        if charset != Charset::C {
+                            cost += 1;
+                            latch = Latch::C;
+                        }
+                        cost = cost.saturating_add(tail);
+                        if cost < minCost {
+                            minCost = cost;
+                            minLatch = latch;
+                        }
+                    }
+                }
+
+                memoizedCost[charset.ordinal()][position] = minCost;
+                minPath[charset.ordinal()][position] = minLatch;
             }
         }
-        if minCost == u32::MAX {
-            return Err(Exceptions::illegal_argument_with(format!(
-                "Bad character in input: ASCII value={}",
-                contents.chars().nth(position).unwrap_or('x')
-            )));
-            // throw new IllegalArgumentException("Bad character in input: ASCII value=" + (int) contents.charAt(position));
+
+        if memoizedCost[Charset::None.ordinal()][0] == u32::MAX {
+            return Err(Exceptions::illegal_argument_with(
+                "Unable to encode input in Code 128",
+            ));
         }
-        memoizedCost[charset.ordinal()][position] = minCost;
-        minPath[charset.ordinal()][position] = minLatch;
-        Ok(minCost)
+
+        Ok(())
     }
 
     trait HasOrdinal {

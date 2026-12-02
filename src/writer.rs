@@ -21,39 +21,56 @@ use crate::{
     common::{BitMatrix, Result},
 };
 
-/**
- * The base class for all objects which encode/generate a barcode image.
- *
- * @author dswitkin@google.com (Daniel Switkin)
- */
+/// Encodes text as a barcode image, returned as a [`BitMatrix`].
+///
+/// Each format has its own writer, such as `QRCodeWriter`;
+/// [`MultiFormatWriter`](crate::MultiFormatWriter) picks the right one for a [`BarcodeFormat`].
+/// `width` and `height` are the preferred size in pixels. Writers scale the symbol up to fill it
+/// and center it, except PDF417, which keeps its aspect ratio and can come out smaller. No writer
+/// goes below the size the symbol needs, so `0` gives the smallest output: one pixel per module,
+/// and one pixel high for 1D formats.
+///
+/// Author: dswitkin@google.com (Daniel Switkin)
 pub trait Writer {
-    /**
-     * Encode a barcode using the default settings.
-     *
-     * @param contents The contents to encode in the barcode
-     * @param format The barcode format to generate
-     * @param width The preferred width in pixels
-     * @param height The preferred height in pixels
-     * @return {@link BitMatrix} representing encoded barcode image
-     * @throws WriterException if contents cannot be encoded legally in a format
-     */
+    /// Encode a barcode using the default settings.
+    ///
+    /// # Arguments
+    ///
+    /// - `contents`: The contents to encode in the barcode
+    /// - `format`: The barcode format to generate
+    /// - `width`: The preferred width in pixels
+    /// - `height`: The preferred height in pixels
+    ///
+    /// Returns `BitMatrix` representing encoded barcode image.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::WRITER` if contents cannot be encoded legally in a format
+    ///
+    /// The default implementation calls [`Writer::encode_with_hints`] with default hints.
     fn encode(
         &self,
         contents: &str,
         format: &BarcodeFormat,
         width: i32,
         height: i32,
-    ) -> Result<BitMatrix>;
+    ) -> Result<BitMatrix> {
+        self.encode_with_hints(contents, format, width, height, &EncodeHints::default())
+    }
 
-    /**
-     * @param contents The contents to encode in the barcode
-     * @param format The barcode format to generate
-     * @param width The preferred width in pixels
-     * @param height The preferred height in pixels
-     * @param hints Additional parameters to supply to the encoder
-     * @return {@link BitMatrix} representing encoded barcode image
-     * @throws WriterException if contents cannot be encoded legally in a format
-     */
+    /// # Arguments
+    ///
+    /// - `contents`: The contents to encode in the barcode
+    /// - `format`: The barcode format to generate
+    /// - `width`: The preferred width in pixels
+    /// - `height`: The preferred height in pixels
+    /// - `hints`: Additional parameters to supply to the encoder
+    ///
+    /// Returns `BitMatrix` representing encoded barcode image.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::WRITER` if contents cannot be encoded legally in a format
     fn encode_with_hints(
         &self,
         contents: &str,

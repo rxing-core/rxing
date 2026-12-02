@@ -14,16 +14,12 @@
  * limitations under the License.
  */
 
-/*
- * Records EAN prefix to GS1 Member Organization, where the member organization
- * correlates strongly with a country. This is an imperfect means of identifying
- * a country of origin by EAN-13 barcode value. See
- * <a href="http://en.wikipedia.org/wiki/List_of_GS1_country_codes">
- * http://en.wikipedia.org/wiki/List_of_GS1_country_codes</a>.
- *
- * @author Sean Owen
- */
-
+/// Records EAN prefix to GS1 Member Organization, where the member organization
+/// correlates strongly with a country. This is an imperfect means of identifying
+/// a country of origin by EAN-13 barcode value. See
+/// <http://en.wikipedia.org/wiki/List_of_GS1_country_codes>.
+///
+/// Author: Sean Owen
 pub struct EANManufacturerOrgSupport {
     ranges: Vec<[u32; 2]>,                 //= new ArrayList<>();
     countryIdentifiers: Vec<&'static str>, // = new ArrayList<>();
@@ -42,7 +38,8 @@ impl Default for EANManufacturerOrgSupport {
 
 impl EANManufacturerOrgSupport {
     pub fn lookupCountryIdentifier(&self, productCode: &str) -> Option<&str> {
-        let prefix = productCode[0..3].parse::<u32>().ok()?;
+        let prefix_str = productCode.get(0..3)?;
+        let prefix = prefix_str.parse::<u32>().ok()?;
         let max = self.ranges.len();
         for (i, range) in self.ranges.iter().enumerate().take(max) {
             let start = range[0];
@@ -176,11 +173,9 @@ impl EANManufacturerOrgSupport {
     }
 }
 
-/**
- * Tests {@link EANManufacturerOrgSupport}.
- *
- * @author Sean Owen
- */
+/// Tests `EANManufacturerOrgSupport`.
+///
+/// Author: Sean Owen
 #[cfg(test)]
 mod EANManufacturerOrgSupportTest {
     use crate::oned::EANManufacturerOrgSupport;

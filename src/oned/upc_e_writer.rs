@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-use rxing_one_d_proc_derive::OneDWriter;
-
 use crate::common::Result;
 use crate::{BarcodeFormat, Exceptions};
 
@@ -28,13 +26,13 @@ const CODE_WIDTH: usize = 3 + // start guard
       (7 * 6) + // bars
       6; // end guard
 
-/**
- * This object renders an UPC-E code as a {@link BitMatrix}.
- *
- * @author 0979097955s@gmail.com (RX)
- */
-#[derive(OneDWriter, Default)]
+/// This object renders an UPC-E code as a `BitMatrix`.
+///
+/// Author: 0979097955s@gmail.com (RX)
+#[derive(Default)]
 pub struct UPCEWriter;
+
+crate::oned::impl_oned_writer!(UPCEWriter);
 
 impl UPCEANWriter for UPCEWriter {}
 
@@ -129,9 +127,7 @@ impl OneDimensionalCodeWriter for UPCEWriter {
     }
 }
 
-/**
- * Tests {@link UPCEWriter}.
- */
+/// Tests `UPCEWriter`.
 #[cfg(test)]
 mod UPCEWriterTestCase {
     use crate::{BarcodeFormat, Writer, common::bit_matrix_test_case};

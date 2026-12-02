@@ -29,12 +29,9 @@ use crate::{
 
 use super::detector::MultiDetector;
 
-/**
- * This implementation can detect and decode multiple QR Codes in an image.
- *
- * @author Sean Owen
- * @author Hannes Erven
- */
+/// This implementation can detect and decode multiple QR Codes in an image.
+///
+/// Authors: Sean Owen, Hannes Erven
 #[derive(Default)]
 pub struct QRCodeMultiReader(QRCodeReader);
 impl MultipleBarcodeReader for QRCodeMultiReader {
@@ -109,11 +106,19 @@ impl MultipleBarcodeReader for QRCodeMultiReader {
             let output = proc();
             if output.is_ok() {
                 continue;
-            } else if let Err(Exceptions::ReaderException(_)) = output {
-                // ignore and continue
-                continue;
-            } else {
-                return Err(output.err().unwrap_or(Exceptions::NOT_FOUND));
+            }
+            // Ignore per-candidate decode errors (equivalent to ZXing's ReaderException hierarchy)
+            match output {
+                Err(
+                    Exceptions::ReaderException(_)
+                    | Exceptions::NotFoundException(_)
+                    | Exceptions::ChecksumException(_)
+                    | Exceptions::FormatException(_)
+                    | Exceptions::ReedSolomonException(_)
+                    | Exceptions::ReaderDecodeException(),
+                ) => continue,
+                Err(e) => return Err(e),
+                Ok(()) => continue,
             }
         }
 
@@ -129,20 +134,24 @@ impl QRCodeMultiReader {
     }
 
     fn processStructuredAppend(results: Vec<RXingResult>) -> Result<Vec<RXingResult>> {
+        let has_sa = results.iter().any(|r| {
+            r.getRXingResultMetadata()
+                .contains_key(&RXingResultMetadataType::STRUCTURED_APPEND_SEQUENCE)
+        });
+        if !has_sa {
+            return Ok(results);
+        }
         let mut newRXingResults = Vec::new();
         let mut saRXingResults = Vec::new();
-        for result in &results {
+        for result in results {
             if result
                 .getRXingResultMetadata()
                 .contains_key(&RXingResultMetadataType::STRUCTURED_APPEND_SEQUENCE)
             {
-                saRXingResults.push(result.clone());
+                saRXingResults.push(result);
             } else {
-                newRXingResults.push(result.clone());
+                newRXingResults.push(result);
             }
-        }
-        if saRXingResults.is_empty() {
-            return Ok(results);
         }
 
         // sort and concatenate the SA list items
@@ -233,10 +242,7 @@ mod multi_qr_code_test_case {
 
     use super::QRCodeMultiReader;
 
-    /**
-     * Tests {@link QRCodeMultiReader}.
-     */
-
+    /// Tests `QRCodeMultiReader`.
     #[cfg(feature = "image_formats")]
     #[test]
     fn testMultiQRCodes() {

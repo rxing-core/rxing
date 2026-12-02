@@ -51,13 +51,17 @@ pub fn calculateMaskPenalty(matrix: &ByteMatrix) -> u32 {
         + mask_util::applyMaskPenaltyRule4(matrix)
 }
 
-/**
- * @param content text to encode
- * @param ecLevel error correction level to use
- * @return {@link QRCode} representing the encoded QR code
- * @throws WriterException if encoding can't succeed, because of for example invalid content
- *   or configuration
- */
+/// # Arguments
+///
+/// - `content`: text to encode
+/// - `ecLevel`: error correction level to use
+///
+/// Returns `QRCode` representing the encoded QR code.
+///
+/// # Errors
+///
+/// - `Exceptions::WRITER` if encoding can't succeed, because of for example invalid content or
+///   configuration
 pub fn encode(content: &str, ecLevel: ErrorCorrectionLevel) -> Result<QRCode> {
     encode_with_hints(content, ecLevel, &EncodeHints::default())
 }
@@ -89,11 +93,18 @@ pub fn encode_with_hints(
     if has_compaction_hint {
         mode = Mode::BYTE;
 
-        // dbg!("consider this a huge risk, not sure if it should be defaulting to default");
-        let priority_encoding = encoding; //if encoding.name() == DEFAULT_BYTE_MODE_ENCODING.name()  {None} else {Some(encoding)};
+        let requested_version = if let Some(version_str) = &hints.QrVersion {
+            let version_num = version_str.parse::<u32>().map_err(|e| {
+                Exceptions::parse_with(format!("could not parse {version_str}: {e}"))
+            })?;
+            Some(Version::getVersionForNumber(version_num)?)
+        } else {
+            None
+        };
+        let priority_encoding = encoding;
         let rn = MinimalEncoder::encode_with_details(
             content,
-            None,
+            requested_version,
             priority_encoding,
             has_gs1_format_hint,
             ec_level,
@@ -219,11 +230,11 @@ pub fn encode_with_hints(
     Ok(qrCode)
 }
 
-/**
- * Decides the smallest version of QR code that will contain all of the provided data.
- *
- * @throws WriterException if the data cannot fit in any version
- */
+/// Decides the smallest version of QR code that will contain all of the provided data.
+///
+/// # Errors
+///
+/// - `Exceptions::WRITER` if the data cannot fit in any version
 fn recommendVersion(
     ec_level: &ErrorCorrectionLevel,
     mode: Mode,
@@ -257,10 +268,8 @@ fn calculateBitsNeeded(
         as u32
 }
 
-/**
- * @return the code point of the table used in alphanumeric mode or
- *  -1 if there is no corresponding code in the table.
- */
+/// Returns the code point of the table used in alphanumeric mode or -1 if there is no corresponding
+/// code in the table.
 pub fn getAlphanumericCode(code: u32) -> i8 {
     let code = code as usize;
     if code < ALPHANUMERIC_TABLE.len() {
@@ -274,10 +283,8 @@ pub fn chooseMode(content: &str) -> Mode {
     chooseModeWithEncoding(content, CharacterSet::ISO8859_1)
 }
 
-/**
- * Choose the best mode by examining the content. Note that 'encoding' is used as a hint;
- * if it is Shift_JIS, and the input is only double-byte Kanji, then we return {@link Mode#KANJI}.
- */
+/// Choose the best mode by examining the content. Note that 'encoding' is used as a hint;
+/// if it is Shift_JIS, and the input is only double-byte Kanji, then we return `Mode::KANJI`.
 fn chooseModeWithEncoding(content: &str, encoding: CharacterSet) -> Mode {
     if SHIFT_JIS_CHARSET == encoding && isOnlyDoubleByteKanji(content) {
         // Choose Kanji mode if all input are double-byte characters
@@ -335,9 +342,8 @@ fn chooseMaskPattern(
     let mut best_mask_pattern = -1;
     // We try all mask patterns to choose the best one.
     for maskPattern in 0..QRCode::NUM_MASK_PATTERNS {
-        let mut matrix = matrix.clone();
-        matrix_util::buildMatrix(bits, ec_level, version, maskPattern, &mut matrix)?;
-        let penalty = calculateMaskPenalty(&matrix);
+        matrix_util::buildMatrix(bits, ec_level, version, maskPattern, matrix)?;
+        let penalty = calculateMaskPenalty(matrix);
         if penalty < min_penalty {
             min_penalty = penalty;
             best_mask_pattern = maskPattern;
@@ -358,10 +364,8 @@ fn chooseVersion(numInputBits: u32, ecLevel: &ErrorCorrectionLevel) -> Result<Ve
     )))
 }
 
-/**
- * @return true if the number of input bits will fit in a code with the specified version and
- * error correction level.
- */
+/// Returns true if the number of input bits will fit in a code with the specified version and error
+/// correction level.
 pub fn willFit(numInputBits: u32, version: VersionRef, ecLevel: &ErrorCorrectionLevel) -> bool {
     // In the following comments, we use numbers of Version 7-H.
     // numBytes = 196
@@ -375,9 +379,7 @@ pub fn willFit(numInputBits: u32, version: VersionRef, ecLevel: &ErrorCorrection
     num_data_bytes >= total_input_bytes
 }
 
-/**
- * Terminate bits as described in 8.4.8 and 8.4.9 of JISX0510:2004 (p.24).
- */
+/// Terminate bits as described in 8.4.8 and 8.4.9 of JISX0510:2004 (p.24).
 pub fn terminateBits(num_data_bytes: u32, bits: &mut BitArray) -> Result<()> {
     let capacity = num_data_bytes * 8;
     if bits.get_size() > capacity as usize {
@@ -414,11 +416,9 @@ pub fn terminateBits(num_data_bytes: u32, bits: &mut BitArray) -> Result<()> {
     Ok(())
 }
 
-/**
- * Get number of data bytes and number of error correction bytes for block id "blockID". Store
- * the result in "numDataBytesInBlock", and "numECBytesInBlock". See table 12 in 8.5.1 of
- * JISX0510:2004 (p.30)
- */
+/// Get number of data bytes and number of error correction bytes for block id "blockID". Store
+/// the result in "numDataBytesInBlock", and "numECBytesInBlock". See table 12 in 8.5.1 of
+/// JISX0510:2004 (p.30)
 pub fn getNumDataBytesAndNumECBytesForBlockID(
     num_total_bytes: u32,
     num_data_bytes: u32,
@@ -470,10 +470,8 @@ pub fn getNumDataBytesAndNumECBytesForBlockID(
     })
 }
 
-/**
- * Interleave "bits" with corresponding error correction bytes. On success, store the result in
- * "result". The interleave rule is complicated. See 8.6 of JISX0510:2004 (p.37) for details.
- */
+/// Interleave "bits" with corresponding error correction bytes. On success, store the result in
+/// "result". The interleave rule is complicated. See 8.6 of JISX0510:2004 (p.37) for details.
 pub fn interleaveWithECBytes(
     bits: &BitArray,
     num_total_bytes: u32,
@@ -569,16 +567,12 @@ pub fn generateECBytes(dataBytes: &[u8], num_ec_bytes_in_block: usize) -> Result
     Ok(ecBytes)
 }
 
-/**
- * Append mode info. On success, store the result in "bits".
- */
+/// Append mode info. On success, store the result in "bits".
 pub fn appendModeInfo(mode: Mode, bits: &mut BitArray) -> Result<()> {
     bits.appendBits(mode.getBits() as BitFieldBaseType, 4)
 }
 
-/**
- * Append length info. On success, store the result in "bits".
- */
+/// Append length info. On success, store the result in "bits".
 pub fn appendLengthInfo(
     num_letters: u32,
     version: VersionRef,
@@ -596,9 +590,7 @@ pub fn appendLengthInfo(
     bits.appendBits(num_letters as BitFieldBaseType, numBits as usize)
 }
 
-/**
- * Append "bytes" in "mode" mode (encoding) into "bits". On success, store the result in "bits".
- */
+/// Append "bytes" in "mode" mode (encoding) into "bits". On success, store the result in "bits".
 pub fn appendBytes(
     content: &str,
     mode: Mode,
@@ -615,15 +607,18 @@ pub fn appendBytes(
 }
 
 pub fn appendNumericBytes(content: &str, bits: &mut BitArray) -> Result<()> {
-    let length = content.len();
+    let digits: Vec<u8> = content
+        .chars()
+        .map(|c| c.to_digit(10).map(|d| d as u8).ok_or(Exceptions::WRITER))
+        .collect::<Result<_>>()?;
+    let length = digits.len();
     let mut i = 0;
-    let content_byte_cache: Vec<u8> = content.chars().map(|c| c as u8).collect();
     while i < length {
-        let num1 = content_byte_cache[i] - b'0';
+        let num1 = digits[i];
         if i + 2 < length {
             // Encode three numeric letters in ten bits.
-            let num2 = content_byte_cache[i + 1] - b'0';
-            let num3 = content_byte_cache[i + 2] - b'0';
+            let num2 = digits[i + 1];
+            let num3 = digits[i + 2];
             bits.appendBits(
                 num1 as BitFieldBaseType * 100
                     + num2 as BitFieldBaseType * 10
@@ -633,7 +628,7 @@ pub fn appendNumericBytes(content: &str, bits: &mut BitArray) -> Result<()> {
             i += 3;
         } else if i + 1 < length {
             // Encode two numeric letters in seven bits.
-            let num2 = content_byte_cache[i + 1] - b'0';
+            let num2 = digits[i + 1];
             bits.appendBits(num1 as BitFieldBaseType * 10 + num2 as BitFieldBaseType, 7)?;
             i += 2;
         } else {
@@ -646,8 +641,8 @@ pub fn appendNumericBytes(content: &str, bits: &mut BitArray) -> Result<()> {
 }
 
 pub fn appendAlphanumericBytes(content: &str, bits: &mut BitArray) -> Result<()> {
-    let length = content.len();
     let content_byte_cache: Vec<u32> = content.chars().map(|c| c as u32).collect();
+    let length = content_byte_cache.len();
     let mut i = 0;
     while i < length {
         let code1 = getAlphanumericCode(content_byte_cache[i]);
@@ -689,6 +684,9 @@ pub fn appendKanjiBytes(content: &str, bits: &mut BitArray) -> Result<()> {
         .map_err(|e| Exceptions::writer_with(format!("error {e}")))?;
     if bytes.len() % 2 != 0 {
         return Err(Exceptions::writer_with("Kanji byte size not even"));
+    }
+    if bytes.is_empty() {
+        return Ok(());
     }
     let max_i = bytes.len() - 1; // bytes.length must be even
     let mut i = 0;

@@ -1,3 +1,7 @@
+mod macros;
+#[allow(unused_imports)] // nothing to re-export when both decoders and encoders are disabled
+pub use macros::*;
+
 #[cfg(feature = "decoders")]
 mod one_d_reader;
 

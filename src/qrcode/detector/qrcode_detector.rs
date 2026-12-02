@@ -29,12 +29,10 @@ use super::{
     QRCodeDetectorResult,
 };
 
-/**
- * <p>Encapsulates logic that can detect a QR Code in an image, even if the QR Code
- * is rotated or skewed, or partially obscured.</p>
- *
- * @author Sean Owen
- */
+/// Encapsulates logic that can detect a QR Code in an image, even if the QR Code
+/// is rotated or skewed, or partially obscured.
+///
+/// Author: Sean Owen
 pub struct Detector<'a> {
     image: &'a BitMatrix,
     resultPointCallback: Option<PointCallback>,
@@ -56,25 +54,30 @@ impl<'a> Detector<'_> {
         &self.resultPointCallback
     }
 
-    /**
-     * <p>Detects a QR Code in an image.</p>
-     *
-     * @return {@link DetectorRXingResult} encapsulating results of detecting a QR Code
-     * @throws NotFoundException if QR Code cannot be found
-     * @throws FormatException if a QR Code cannot be decoded
-     */
+    /// Detects a QR Code in an image.
+    ///
+    /// Returns `DetectorRXingResult` encapsulating results of detecting a QR Code.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND` if QR Code cannot be found
+    /// - `Exceptions::FORMAT` if a QR Code cannot be decoded
     pub fn detect(&mut self) -> Result<QRCodeDetectorResult> {
         self.detect_with_hints(&DecodeHints::default())
     }
 
-    /**
-     * <p>Detects a QR Code in an image.</p>
-     *
-     * @param hints optional hints to detector
-     * @return {@link DetectorRXingResult} encapsulating results of detecting a QR Code
-     * @throws NotFoundException if QR Code cannot be found
-     * @throws FormatException if a QR Code cannot be decoded
-     */
+    /// Detects a QR Code in an image.
+    ///
+    /// # Arguments
+    ///
+    /// - `hints`: optional hints to detector
+    ///
+    /// Returns `DetectorRXingResult` encapsulating results of detecting a QR Code.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND` if QR Code cannot be found
+    /// - `Exceptions::FORMAT` if a QR Code cannot be decoded
     pub fn detect_with_hints(&mut self, hints: &DecodeHints) -> Result<QRCodeDetectorResult> {
         self.resultPointCallback = hints.NeedResultPointCallback.clone();
 
@@ -216,10 +219,8 @@ impl<'a> Detector<'_> {
         Ok(res)
     }
 
-    /**
-     * <p>Computes the dimension (number of modules on a size) of the QR Code based on the position
-     * of the finder patterns and estimated module size.</p>
-     */
+    /// Computes the dimension (number of modules on a size) of the QR Code based on the position
+    /// of the finder patterns and estimated module size.
     fn computeDimension<T: Into<Point> + Copy>(
         topLeft: T,
         topRight: T,
@@ -240,15 +241,16 @@ impl<'a> Detector<'_> {
         Ok(dimension as u32)
     }
 
-    /**
-     * <p>Computes an average estimated module size based on estimated derived from the positions
-     * of the three finder patterns.</p>
-     *
-     * @param topLeft detected top-left finder pattern center
-     * @param topRight detected top-right finder pattern center
-     * @param bottomLeft detected bottom-left finder pattern center
-     * @return estimated module size
-     */
+    /// Computes an average estimated module size based on estimated derived from the positions
+    /// of the three finder patterns.
+    ///
+    /// # Arguments
+    ///
+    /// - `topLeft`: detected top-left finder pattern center
+    /// - `topRight`: detected top-right finder pattern center
+    /// - `bottomLeft`: detected bottom-left finder pattern center
+    ///
+    /// Returns estimated module size.
     pub fn calculateModuleSize<T: Into<Point> + Copy>(
         &self,
         topLeft: T,
@@ -261,11 +263,9 @@ impl<'a> Detector<'_> {
             / 2.0
     }
 
-    /**
-     * <p>Estimates module size based on two finder patterns -- it uses
-     * {@link #sizeOfBlackWhiteBlackRunBothWays(int, int, int, int)} to figure the
-     * width of each, measuring along the axis between their centers.</p>
-     */
+    /// Estimates module size based on two finder patterns -- it uses
+    /// `sizeOfBlackWhiteBlackRunBothWays(int, int, int, int)` to figure the
+    /// width of each, measuring along the axis between their centers.
     fn calculateModuleSizeOneWay<T: Into<Point>>(&self, pattern: T, otherPattern: T) -> f32 {
         let pattern: Point = pattern.into();
         let otherPattern: Point = otherPattern.into();
@@ -293,11 +293,9 @@ impl<'a> Detector<'_> {
         (moduleSizeEst1 + moduleSizeEst2) / 14.0
     }
 
-    /**
-     * See {@link #sizeOfBlackWhiteBlackRun(int, int, int, int)}; computes the total width of
-     * a finder pattern by looking for a black-white-black run from the center in the direction
-     * of another point (another finder pattern center), and in the opposite direction too.
-     */
+    /// See `sizeOfBlackWhiteBlackRun(int, int, int, int)`; computes the total width of
+    /// a finder pattern by looking for a black-white-black run from the center in the direction
+    /// of another point (another finder pattern center), and in the opposite direction too.
     fn sizeOfBlackWhiteBlackRunBothWays(&self, fromX: u32, fromY: u32, toX: u32, toY: u32) -> f32 {
         let mut result = self.sizeOfBlackWhiteBlackRun(fromX, fromY, toX, toY);
 
@@ -331,14 +329,12 @@ impl<'a> Detector<'_> {
         result - 1.0
     }
 
-    /**
-     * <p>This method traces a line from a point in the image, in the direction towards another point.
-     * It begins in a black region, and keeps going until it finds white, then black, then white again.
-     * It reports the distance from the start to this point.</p>
-     *
-     * <p>This is used when figuring out how wide a finder pattern is, when the finder pattern
-     * may be skewed or rotated.</p>
-     */
+    /// This method traces a line from a point in the image, in the direction towards another point.
+    /// It begins in a black region, and keeps going until it finds white, then black, then white
+    /// again. It reports the distance from the start to this point.
+    ///
+    /// This is used when figuring out how wide a finder pattern is, when the finder pattern
+    /// may be skewed or rotated.
     fn sizeOfBlackWhiteBlackRun(&self, fromX: u32, fromY: u32, toX: u32, toY: u32) -> f32 {
         let mut fromX = fromX;
         let mut fromY = fromY;
@@ -406,17 +402,21 @@ impl<'a> Detector<'_> {
         f32::NAN
     }
 
-    /**
-     * <p>Attempts to locate an alignment pattern in a limited region of the image, which is
-     * guessed to contain it. This method uses {@link AlignmentPattern}.</p>
-     *
-     * @param overallEstModuleSize estimated module size so far
-     * @param estAlignmentX x coordinate of center of area probably containing alignment pattern
-     * @param estAlignmentY y coordinate of above
-     * @param allowanceFactor number of pixels in all directions to search from the center
-     * @return {@link AlignmentPattern} if found, or null otherwise
-     * @throws NotFoundException if an unexpected error occurs during detection
-     */
+    /// Attempts to locate an alignment pattern in a limited region of the image, which is
+    /// guessed to contain it. This method uses `AlignmentPattern`.
+    ///
+    /// # Arguments
+    ///
+    /// - `overallEstModuleSize`: estimated module size so far
+    /// - `estAlignmentX`: x coordinate of center of area probably containing alignment pattern
+    /// - `estAlignmentY`: y coordinate of above
+    /// - `allowanceFactor`: number of pixels in all directions to search from the center
+    ///
+    /// Returns `AlignmentPattern` if found, or null otherwise.
+    ///
+    /// # Errors
+    ///
+    /// - `Exceptions::NOT_FOUND` if an unexpected error occurs during detection
     pub fn findAlignmentInRegion(
         &self,
         overallEstModuleSize: f32,

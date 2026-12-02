@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-use rxing_one_d_proc_derive::OneDReader;
-
 use crate::{
     BarcodeFormat, Exceptions, RXingResult,
     common::{BitArray, Result},
@@ -28,17 +26,17 @@ use crate::{RXingResultMetadataType, RXingResultMetadataValue};
 
 use crate::oned::oned_constants::code_93::*;
 
-/**
- * <p>Decodes Code 93 barcodes.</p>
- *
- * @author Sean Owen
- * @see Code39Reader
- */
-#[derive(OneDReader)]
+/// Decodes Code 93 barcodes.
+///
+/// See also: `Code39Reader`
+///
+/// Author: Sean Owen
 pub struct Code93Reader {
     decodeRowRXingResult: String,
     counters: [u32; 6],
 }
+
+crate::oned::impl_oned_reader!(Code93Reader);
 
 impl Default for Code93Reader {
     fn default() -> Self {
@@ -146,46 +144,28 @@ impl Code93Reader {
     }
 
     fn findAsteriskPattern(&mut self, row: &BitArray) -> Result<[usize; 2]> {
-        let width = row.get_size();
         let rowOffset = row.getNextSet(0);
-
         self.counters.fill(0);
-        let theCounters = &mut self.counters;
-        let mut patternStart = rowOffset;
-        let mut isWhite = false;
-        let patternLength = theCounters.len();
-
-        let mut counterPosition = 0;
-        for i in rowOffset..width {
-            if row.get(i) != isWhite {
-                theCounters[counterPosition] += 1;
-            } else {
-                if counterPosition == patternLength - 1 {
-                    if Self::toPattern(theCounters) == ASTERISK_ENCODING {
-                        return Ok([patternStart, i]);
-                    }
-                    patternStart += (theCounters[0] + theCounters[1]) as usize;
-
-                    theCounters.copy_within(2..(counterPosition - 1 + 2), 0);
-                    theCounters[counterPosition - 1] = 0;
-                    theCounters[counterPosition] = 0;
-                    counterPosition -= 1;
+        one_d_reader::find_pattern_in_row(
+            row,
+            rowOffset,
+            false,
+            &mut self.counters,
+            |counters, patternStart, i| {
+                if Self::toPattern(counters) == ASTERISK_ENCODING {
+                    Some([patternStart, i])
                 } else {
-                    counterPosition += 1;
+                    None
                 }
-                theCounters[counterPosition] = 1;
-                isWhite = !isWhite;
-            }
-        }
-        Err(Exceptions::NOT_FOUND)
+            },
+        )
     }
 
-    fn toPattern<const N: usize>(counters: &[u32; N]) -> i32 {
+    fn toPattern(counters: &[u32; 6]) -> i32 {
         let sum = counters.iter().sum::<u32>();
 
         let mut pattern = 0;
-        let max = N;
-        for (i, counter) in counters.iter().enumerate().take(max) {
+        for (i, counter) in counters.iter().enumerate() {
             let scaled = (*counter as f32 * 9.0 / sum as f32).round() as u32;
             if !(1..=4).contains(&scaled) {
                 return -1;
@@ -310,34 +290,23 @@ impl Code93Reader {
         Ok(())
     }
 
-    fn checkOneChecksum(result: &[char], checkPosition: usize, weightMax: u32) -> Result<()> {
-        let mut weight = 1;
-        let mut total = 0;
-        for i in (0..checkPosition).rev() {
-            total += weight
-                * ALPHABET_STRING
-                    .find(*result.get(i).ok_or(Exceptions::INDEX_OUT_OF_BOUNDS)?)
-                    .map_or_else(|| -1_i32, |v| v as i32);
-            weight += 1;
-            if weight > weightMax as i32 {
-                weight = 1;
-            }
-        }
-        if *result
-            .get(checkPosition)
-            .ok_or(Exceptions::INDEX_OUT_OF_BOUNDS)?
-            != ALPHABET[(total as usize) % 47]
-        {
-            Err(Exceptions::CHECKSUM)
-        } else {
+    fn checkOneChecksum(result: &[char], checkPosition: usize, weightMax: usize) -> Result<()> {
+        let expected = checksum_index(
+            result
+                .get(..checkPosition)
+                .ok_or(Exceptions::INDEX_OUT_OF_BOUNDS)?,
+            weightMax,
+        )
+        .ok_or(Exceptions::CHECKSUM)?;
+        if result.get(checkPosition) == Some(&ALPHABET[expected]) {
             Ok(())
+        } else {
+            Err(Exceptions::CHECKSUM)
         }
     }
 }
 
-/**
- * @author Daisuke Makiuchi
- */
+/// Author: Daisuke Makiuchi
 #[cfg(test)]
 mod Code93ReaderTestCase {
 

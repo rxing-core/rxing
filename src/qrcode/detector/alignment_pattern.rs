@@ -18,12 +18,10 @@
 
 use crate::{Point, point};
 
-/**
- * <p>Encapsulates an alignment pattern, which are the smaller square patterns found in
- * all but the simplest QR Codes.</p>
- *
- * @author Sean Owen
- */
+/// Encapsulates an alignment pattern, which are the smaller square patterns found in
+/// all but the simplest QR Codes.
+///
+/// Author: Sean Owen
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AlignmentPattern {
     estimatedModuleSize: f32,
@@ -50,10 +48,8 @@ impl AlignmentPattern {
         }
     }
 
-    /**
-     * <p>Determines if this alignment pattern "about equals" an alignment pattern at the stated
-     * position and size -- meaning, it is at nearly the same center with nearly the same size.</p>
-     */
+    /// Determines if this alignment pattern "about equals" an alignment pattern at the stated
+    /// position and size -- meaning, it is at nearly the same center with nearly the same size.
     pub fn aboutEquals(&self, moduleSize: f32, i: f32, j: f32) -> bool {
         if (i - self.point.y).abs() <= moduleSize && (j - self.point.x).abs() <= moduleSize {
             let moduleSizeDiff = (moduleSize - self.estimatedModuleSize).abs();
@@ -62,10 +58,8 @@ impl AlignmentPattern {
         false
     }
 
-    /**
-     * Combines this object's current estimate of a finder pattern position and module size
-     * with a new estimate. It returns a new {@code FinderPattern} containing an average of the two.
-     */
+    /// Combines this object's current estimate of a finder pattern position and module size
+    /// with a new estimate. It returns a new `FinderPattern` containing an average of the two.
     pub fn combineEstimate(&self, i: f32, j: f32, newModuleSize: f32) -> AlignmentPattern {
         let combinedX = (self.point.x + j) / 2.0;
         let combinedY = (self.point.y + i) / 2.0;

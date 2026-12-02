@@ -30,10 +30,11 @@ pub const BARS_IN_MODULE: u32 = 8;
 
 pub const EMPTY_INT_ARRAY: [u32; 0] = [];
 
-/**
- * @param symbol encoded symbol to translate to a codeword
- * @return the codeword corresponding to the symbol.
- */
+/// # Arguments
+///
+/// - `symbol`: encoded symbol to translate to a codeword
+///
+/// Returns the codeword corresponding to the symbol.
 pub fn getCodeword(symbol: u32) -> i32 {
     SYMBOL_TABLE.binary_search(&(symbol & 0x3FFFF)).map_or_else(
         |_| -1,
@@ -51,11 +52,9 @@ pub fn getCodeword(symbol: u32) -> i32 {
     // return (CODEWORD_TABLE[i] - 1) % NUMBER_OF_CODEWORDS;
 }
 
-/**
- * The sorted table of all possible symbols. Extracted from the PDF417
- * specification. The index of a symbol in this table corresponds to the
- * index into the codeword table.
- */
+/// The sorted table of all possible symbols. Extracted from the PDF417
+/// specification. The index of a symbol in this table corresponds to the
+/// index into the codeword table.
 pub const SYMBOL_TABLE: [u32; 2787] = [
     0x1025e, 0x1027a, 0x1029e, 0x102bc, 0x102f2, 0x102f4, 0x1032e, 0x1034e, 0x1035c, 0x10396,
     0x103a6, 0x103ac, 0x10422, 0x10428, 0x10436, 0x10442, 0x10444, 0x10448, 0x10450, 0x1045e,
@@ -338,9 +337,7 @@ pub const SYMBOL_TABLE: [u32; 2787] = [
     0x1fb92, 0x1fb94, 0x1fba2, 0x1fba4, 0x1fba8, 0x1fbb6, 0x1fbda,
 ];
 
-/**
- * This table contains to codewords for all symbols.
- */
+/// This table contains to codewords for all symbols.
 pub const CODEWORD_TABLE: [u32; 2787] = [
     2627, 1819, 2622, 2621, 1813, 1812, 2729, 2724, 2723, 2779, 2774, 2773, 902, 896, 908, 868,
     865, 861, 859, 2511, 873, 871, 1780, 835, 2493, 825, 2491, 842, 837, 844, 1764, 1762, 811, 810,

@@ -14,21 +14,18 @@
  * limitations under the License.
  */
 
+//! PDF417 error correction code following the algorithm described in ISO/IEC 15438:2001(E) in
+//! chapter 4.10.
+
 /*
  * This file has been modified from its original form in Barcode4J.
  */
 
 use crate::Exceptions;
-/**
- * PDF417 error correction code following the algorithm described in ISO/IEC 15438:2001(E) in
- * chapter 4.10.
- */
 use crate::common::Result;
 
-/**
- * Tables of coefficients for calculating error correction words
- * (see annex F, ISO/IEC 15438:2001(E))
- */
+/// Tables of coefficients for calculating error correction words
+/// (see annex F, ISO/IEC 15438:2001(E))
 const EC_COEFFICIENTS: [&[u32]; 9] = [
     &[27, 917],
     &[522, 568, 723, 809],
@@ -103,13 +100,14 @@ const EC_COEFFICIENTS: [&[u32]; 9] = [
     ],
 ];
 
-/**
- * Determines the number of error correction codewords for a specified error correction
- * level.
- *
- * @param errorCorrectionLevel the error correction level (0-8)
- * @return the number of codewords generated for error correction
- */
+/// Determines the number of error correction codewords for a specified error correction
+/// level.
+///
+/// # Arguments
+///
+/// - `errorCorrectionLevel`: the error correction level (0-8)
+///
+/// Returns the number of codewords generated for error correction.
 pub fn getErrorCorrectionCodewordCount(errorCorrectionLevel: u32) -> Result<u32> {
     if errorCorrectionLevel > 8 {
         return Err(Exceptions::illegal_argument_with(
@@ -119,13 +117,14 @@ pub fn getErrorCorrectionCodewordCount(errorCorrectionLevel: u32) -> Result<u32>
     Ok(1 << (errorCorrectionLevel + 1))
 }
 
-/**
- * Returns the recommended minimum error correction level as described in annex E of
- * ISO/IEC 15438:2001(E).
- *
- * @param n the number of data codewords
- * @return the recommended minimum error correction level
- */
+/// Returns the recommended minimum error correction level as described in annex E of
+/// ISO/IEC 15438:2001(E).
+///
+/// # Arguments
+///
+/// - `n`: the number of data codewords
+///
+/// Returns the recommended minimum error correction level.
 pub fn getRecommendedMinimumErrorCorrectionLevel(n: u32) -> Result<u32> {
     if n == 0 {
         Err(Exceptions::illegal_argument_with("n must be > 0"))
@@ -142,13 +141,14 @@ pub fn getRecommendedMinimumErrorCorrectionLevel(n: u32) -> Result<u32> {
     }
 }
 
-/**
- * Generates the error correction codewords according to 4.10 in ISO/IEC 15438:2001(E).
- *
- * @param dataCodewords        the data codewords
- * @param errorCorrectionLevel the error correction level (0-8)
- * @return the String representing the error correction codewords
- */
+/// Generates the error correction codewords according to 4.10 in ISO/IEC 15438:2001(E).
+///
+/// # Arguments
+///
+/// - `dataCodewords`: the data codewords
+/// - `errorCorrectionLevel`: the error correction level (0-8)
+///
+/// Returns the String representing the error correction codewords.
 pub fn generateErrorCorrection(dataCodewords: &str, errorCorrectionLevel: u32) -> Result<String> {
     let k = getErrorCorrectionCodewordCount(errorCorrectionLevel)?;
     let mut e = vec![0 as char; k as usize]; //new char[k];

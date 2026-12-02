@@ -27,10 +27,8 @@ use super::QRCode;
 
 const SHIFT_JIS_CHARSET: CharacterSet = CharacterSet::Shift_JIS;
 
-/**
- * @author satorux@google.com (Satoru Takabayashi) - creator
- * @author mysen@google.com (Chris Mysen) - ported from C++
- */
+/// Authors: satorux@google.com (Satoru Takabayashi) - creator, mysen@google.com (Chris Mysen) -
+/// ported from C++
 
 #[test]
 fn testGetAlphanumericCode() {

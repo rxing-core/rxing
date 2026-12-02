@@ -29,21 +29,18 @@ type BaseType = super::BitFieldBaseType;
 const BASE_BITS: usize = super::BIT_FIELD_BASE_BITS;
 const BASE_SHIFT: usize = super::BIT_FIELD_SHIFT_BITS;
 
-/**
- * <p>Represents a 2D matrix of bits. In function arguments below, and throughout the common
- * module, x is the column position, and y is the row position. The ordering is always x, y.
- * The origin is at the top-left.</p>
- *
- * <p>Internally the bits are represented in a 1-D array of 32-bit ints. However, each row begins
- * with a new int. This is done intentionally so that we can copy out a row into a BitArray very
- * efficiently.</p>
- *
- * <p>The ordering of bits is row-major. Within each int, the least significant bits are used first,
- * meaning they represent lower x values. This is compatible with BitArray's implementation.</p>
- *
- * @author Sean Owen
- * @author dswitkin@google.com (Daniel Switkin)
- */
+/// Represents a 2D matrix of bits. In function arguments below, and throughout the common
+/// module, x is the column position, and y is the row position. The ordering is always x, y.
+/// The origin is at the top-left.
+///
+/// Internally the bits are represented in a 1-D array of 32-bit ints. However, each row begins
+/// with a new int. This is done intentionally so that we can copy out a row into a BitArray very
+/// efficiently.
+///
+/// The ordering of bits is row-major. Within each int, the least significant bits are used first,
+/// meaning they represent lower x values. This is compatible with BitArray's implementation.
+///
+/// Authors: Sean Owen, dswitkin@google.com (Daniel Switkin)
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct BitMatrix {
     width: u32,
@@ -53,32 +50,36 @@ pub struct BitMatrix {
 }
 
 impl BitMatrix {
-    /**
-     * Creates an empty square {@code BitMatrix}.
-     *
-     * @param dimension height and width
-     */
+    /// Creates an empty square `BitMatrix`.
+    ///
+    /// # Arguments
+    ///
+    /// - `dimension`: height and width
     pub fn with_single_dimension(dimension: u32) -> Result<Self> {
         Self::new(dimension, dimension)
     }
 
-    /**
-     * Creates an empty {@code BitMatrix}.
-     *
-     * @param width bit matrix width
-     * @param height bit matrix height
-     */
+    /// Creates an empty `BitMatrix`.
+    ///
+    /// # Arguments
+    ///
+    /// - `width`: bit matrix width
+    /// - `height`: bit matrix height
     pub fn new(width: u32, height: u32) -> Result<Self> {
         if width < 1 || height < 1 {
             return Err(Exceptions::illegal_argument_with(
                 "Both dimensions must be greater than 0",
             ));
         }
+        let row_size = (width as usize).div_ceil(BASE_BITS);
+        let bit_len = row_size
+            .checked_mul(height as usize)
+            .ok_or_else(|| Exceptions::illegal_argument_with("BitMatrix dimensions overflow"))?;
         Ok(Self {
             width,
             height,
-            row_size: (width as usize).div_ceil(BASE_BITS),
-            bits: vec![0; (width as usize).div_ceil(BASE_BITS) * height as usize],
+            row_size,
+            bits: vec![0; bit_len],
         })
         // this.width = width;
         // this.height = height;
@@ -102,23 +103,19 @@ impl BitMatrix {
         }
     }
 
-    /**
-     * Interprets a 2D array of booleans as a {@code BitMatrix}, where "true" means an "on" bit.
-     *
-     * @param image bits of the image, as a row-major 2D array. Elements are arrays representing rows
-     * @return {@code BitMatrix} representation of image
-     */
+    /// Interprets a 2D array of booleans as a `BitMatrix`, where "true" means an "on" bit.
+    ///
+    /// # Arguments
+    ///
+    /// - `image`: bits of the image, as a row-major 2D array. Elements are arrays representing rows
+    ///
+    /// Returns `BitMatrix` representation of image.
     pub fn parse_bools(image: &[Vec<bool>]) -> Self {
         let height: u32 = image.len().try_into().unwrap();
-        let width: u32 = image[0].len().try_into().unwrap();
+        let width: u32 = image.first().map_or(0, Vec::len).try_into().unwrap();
         let mut bits = BitMatrix::new(width, height).unwrap();
         for (i, imageI) in image.iter().enumerate().take(height as usize) {
-            // for i in 0..height as usize {
-            //for (int i = 0; i < height; i++) {
-            // let imageI = &image[i];
             for (j, imageI_j) in imageI.iter().enumerate().take(width as usize) {
-                // for j in 0..width as usize {
-                //for (int j = 0; j < width; j++) {
                 if *imageI_j {
                     bits.set(j as u32, i as u32);
                 }
@@ -132,25 +129,23 @@ impl BitMatrix {
         set_string: &str,
         unset_string: &str,
     ) -> Result<Self> {
-        // cannot pass nulls in rust
-        // if (stringRepresentation == null) {
-        //   throw new IllegalArgumentException();
-        // }
+        if set_string.is_empty() || unset_string.is_empty() {
+            return Err(Exceptions::illegal_argument_with(
+                "set_string and unset_string must not be empty",
+            ));
+        }
 
-        let mut bits = vec![false; string_representation.chars().count()];
-        let mut bitsPos = 0;
+        let mut bits = Vec::with_capacity(string_representation.chars().count());
         let mut rowStartPos = 0;
-        let mut rowLength = 0; //-1;
+        let mut rowLength = 0;
         let mut first_run = true;
         let mut nRows = 0;
         let mut pos = 0;
-        let chars: Vec<char> = string_representation.chars().collect();
-        while pos < chars.len() {
-            if chars.get(pos).ok_or(Exceptions::ILLEGAL_STATE)? == &'\n'
-                || chars.get(pos).ok_or(Exceptions::ILLEGAL_STATE)? == &'\r'
-            {
+        let bytes = string_representation.as_bytes();
+        while pos < bytes.len() {
+            if bytes[pos] == b'\n' || bytes[pos] == b'\r' {
+                let bitsPos = bits.len();
                 if bitsPos > rowStartPos {
-                    //if rowLength == -1 {
                     if first_run {
                         first_run = false;
                         rowLength = bitsPos - rowStartPos;
@@ -165,25 +160,22 @@ impl BitMatrix {
                 pos += 1;
             } else if string_representation[pos..].starts_with(set_string) {
                 pos += set_string.len();
-                bits[bitsPos] = true;
-                bitsPos += 1;
+                bits.push(true);
             } else if string_representation[pos..].starts_with(unset_string) {
                 pos += unset_string.len();
-                bits[bitsPos] = false;
-                bitsPos += 1;
+                bits.push(false);
             } else {
                 return Err(Exceptions::illegal_argument_with(format!(
                     "illegal character encountered: {}",
-                    string_representation[pos..].to_owned()
+                    &string_representation[pos..]
                 )));
             }
         }
 
         // no EOL at end?
+        let bitsPos = bits.len();
         if bitsPos > rowStartPos {
-            //if rowLength == -1 {
             if first_run {
-                // first_run = false;
                 rowLength = bitsPos - rowStartPos;
             } else if bitsPos - rowStartPos != rowLength {
                 return Err(Exceptions::illegal_argument_with(
@@ -194,9 +186,7 @@ impl BitMatrix {
         }
 
         let mut matrix = BitMatrix::new(rowLength as u32, nRows)?;
-        for (i, bit) in bits.iter().enumerate().take(bitsPos) {
-            // for i in 0..bitsPos {
-            //for (int i = 0; i < bitsPos; i++) {
+        for (i, bit) in bits.iter().enumerate() {
             if *bit {
                 matrix.set((i % rowLength) as u32, (i / rowLength) as u32);
             }
@@ -204,30 +194,35 @@ impl BitMatrix {
         Ok(matrix)
     }
 
-    /**
-     * Gets the requested bit, where true means black.
-     *
-     * x The horizontal component (i.e. which column)
-     * y The vertical component (i.e. which row)
-     * returns the value of given bit in matrix, or false if the requested point is out of bounds of the image
-     */
+    /// Gets the requested bit, where true means black.
+    ///
+    /// x The horizontal component (i.e. which column)
+    /// y The vertical component (i.e. which row)
+    /// returns the value of given bit in matrix, or false if the requested point is out of bounds
+    /// of the image
     #[inline(always)]
     pub fn get(&self, x: u32, y: u32) -> bool {
-        let offset = self.get_offset(y, x);
-        if offset >= self.bits.len() {
-            false
-        } else if x >= self.width && y >= self.height {
-            false
-        } else {
-            ((self.bits[offset] >> (x as usize & BASE_SHIFT)) & 1) != 0
+        if x >= self.width {
+            return false;
         }
+        // On 64-bit targets, `y * row_size + x / BASE_BITS` cannot overflow `usize`
+        // (row_size <= 2^27, y < 2^32), and `y >= self.height` guarantees `offset >= self.bits.len()`.
+        #[cfg(not(target_pointer_width = "64"))]
+        if y >= self.height {
+            return false;
+        }
+        let offset = self.get_offset(y, x);
+        self.bits
+            .get(offset)
+            .is_some_and(|&word| ((word >> (x as usize & BASE_SHIFT)) & 1) != 0)
     }
 
     #[inline(always)]
     pub fn get_point(&self, point: Point) -> bool {
+        if !(point.x >= 0.0 && point.y >= 0.0) {
+            return false;
+        }
         self.get(point.x as u32, point.y as u32)
-        // let offset = self.get_offset(point.y as u32, point.x as u32);
-        // ((self.bits[offset] >> (x & BASE_SHIFT)) & 1) != 0
     }
 
     #[inline(always)]
@@ -248,63 +243,65 @@ impl BitMatrix {
     }
 
     pub fn try_get(&self, x: u32, y: u32) -> Option<bool> {
-        let offset = self.get_offset(y, x);
         if x >= self.width || y >= self.height {
-            None
-        } else if offset >= self.bits.len() {
-            None
-        } else {
-            Some(((self.bits[offset] >> (x as usize & BASE_SHIFT)) & 1) != 0)
+            return None;
         }
+        let offset = self.get_offset(y, x);
+        self.bits
+            .get(offset)
+            .map(|&word| ((word >> (x as usize & BASE_SHIFT)) & 1) != 0)
     }
 
     #[inline(always)]
     pub fn try_get_point(&self, point: Point) -> Option<bool> {
-        if point.isNAN() || point.isNegative() {
+        if !(point.x >= 0.0 && point.y >= 0.0) {
             return None;
         }
         self.try_get(point.x as u32, point.y as u32)
     }
 
     pub fn try_get_area(&self, x: u32, y: u32, box_size: u32) -> Option<bool> {
-        let mut matrix = Vec::with_capacity((box_size * box_size) as usize);
-        let start_x = (x as i32 - box_size as i32 / 2).max(0) as u32;
-        let end_x = x + box_size / 2;
-        let start_y = (y as i32 - box_size as i32 / 2).max(0) as u32;
-        let end_y = y + box_size / 2;
+        let half = box_size / 2;
+        let start_x = x.saturating_sub(half);
+        let end_x = x.saturating_add(half);
+        let start_y = y.saturating_sub(half);
+        let end_y = y.saturating_add(half);
 
-        for get_x in start_x..=end_x {
-            for get_y in start_y..=end_y {
-                matrix.push(self.try_get(get_x, get_y)?);
+        let mut total_set = 0usize;
+        let mut total_count = 0usize;
+        for get_y in start_y..=end_y {
+            for get_x in start_x..=end_x {
+                if self.try_get(get_x, get_y)? {
+                    total_set += 1;
+                }
+                total_count += 1;
             }
         }
 
-        let total_set = matrix.iter().filter(|bit| **bit).count();
-        if (total_set as f32 / matrix.len() as f32) >= 0.5 {
-            Some(true)
-        } else {
-            Some(false)
-        }
+        Some(total_set * 2 >= total_count)
     }
 
     /// Confusingly returns true if the requested element is out of bounds
     #[inline(always)]
     pub fn check_in_bounds(&self, x: u32, y: u32) -> bool {
-        (self.get_offset(y, x)) >= self.bits.len()
+        x >= self.width || y >= self.height || self.get_offset(y, x) >= self.bits.len()
     }
 
     /// Confusingly returns true if the requested element is out of bounds
     #[inline(always)]
     pub fn check_point_in_bounds(&self, point: Point) -> bool {
+        if !(point.x >= 0.0 && point.y >= 0.0) {
+            return true;
+        }
         self.check_in_bounds(point.x as u32, point.y as u32)
     }
 
-    /**
-     * <p>Sets the given bit to true.</p>
-     *
-     * @param x The horizontal component (i.e. which column)
-     * @param y The vertical component (i.e. which row)
-     */
+    /// Sets the given bit to true.
+    ///
+    /// # Arguments
+    ///
+    /// - `x`: The horizontal component (i.e. which column)
+    /// - `y`: The vertical component (i.e. which row)
     #[inline(always)]
     pub fn set(&mut self, x: u32, y: u32) {
         let offset = self.get_offset(y, x);
@@ -326,21 +323,19 @@ impl BitMatrix {
         self.bits[offset] &= !(1 << (x as usize & BASE_SHIFT));
     }
 
-    /**
-     * <p>Flips the given bit.</p>
-     *
-     * @param x The horizontal component (i.e. which column)
-     * @param y The vertical component (i.e. which row)
-     */
+    /// Flips the given bit.
+    ///
+    /// # Arguments
+    ///
+    /// - `x`: The horizontal component (i.e. which column)
+    /// - `y`: The vertical component (i.e. which row)
     #[inline(always)]
     pub fn flip_coords(&mut self, x: u32, y: u32) {
         let offset = self.get_offset(y, x);
         self.bits[offset] ^= 1 << (x as usize & BASE_SHIFT);
     }
 
-    /**
-     * <p>Flips every bit in the matrix.</p>
-     */
+    /// Flips every bit in the matrix.
     pub fn flip_self(&mut self) {
         for bit_set in self.bits.iter_mut() {
             *bit_set = !*bit_set;
@@ -358,12 +353,12 @@ impl BitMatrix {
         }
     }
 
-    /**
-     * Exclusive-or (XOR): Flip the bit in this {@code BitMatrix} if the corresponding
-     * mask bit is set.
-     *
-     * @param mask XOR mask
-     */
+    /// Exclusive-or (XOR): Flip the bit in this `BitMatrix` if the corresponding
+    /// mask bit is set.
+    ///
+    /// # Arguments
+    ///
+    /// - `mask`: XOR mask
     pub fn xor(&mut self, mask: &BitMatrix) -> Result<()> {
         if self.width != mask.width || self.height != mask.height || self.row_size != mask.row_size
         {
@@ -371,45 +366,38 @@ impl BitMatrix {
                 "input matrix dimensions do not match",
             ));
         }
-        // let mut rowArray = BitArray::with_size(self.width as usize);
-        for y in 0..self.height {
-            //for (int y = 0; y < height; y++) {
-            let offset = y as usize * self.row_size;
-            let rowArray = mask.getRow(y);
-            let row = rowArray.getBitArray();
-            for (x, row_x) in row.iter().enumerate().take(self.row_size) {
-                // for x in 0..self.row_size {
-                //for (int x = 0; x < rowSize; x++) {
-                self.bits[offset + x] ^= *row_x;
-            }
+        for (dst, &src) in self.bits.iter_mut().zip(mask.bits.iter()) {
+            *dst ^= src;
         }
         Ok(())
     }
 
-    /**
-     * Clears all bits (sets to false).
-     */
+    /// Clears all bits (sets to false).
     #[inline(always)]
     pub fn clear(&mut self) {
         self.bits.fill(0);
     }
 
-    /**
-     * <p>Sets a square region of the bit matrix to true.</p>
-     *
-     * @param left The horizontal position to begin at (inclusive)
-     * @param top The vertical position to begin at (inclusive)
-     * @param width The width of the region
-     * @param height The height of the region
-     */
+    /// Sets a square region of the bit matrix to true.
+    ///
+    /// # Arguments
+    ///
+    /// - `left`: The horizontal position to begin at (inclusive)
+    /// - `top`: The vertical position to begin at (inclusive)
+    /// - `width`: The width of the region
+    /// - `height`: The height of the region
     pub fn setRegion(&mut self, left: u32, top: u32, width: u32, height: u32) -> Result<()> {
         if height < 1 || width < 1 {
             return Err(Exceptions::illegal_argument_with(
                 "height and width must be at least 1",
             ));
         }
-        let right = left + width;
-        let bottom = top + height;
+        let right = left.checked_add(width).ok_or_else(|| {
+            Exceptions::illegal_argument_with("the region must fit inside the matrix")
+        })?;
+        let bottom = top.checked_add(height).ok_or_else(|| {
+            Exceptions::illegal_argument_with("the region must fit inside the matrix")
+        })?;
         if bottom > self.height || right > self.width {
             return Err(Exceptions::illegal_argument_with(
                 "the region must fit inside the matrix",
@@ -426,14 +414,15 @@ impl BitMatrix {
         Ok(())
     }
 
-    /**
-     * A fast method to retrieve one row of data from the matrix as a BitArray.
-     *
-     * @param y The row to retrieve
-     * @param row An optional caller-allocated BitArray, will be allocated if null or too small
-     * @return The resulting BitArray - this reference should always be used even when passing
-     *         your own row
-     */
+    /// A fast method to retrieve one row of data from the matrix as a BitArray.
+    ///
+    /// # Arguments
+    ///
+    /// - `y`: The row to retrieve
+    /// - `row`: An optional caller-allocated BitArray, will be allocated if null or too small
+    ///
+    /// Returns the resulting BitArray - this reference should always be used even when passing your
+    /// own row.
     pub fn getRow(&self, y: u32) -> BitArray {
         let mut rw = BitArray::with_size(self.width as usize);
 
@@ -460,21 +449,22 @@ impl BitMatrix {
         cw
     }
 
-    /**
-     * @param y row to set
-     * @param row {@link BitArray} to copy from
-     */
+    /// # Arguments
+    ///
+    /// - `y`: row to set
+    /// - `row`: `BitArray` to copy from
     pub fn setRow(&mut self, y: u32, row: &BitArray) {
         self.bits[y as usize * self.row_size..y as usize * self.row_size + self.row_size]
             .clone_from_slice(&row.getBitArray()[0..self.row_size])
         //System.arraycopy(row.getBitArray(), 0, self.bits, y * self.rowSize, self.rowSize);
     }
 
-    /**
-     * Modifies this {@code BitMatrix} to represent the same but rotated the given degrees (0, 90, 180, 270)
-     *
-     * @param degrees number of degrees to rotate through counter-clockwise (0, 90, 180, 270)
-     */
+    /// Modifies this `BitMatrix` to represent the same but rotated the given degrees (0, 90, 180,
+    /// 270)
+    ///
+    /// # Arguments
+    ///
+    /// - `degrees`: number of degrees to rotate through counter-clockwise (0, 90, 180, 270)
     pub fn rotate(&mut self, degrees: u32) -> Result<()> {
         match degrees % 360 {
             0 => Ok(()),
@@ -497,9 +487,7 @@ impl BitMatrix {
         }
     }
 
-    /**
-     * Modifies this {@code BitMatrix} to represent the same but rotated 180 degrees
-     */
+    /// Modifies this `BitMatrix` to represent the same but rotated 180 degrees
     pub fn rotate180(&mut self) {
         // let mut topRow = BitArray::with_size(self.width as usize);
         // let mut bottomRow = BitArray::with_size(self.width as usize);
@@ -516,38 +504,33 @@ impl BitMatrix {
         }
     }
 
-    /**
-     * Modifies this {@code BitMatrix} to represent the same but rotated 90 degrees counterclockwise
-     */
+    /// Modifies this `BitMatrix` to represent the same but rotated 90 degrees counterclockwise
     pub fn rotate90(&mut self) {
         let newWidth = self.height;
         let newHeight = self.width;
-        let newRowSize = newWidth.div_ceil(BASE_BITS as u32);
-        let mut newBits = vec![0; (newRowSize * newHeight) as usize];
+        let newRowSize = (newWidth as usize).div_ceil(BASE_BITS);
+        let mut newBits = vec![0; newRowSize * newHeight as usize];
 
         for y in 0..self.height {
-            //for (int y = 0; y < height; y++) {
             for x in 0..self.width {
-                //for (int x = 0; x < width; x++) {
                 let offset = self.get_offset(y, x);
                 if ((self.bits[offset] >> (x as usize & BASE_SHIFT)) & 1) != 0 {
-                    let newOffset: usize =
-                        ((newHeight - 1 - x) * newRowSize + (y / BASE_BITS as u32)) as usize;
+                    let newOffset =
+                        (newHeight - 1 - x) as usize * newRowSize + (y as usize / BASE_BITS);
                     newBits[newOffset] |= 1 << (y as usize & BASE_SHIFT);
                 }
             }
         }
         self.width = newWidth;
         self.height = newHeight;
-        self.row_size = newRowSize as usize;
+        self.row_size = newRowSize;
         self.bits = newBits;
     }
 
-    /**
-     * This is useful in detecting the enclosing rectangle of a 'pure' barcode.
-     *
-     * @return {@code left,top,width,height} enclosing rectangle of all 1 bits, or null if it is all white
-     */
+    /// This is useful in detecting the enclosing rectangle of a 'pure' barcode.
+    ///
+    /// Returns `left,top,width,height` enclosing rectangle of all 1 bits, or null if it is all
+    /// white.
     pub fn getEnclosingRectangle(&self) -> Option<[u32; 4]> {
         let mut left = self.width;
         let mut top = self.height;
@@ -581,56 +564,26 @@ impl BitMatrix {
         Some([left, top, right - left + 1, bottom - top + 1])
     }
 
-    /**
-     * This is useful in detecting a corner of a 'pure' barcode.
-     *
-     * @return {@code x,y} coordinate of top-left-most 1 bit, or null if it is all white
-     */
+    /// This is useful in detecting a corner of a 'pure' barcode.
+    ///
+    /// Returns `x,y` coordinate of top-left-most 1 bit, or null if it is all white.
     pub fn getTopLeftOnBit(&self) -> Option<Point> {
-        let mut bitsOffset = 0;
-        while bitsOffset < self.bits.len() && self.bits[bitsOffset] == 0 {
-            bitsOffset += 1;
-        }
-        if bitsOffset == self.bits.len() {
-            return None;
-        }
+        let bitsOffset = self.bits.iter().position(|&b| b != 0)?;
         let y = bitsOffset / self.row_size;
-        let mut x = (bitsOffset % self.row_size) * BASE_BITS;
-
-        let theBits = self.bits[bitsOffset];
-        let mut bit = 0;
-        while (theBits << (BASE_SHIFT - bit)) == 0 {
-            bit += 1;
-        }
-        x += bit;
+        let x = (bitsOffset % self.row_size) * BASE_BITS
+            + self.bits[bitsOffset].trailing_zeros() as usize;
         Some(point(x as f32, y as f32))
     }
 
     pub fn getBottomRightOnBit(&self) -> Option<Point> {
-        let mut bitsOffset = self.bits.len() as i64 - 1;
-        while bitsOffset >= 0 && self.bits[bitsOffset as usize] == 0 {
-            bitsOffset -= 1;
-        }
-        if bitsOffset < 0 {
-            return None;
-        }
-
-        let y = bitsOffset as usize / self.row_size;
-        let mut x = (bitsOffset as usize % self.row_size) * BASE_BITS;
-
-        let theBits = self.bits[bitsOffset as usize];
-        let mut bit = BASE_BITS - 1;
-        while (theBits >> bit) == 0 {
-            bit -= 1;
-        }
-        x += bit;
-
+        let bitsOffset = self.bits.iter().rposition(|&b| b != 0)?;
+        let y = bitsOffset / self.row_size;
+        let x = (bitsOffset % self.row_size) * BASE_BITS
+            + (BASE_BITS - 1 - self.bits[bitsOffset].leading_zeros() as usize);
         Some(point(x as f32, y as f32))
     }
 
-    /**
-     * @return The width of the matrix
-     */
+    /// Returns the width of the matrix.
     #[inline(always)]
     pub const fn getWidth(&self) -> u32 {
         self.width()
@@ -641,9 +594,7 @@ impl BitMatrix {
         self.width
     }
 
-    /**
-     * @return The height of the matrix
-     */
+    /// Returns the height of the matrix.
     #[inline(always)]
     pub const fn getHeight(&self) -> u32 {
         self.height()
@@ -654,9 +605,7 @@ impl BitMatrix {
         self.height
     }
 
-    /**
-     * @return The row size of the matrix
-     */
+    /// Returns the row size of the matrix.
     #[inline(always)]
     pub fn getRowSize(&self) -> usize {
         self.row_size
@@ -682,29 +631,30 @@ impl BitMatrix {
     //   return hash;
     // }
 
-    /**
-     * @param setString representation of a set bit
-     * @param unsetString representation of an unset bit
-     * @return string representation of entire matrix utilizing given strings
-     */
+    /// # Arguments
+    ///
+    /// - `setString`: representation of a set bit
+    /// - `unsetString`: representation of an unset bit
+    ///
+    /// Returns string representation of entire matrix utilizing given strings.
     pub fn toString(&self, setString: &str, unsetString: &str) -> String {
         self.buildToString(setString, unsetString, "\n")
     }
 
-    /**
-     * @param setString representation of a set bit
-     * @param unsetString representation of an unset bit
-     * @param lineSeparator newline character in string representation
-     * @return string representation of entire matrix utilizing given strings and line separator
-     * @deprecated call {@link #toString(String,String)} only, which uses \n line separator always
-     */
+    /// **Deprecated:** call `toString(String,String)` only, which uses \n line separator always
+    ///
+    /// # Arguments
+    ///
+    /// - `setString`: representation of a set bit
+    /// - `unsetString`: representation of an unset bit
+    /// - `lineSeparator`: newline character in string representation
+    ///
+    /// Returns string representation of entire matrix utilizing given strings and line separator.
     fn buildToString(&self, setString: &str, unsetString: &str, lineSeparator: &str) -> String {
-        let mut result =
-            String::with_capacity((self.height * (self.width + 1)).try_into().unwrap());
+        let cap = (self.height as usize).saturating_mul((self.width as usize).saturating_add(1));
+        let mut result = String::with_capacity(cap);
         for y in 0..self.height {
-            //for (int y = 0; y < height; y++) {
             for x in 0..self.width {
-                //for (int x = 0; x < width; x++) {
                 result.push_str(if self.get(x, y) {
                     setString
                 } else {
@@ -716,24 +666,14 @@ impl BitMatrix {
         result
     }
 
-    // @Override
-    // public BitMatrix clone() {
-    //   return new BitMatrix(width, height, rowSize, bits.clone());
-    // }
-    // pub fn crop(&self, top:usize, left:usize, height: usize, width: usize) -> BitMatrix {
-    //     let area = self.bits.iter().skip(self.row_size * top).take(self.row_size * height)
-    //     .copied().collect::<Vec<u32>>();
-    //     let new_bits = area.chunks(self.row_size)
-    //     .skip(left).take(width).flatten().copied().collect::<Vec<u32>>();
-    //     Self { width: width, height: height, row_size: width, bits: () }
-    // }
     pub fn crop(&self, top: usize, left: usize, height: usize, width: usize) -> BitMatrix {
         let mut new_bm = BitMatrix::new(width as u32, height as u32).expect("create empty");
-        for y in top..top + height {
-            // let row = self.getRow(y as u32);
-            for x in left..left + width {
+        for dy in 0..height {
+            let y = top + dy;
+            for dx in 0..width {
+                let x = left + dx;
                 if self.get(x as u32, y as u32) {
-                    new_bm.set(x as u32, y as u32)
+                    new_bm.set(dx as u32, dy as u32);
                 }
             }
         }
@@ -770,11 +710,12 @@ impl TryFrom<&str> for BitMatrix {
 
 impl From<&BitMatrix> for Vec<bool> {
     fn from(value: &BitMatrix) -> Self {
-        let mut arr = vec![false; (value.width * value.height) as usize];
-        for x in 0..value.width {
-            for y in 0..value.height {
-                let insert_pos = ((y * value.width) + x) as usize;
-                arr[insert_pos] = value.get(x, y);
+        let len = (value.width as usize) * (value.height as usize);
+        let mut arr = vec![false; len];
+        for y in 0..value.height {
+            let row_offset = y as usize * value.width as usize;
+            for x in 0..value.width {
+                arr[row_offset + x as usize] = value.get(x, y);
             }
         }
         arr
@@ -787,9 +728,13 @@ impl TryFrom<image::DynamicImage> for BitMatrix {
     type Error = Exceptions;
 
     fn try_from(value: image::DynamicImage) -> Result<Self, Self::Error> {
-        let mut new_bitmatrix = BitMatrix::new(value.width(), value.height())?;
-        for (x, y, value) in value.as_luma8().unwrap().enumerate_pixels() {
-            if value.0[0] != u8::MAX {
+        let luma = match value {
+            image::DynamicImage::ImageLuma8(luma) => luma,
+            other => other.into_luma8(),
+        };
+        let mut new_bitmatrix = BitMatrix::new(luma.width(), luma.height())?;
+        for (x, y, pixel) in luma.enumerate_pixels() {
+            if pixel.0[0] != u8::MAX {
                 new_bitmatrix.set(x, y)
             }
         }

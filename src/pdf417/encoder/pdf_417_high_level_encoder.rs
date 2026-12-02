@@ -32,92 +32,58 @@ use super::Compaction;
  * annex P.
  */
 
-/**
- * code for Text compaction
- */
+/// code for Text compaction
 const TEXT_COMPACTION: u32 = 0;
 
-/**
- * code for Byte compaction
- */
+/// code for Byte compaction
 const BYTE_COMPACTION: u32 = 1;
 
-/**
- * code for Numeric compaction
- */
+/// code for Numeric compaction
 const NUMERIC_COMPACTION: u32 = 2;
 
-/**
- * Text compaction submode Alpha
- */
+/// Text compaction submode Alpha
 const SUBMODE_ALPHA: u32 = 0;
 
-/**
- * Text compaction submode Lower
- */
+/// Text compaction submode Lower
 const SUBMODE_LOWER: u32 = 1;
 
-/**
- * Text compaction submode Mixed
- */
+/// Text compaction submode Mixed
 const SUBMODE_MIXED: u32 = 2;
 
-/**
- * Text compaction submode Punctuation
- */
+/// Text compaction submode Punctuation
 const SUBMODE_PUNCTUATION: u32 = 3;
 
-/**
- * mode latch to Text Compaction mode
- */
+/// mode latch to Text Compaction mode
 const LATCH_TO_TEXT: u32 = 900;
 
-/**
- * mode latch to Byte Compaction mode (number of characters NOT a multiple of 6)
- */
+/// mode latch to Byte Compaction mode (number of characters NOT a multiple of 6)
 const LATCH_TO_BYTE_PADDED: u32 = 901;
 
-/**
- * mode latch to Numeric Compaction mode
- */
+/// mode latch to Numeric Compaction mode
 const LATCH_TO_NUMERIC: u32 = 902;
 
-/**
- * mode shift to Byte Compaction mode
- */
+/// mode shift to Byte Compaction mode
 const SHIFT_TO_BYTE: u32 = 913;
 
-/**
- * mode latch to Byte Compaction mode (number of characters a multiple of 6)
- */
+/// mode latch to Byte Compaction mode (number of characters a multiple of 6)
 const LATCH_TO_BYTE: u32 = 924;
 
-/**
- * identifier for a user defined Extended Channel Interpretation (ECI)
- */
+/// identifier for a user defined Extended Channel Interpretation (ECI)
 const ECI_USER_DEFINED: u32 = 925;
 
-/**
- * identifier for a general purpose ECO format
- */
+/// identifier for a general purpose ECO format
 const ECI_GENERAL_PURPOSE: u32 = 926;
 
-/**
- * identifier for an ECI of a character set of code page
- */
+/// identifier for an ECI of a character set of code page
 const ECI_CHARSET: u32 = 927;
 
-/**
- * Raw code table for text compaction Mixed sub-mode
- */
+/// Raw code table for text compaction Mixed sub-mode
 const TEXT_MIXED_RAW: [u8; 30] = [
     48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 38, 13, 9, 44, 58, 35, 45, 46, 36, 47, 43, 37, 42, 61,
     94, 0, 32, 0, 0, 0,
 ];
 
-/**
- * Raw code table for text compaction: Punctuation sub-mode
- */
+/// Raw code table for text compaction: Punctuation sub-mode
 const TEXT_PUNCTUATION_RAW: [u8; 30] = [
     59, 60, 62, 64, 91, 92, 93, 95, 96, 126, 33, 13, 9, 44, 58, 10, 45, 46, 36, 47, 34, 124, 42,
     40, 41, 63, 123, 125, 39, 0,
@@ -153,22 +119,23 @@ const PUNCTUATION: [i8; 128] = {
     punct
 };
 
-/**
- * Performs high-level encoding of a PDF417 message using the algorithm described in annex P
- * of ISO/IEC 15438:2001(E). If byte compaction has been selected, then only byte compaction
- * is used.
- *
- * @param msg the message
- * @param compaction compaction mode to use
- * @param encoding character encoding used to encode in default or byte compaction
- *  or {@code null} for default / not applicable
- * @param autoECI encode input minimally using multiple ECIs if needed
- *   If autoECI encoding is specified and additionally {@code encoding} is specified, then the encoder
- *   will use the specified {@link Charset} for any character that can be encoded by it, regardless
- *   if a different encoding would lead to a more compact encoding. When no {@code encoding} is specified
- *   then charsets will be chosen so that the byte representation is minimal.
- * @return the encoded message (the char values range from 0 to 928)
- */
+/// Performs high-level encoding of a PDF417 message using the algorithm described in annex P
+/// of ISO/IEC 15438:2001(E). If byte compaction has been selected, then only byte compaction
+/// is used.
+///
+/// # Arguments
+///
+/// - `msg`: the message
+/// - `compaction`: compaction mode to use
+/// - `encoding`: character encoding used to encode in default or byte compaction or `null` for
+///   default / not applicable
+/// - `autoECI`: encode input minimally using multiple ECIs if needed If autoECI encoding is
+///   specified and additionally `encoding` is specified, then the encoder will use the
+///   specified `Charset` for any character that can be encoded by it, regardless if a different
+///   encoding would lead to a more compact encoding. When no `encoding` is specified then
+///   charsets will be chosen so that the byte representation is minimal.
+///
+/// Returns the encoded message (the char values range from 0 to 928).
 pub fn encodeHighLevel(
     msg: &str,
     compaction: Compaction,
@@ -325,13 +292,7 @@ pub fn encodeHighLevel(
                         } else {
                             //Mode latch performed by encodeBinary()
                             if autoECI {
-                                encodeMultiECIBinary(
-                                    input.as_ref(),
-                                    p,
-                                    p + b,
-                                    encodingMode,
-                                    &mut sb,
-                                )?;
+                                encodeMultiECIBinary(input.as_ref(), p, b, encodingMode, &mut sb)?;
                             } else {
                                 encodeBinary(
                                     bytes.as_ref().ok_or(Exceptions::ILLEGAL_STATE)?,
@@ -354,17 +315,18 @@ pub fn encodeHighLevel(
     Ok(sb)
 }
 
-/**
- * Encode parts of the message using Text Compaction as described in ISO/IEC 15438:2001(E),
- * chapter 4.4.2.
- *
- * @param input          the input
- * @param startpos       the start position within the message
- * @param count          the number of characters to encode
- * @param sb             receives the encoded codewords
- * @param initialSubmode should normally be SUBMODE_ALPHA
- * @return the text submode in which this method ends
- */
+/// Encode parts of the message using Text Compaction as described in ISO/IEC 15438:2001(E),
+/// chapter 4.4.2.
+///
+/// # Arguments
+///
+/// - `input`: the input
+/// - `startpos`: the start position within the message
+/// - `count`: the number of characters to encode
+/// - `sb`: receives the encoded codewords
+/// - `initialSubmode`: should normally be SUBMODE_ALPHA
+///
+/// Returns the text submode in which this method ends.
 fn encodeText<T: ECIInput + ?Sized>(
     input: &T,
     startpos: u32,
@@ -444,7 +406,7 @@ fn encodeText<T: ECIInput + ?Sized>(
                         tmp.push(27 as char); //ll
                         continue;
                     } else {
-                        if startpos + idx + 1 < count
+                        if idx + 1 < count
                             && !input.isECI(startpos + idx + 1)?
                             && isPunctuation(input.charAt((startpos + idx + 1) as usize)?)
                         {
@@ -501,15 +463,15 @@ fn encodeText<T: ECIInput + ?Sized>(
     Ok(submode)
 }
 
-/**
- * Encode all of the message using Byte Compaction as described in ISO/IEC 15438:2001(E)
- *
- * @param input     the input
- * @param startpos  the start position within the message
- * @param count     the number of bytes to encode
- * @param startmode the mode from which this method starts
- * @param sb        receives the encoded codewords
- */
+/// Encode all of the message using Byte Compaction as described in ISO/IEC 15438:2001(E)
+///
+/// # Arguments
+///
+/// - `input`: the input
+/// - `startpos`: the start position within the message
+/// - `count`: the number of bytes to encode
+/// - `startmode`: the mode from which this method starts
+/// - `sb`: receives the encoded codewords
 fn encodeMultiECIBinary<T: ECIInput + ?Sized>(
     input: &T,
     startpos: u32,
@@ -564,17 +526,17 @@ pub fn subBytes<T: ECIInput + ?Sized>(input: &T, start: u32, end: u32) -> Result
     Ok(result)
 }
 
-/**
- * Encode parts of the message using Byte Compaction as described in ISO/IEC 15438:2001(E),
- * chapter 4.4.3. The Unicode characters will be converted to binary using the cp437
- * codepage.
- *
- * @param bytes     the message converted to a byte array
- * @param startpos  the start position within the message
- * @param count     the number of bytes to encode
- * @param startmode the mode from which this method starts
- * @param sb        receives the encoded codewords
- */
+/// Encode parts of the message using Byte Compaction as described in ISO/IEC 15438:2001(E),
+/// chapter 4.4.3. The Unicode characters will be converted to binary using the cp437
+/// codepage.
+///
+/// # Arguments
+///
+/// - `bytes`: the message converted to a byte array
+/// - `startpos`: the start position within the message
+/// - `count`: the number of bytes to encode
+/// - `startmode`: the mode from which this method starts
+/// - `sb`: receives the encoded codewords
 fn encodeBinary(
     bytes: &[u8],
     startpos: u32,
@@ -681,24 +643,25 @@ fn isAlphaLower(ch: char) -> bool {
 }
 
 fn isMixed(ch: char) -> bool {
-    MIXED[ch as usize] != -1
+    (ch as usize) < MIXED.len() && MIXED[ch as usize] != -1
 }
 
 fn isPunctuation(ch: char) -> bool {
-    PUNCTUATION[ch as usize] != -1
+    (ch as usize) < PUNCTUATION.len() && PUNCTUATION[ch as usize] != -1
 }
 
 fn isText(ch: char) -> bool {
     ch == '\t' || ch == '\n' || ch == '\r' || (ch as u32 >= 32 && ch as u32 <= 126)
 }
 
-/**
- * Determines the number of consecutive characters that are encodable using numeric compaction.
- *
- * @param input      the input
- * @param startpos the start position within the input
- * @return the requested character count
- */
+/// Determines the number of consecutive characters that are encodable using numeric compaction.
+///
+/// # Arguments
+///
+/// - `input`: the input
+/// - `startpos`: the start position within the input
+///
+/// Returns the requested character count.
 fn determineConsecutiveDigitCount<T: ECIInput + ?Sized>(input: &T, startpos: u32) -> Result<u32> {
     let mut count = 0;
     let len = input.length();
@@ -713,13 +676,14 @@ fn determineConsecutiveDigitCount<T: ECIInput + ?Sized>(input: &T, startpos: u32
     Ok(count)
 }
 
-/**
- * Determines the number of consecutive characters that are encodable using text compaction.
- *
- * @param input      the input
- * @param startpos the start position within the input
- * @return the requested character count
- */
+/// Determines the number of consecutive characters that are encodable using text compaction.
+///
+/// # Arguments
+///
+/// - `input`: the input
+/// - `startpos`: the start position within the input
+///
+/// Returns the requested character count.
 fn determineConsecutiveTextCount<T: ECIInput + ?Sized>(input: &T, startpos: u32) -> Result<u32> {
     let len = input.length();
     let mut idx = startpos as usize;
@@ -750,14 +714,15 @@ fn determineConsecutiveTextCount<T: ECIInput + ?Sized>(input: &T, startpos: u32)
     Ok((idx - startpos as usize) as u32)
 }
 
-/**
- * Determines the number of consecutive characters that are encodable using binary compaction.
- *
- * @param input    the input
- * @param startpos the start position within the message
- * @param encoding the charset used to convert the message to a byte array
- * @return the requested character count
- */
+/// Determines the number of consecutive characters that are encodable using binary compaction.
+///
+/// # Arguments
+///
+/// - `input`: the input
+/// - `startpos`: the start position within the message
+/// - `encoding`: the charset used to convert the message to a byte array
+///
+/// Returns the requested character count.
 fn determineConsecutiveBinaryCount<T: ECIInput + ?Sized + 'static>(
     input: &T,
     startpos: u32,
@@ -810,7 +775,7 @@ fn encodingECI(eci: Eci, sb: &mut String) -> Result<()> {
         sb.push(char::from_u32(((eci as i32) % 900) as u32).ok_or(Exceptions::PARSE)?);
     } else if (eci as i32) < 811800 {
         sb.push(char::from_u32(ECI_USER_DEFINED).ok_or(Exceptions::PARSE)?);
-        sb.push(char::from_u32((810900 - (eci as i32)) as u32).ok_or(Exceptions::PARSE)?);
+        sb.push(char::from_u32(((eci as i32) - 810900) as u32).ok_or(Exceptions::PARSE)?);
     } else {
         return Err(Exceptions::writer_with(format!(
             "ECI number not in valid range from 0..811799, but was {eci}"
@@ -866,9 +831,7 @@ impl Display for NoECIInput {
     }
 }
 
-/**
- * Tests {@link PDF417HighLevelEncoder}.
- */
+/// Tests `PDF417HighLevelEncoder`.
 #[cfg(test)]
 mod PDF417EncoderTestCase {
     use crate::{

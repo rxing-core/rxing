@@ -14,21 +14,18 @@
  * limitations under the License.
  */
 
+//! MaxiCodes can encode text or structured information as bits in one of several modes,
+//! with multiple character sets in one code. This class decodes the bits back into text.
+//!
+//! Authors: mike32767, Manuel Kasten
+
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::{
     Exceptions,
     common::{DecoderRXingResult, Result},
 };
-use once_cell::sync::Lazy;
-
-/*
- * <p>MaxiCodes can encode text or structured information as bits in one of several modes,
- * with multiple character sets in one code. This class decodes the bits back into text.</p>
- *
- * @author mike32767
- * @author Manuel Kasten
- */
+use std::sync::LazyLock;
 
 const SHIFTA: &str = "\u{FFF0}";
 const SHIFTB: &str = "\u{FFF1}";
@@ -62,7 +59,7 @@ const POSTCODE_3_BYTES: [[u8; 6]; 6] = [
     [9, 10, 11, 12, 1, 2],
 ];
 
-static SETS: Lazy<[String; 5]> = Lazy::new(|| {
+static SETS: LazyLock<[String; 5]> = LazyLock::new(|| {
     [
         format!(
             "\rABCDEFGHIJKLMNOPQRSTUVWXYZ{ECI}{FS}{GS}{RS}{NS} {PAD}\"#$%&'()*+,-./0123456789:{SHIFTB}{SHIFTC}{SHIFTD}{SHIFTE}{LATCHB}"
@@ -121,7 +118,7 @@ static SETS: Lazy<[String; 5]> = Lazy::new(|| {
     ]
 });
 
-static GRAPHEME_SETS: Lazy<[Vec<&str>; 5]> = Lazy::new(|| {
+static GRAPHEME_SETS: LazyLock<[Vec<&str>; 5]> = LazyLock::new(|| {
     [
         SETS[0].graphemes(true).collect(),
         SETS[1].graphemes(true).collect(),
@@ -153,8 +150,16 @@ pub fn decode(bytes: &[u8], mode: u8) -> Result<DecoderRXingResult> {
             let country = format!("{:0>3}", getCountry(bytes)); //threeDigits.format(getCountry(bytes));
             let service = format!("{:0>3}", getServiceClass(bytes));
             result.push_str(&getMessage(bytes, 10, 84));
-            if result.starts_with(&format!("[)>{}{}{}", RS, "01", GS)) {
-                result.insert_str(9, &format!("{postcode}{GS}{country}{GS}{service}{GS}"));
+            let header = format!("[)>{}{}{}", RS, "01", GS);
+            if result.starts_with(&header) {
+                let insert_pos = result
+                    .char_indices()
+                    .nth(9)
+                    .map_or(result.len(), |(idx, _)| idx);
+                result.insert_str(
+                    insert_pos,
+                    &format!("{postcode}{GS}{country}{GS}{service}{GS}"),
+                );
             } else {
                 result.insert_str(0, &format!("{postcode}{GS}{country}{GS}{service}{GS}"));
             }
@@ -212,7 +217,7 @@ fn getPostCode2(bytes: &[u8]) -> u32 {
 
 fn getPostCode3(bytes: &[u8]) -> String {
     let mut sb = String::with_capacity(POSTCODE_3_BYTES.len());
-    let graphemes = SETS[0].graphemes(true).collect::<Vec<_>>();
+    let graphemes = &GRAPHEME_SETS[0];
     for p3bytes in &POSTCODE_3_BYTES {
         if let Some(c) = graphemes.get(getInt(bytes, p3bytes) as usize) {
             sb.push_str(c);
@@ -258,7 +263,9 @@ fn getMessage(bytes: &[u8], start: u32, len: u32) -> String {
                 shift = 3;
             }
             NS => {
-                // let nsval = (bytes[++i] << 24) + (bytes[++i] << 18) + (bytes[++i] << 12) + (bytes[++i] << 6) + bytes[++i];
+                if (i + 5) as usize >= bytes.len() || i + 5 >= start + len {
+                    break;
+                }
                 i += 1;
                 let mut nsval = (bytes[i as usize] as u32) << 24;
                 i += 1;
@@ -269,7 +276,6 @@ fn getMessage(bytes: &[u8], start: u32, len: u32) -> String {
                 nsval += (bytes[i as usize] as u32) << 6;
                 i += 1;
                 nsval += bytes[i as usize] as u32;
-                // sb.append(new DecimalFormat("000000000").format(nsval));},
                 sb.push_str(&format!("{nsval:0>9}"));
             }
             LOCK => {
@@ -290,13 +296,7 @@ fn getMessage(bytes: &[u8], start: u32, len: u32) -> String {
 }
 
 fn subtract_two_single_char_strings(str1: &str, str2: &str) -> usize {
-    let str1_bytes = str1.as_bytes();
-    let str2_bytes = str2.as_bytes();
-
-    let str1_u16 =
-        ((str1_bytes[0] as usize) << 4) + ((str1_bytes[1] as usize) << 2) + str1_bytes[2] as usize;
-    let str2_u16 =
-        ((str2_bytes[0] as usize) << 4) + ((str2_bytes[1] as usize) << 2) + str2_bytes[2] as usize;
-
-    str1_u16 - str2_u16
+    let c1 = str1.chars().next().map(|c| c as usize).unwrap_or(0);
+    let c2 = str2.chars().next().map(|c| c as usize).unwrap_or(0);
+    c1.saturating_sub(c2)
 }

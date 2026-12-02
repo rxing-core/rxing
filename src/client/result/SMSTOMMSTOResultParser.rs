@@ -22,16 +22,14 @@ use crate::RXingResult;
 
 use super::{ParsedClientResult, ResultParser, SMSParsedRXingResult};
 
-/**
- * <p>Parses an "smsto:" URI result, whose format is not standardized but appears to be like:
- * {@code smsto:number(:body)}.</p>
- *
- * <p>This actually also parses URIs starting with "smsto:", "mmsto:", "SMSTO:", and
- * "MMSTO:", and treats them all the same way, and effectively converts them to an "sms:" URI
- * for purposes of forwarding to the platform.</p>
- *
- * @author Sean Owen
- */
+/// Parses an "smsto:" URI result, whose format is not standardized but appears to be like:
+/// `smsto:number(:body)`.
+///
+/// This actually also parses URIs starting with "smsto:", "mmsto:", "SMSTO:", and
+/// "MMSTO:", and treats them all the same way, and effectively converts them to an "sms:" URI
+/// for purposes of forwarding to the platform.
+///
+/// Author: Sean Owen
 pub fn parse(result: &RXingResult) -> Option<ParsedClientResult> {
     let rawText = ResultParser::getMassagedText(result);
     if !(rawText.starts_with("smsto:")

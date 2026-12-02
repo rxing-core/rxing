@@ -21,72 +21,73 @@ use std::{fmt::Display, str::FromStr};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
-/**
- * Enumerates barcode formats known to this package. Please keep alphabetized.
- *
- * @author Sean Owen
- */
+/// Enumerates barcode formats known to this package. Please keep alphabetized.
+///
+/// Author: Sean Owen
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Debug, PartialEq, Eq, Hash, Clone, Copy)]
 pub enum BarcodeFormat {
-    /** Aztec 2D barcode format. */
+    /// Aztec 2D barcode format.
     AZTEC,
 
-    /** CODABAR 1D format. */
+    /// CODABAR 1D format.
     CODABAR,
 
-    /** Code 39 1D format. */
+    /// Code 39 1D format.
     CODE_39,
 
-    /** Code 93 1D format. */
+    /// Code 93 1D format.
     CODE_93,
 
-    /** Code 128 1D format. */
+    /// Code 128 1D format.
     CODE_128,
 
-    /** Data Matrix 2D barcode format. */
+    /// Data Matrix 2D barcode format.
     DATA_MATRIX,
 
-    /** EAN-8 1D format. */
+    /// EAN-8 1D format.
     EAN_8,
 
-    /** EAN-13 1D format. */
+    /// EAN-13 1D format.
     EAN_13,
 
-    /** ITF (Interleaved Two of Five) 1D format. */
+    /// ITF (Interleaved Two of Five) 1D format.
     ITF,
 
-    /** MaxiCode 2D barcode format. */
+    /// MaxiCode 2D barcode format.
     MAXICODE,
 
-    /** PDF417 format. */
+    /// PDF417 format.
     PDF_417,
 
-    /** QR Code 2D barcode format. */
+    /// QR Code 2D barcode format.
     QR_CODE,
 
+    /// Micro QR Code 2D barcode format: a smaller QR Code variant with a single finder pattern.
     MICRO_QR_CODE,
 
+    /// rMQR (Rectangular Micro QR Code) 2D barcode format.
     RECTANGULAR_MICRO_QR_CODE,
 
-    /** RSS 14 */
+    /// RSS 14
     RSS_14,
 
-    /** RSS EXPANDED */
+    /// RSS EXPANDED
     RSS_EXPANDED,
 
-    /** TELEPEN */
+    /// TELEPEN
     TELEPEN,
 
-    /** UPC-A 1D format. */
+    /// UPC-A 1D format.
     UPC_A,
 
-    /** UPC-E 1D format. */
+    /// UPC-E 1D format.
     UPC_E,
 
-    /** UPC/EAN extension format. Not a stand-alone format. */
+    /// UPC/EAN extension format. Not a stand-alone format.
     UPC_EAN_EXTENSION,
 
+    /// DX film edge barcode: the 1D code printed along the edge of 35 mm photographic film.
     DXFilmEdge,
 
     /// format not supported
@@ -167,7 +168,7 @@ impl From<&str> for BarcodeFormat {
             "upc e" | "upc_e" | "upce" => BarcodeFormat::UPC_E,
             "upc ean extension" | "upc extension" | "ean extension" | "upc/ean extension"
             | "upc_ean_extension" => BarcodeFormat::UPC_EAN_EXTENSION,
-            "DXFilmEdge" | "dxfilmedge" | "dx film edge" => BarcodeFormat::DXFilmEdge,
+            "dxfilmedge" | "dx film edge" | "dx_film_edge" => BarcodeFormat::DXFilmEdge,
             _ => BarcodeFormat::UNSUPORTED_FORMAT,
         }
     }
