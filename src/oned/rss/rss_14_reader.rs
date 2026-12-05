@@ -26,6 +26,10 @@ use super::{
     AbstractRSSReaderTrait, DataCharacter, DataCharacterTrait, FinderPattern, Pair, rss_utils,
 };
 
+/// The 2D linkage flag of ISO/IEC 24724: 10^13, added to the symbol value of the linear
+/// component of a GS1 Composite symbol.
+const LINKAGE_FLAG: u64 = 10_000_000_000_000;
+
 /**
  * Decodes RSS-14, including truncated and stacked variants. See ISO/IEC 24724:2006.
  */
@@ -177,7 +181,16 @@ impl RSS14Reader {
     }
 
     fn constructRXingResult(&self, leftPair: &Pair, rightPair: &Pair) -> Option<RXingResult> {
-        let symbolValue: u64 = 4537077 * leftPair.getValue() as u64 + rightPair.getValue() as u64;
+        let mut symbolValue: u64 =
+            4537077 * leftPair.getValue() as u64 + rightPair.getValue() as u64;
+        // ISO/IEC 24724:2011, 5.2.3: in the linear component of a GS1 Composite symbol, the
+        // 2D linkage flag adds 10^13 to the symbol value. The GTIN is the other 13 digits.
+        if symbolValue >= LINKAGE_FLAG {
+            symbolValue -= LINKAGE_FLAG;
+        }
+        if symbolValue >= LINKAGE_FLAG {
+            return None;
+        }
         let text = symbolValue.to_string();
 
         let mut buffer = String::with_capacity(14);
