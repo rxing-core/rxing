@@ -14,13 +14,15 @@
  * limitations under the License.
  */
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 /**
  * @author Guenther Grau
  */
+// An ordered map, as in zxing-cpp, so that getValue returns tied values in ascending order
+// rather than in an order that changes with the hasher's random seed.
 #[derive(Clone, Default)]
-pub struct BarcodeValue(HashMap<u32, u32>);
+pub struct BarcodeValue(BTreeMap<u32, u32>);
 
 impl BarcodeValue {
     pub fn new() -> Self {
@@ -39,7 +41,8 @@ impl BarcodeValue {
 
     /**
      * Determines the maximum occurrence of a set value and returns all values which were set with this occurrence.
-     * @return an array of int, containing the values with the highest occurrence, or null, if no value was set
+     * @return an array of int, containing the values with the highest occurrence in ascending order, or an empty
+     * array if no value was set
      */
     pub fn getValue(&self) -> Vec<u32> {
         let mut maxConfidence = -1_i32;
@@ -61,5 +64,50 @@ impl BarcodeValue {
 
     pub fn getConfidence(&self, value: u32) -> u32 {
         *self.0.get(&value).unwrap_or(&0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::BarcodeValue;
+
+    /// Callers use the order of the tied values: the row indicator columns keep `getValue()[0]`,
+    /// and the scanning decoder tries ambiguous codewords in this order, within a fixed number
+    /// of attempts. The order must therefore depend only on the values. It is ascending, as in
+    /// zxing-cpp, whose `BarcodeValue` holds a `std::map`.
+    ///
+    /// This test is meaningful because a `HashMap` with the standard library's randomly seeded
+    /// hasher gives each new `BarcodeValue` its own iteration order: five tied values come out
+    /// ascending in about one instance in 120, so 64 instances cannot all pass by chance.
+    #[test]
+    fn tied_values_come_out_in_ascending_order() {
+        for _ in 0..64 {
+            let mut value = BarcodeValue::new();
+            for v in [900, 17, 5, 512, 42] {
+                value.setValue(v);
+                value.setValue(v);
+            }
+            value.setValue(3);
+
+            assert_eq!(value.getValue(), vec![5, 17, 42, 512, 900]);
+            assert_eq!(value.getConfidence(42), 2);
+            assert_eq!(value.getConfidence(3), 1);
+            assert_eq!(value.getConfidence(4), 0);
+        }
+    }
+
+    #[test]
+    fn a_single_highest_confidence_wins() {
+        let mut value = BarcodeValue::new();
+        for v in [7, 300, 7, 12, 7, 300] {
+            value.setValue(v);
+        }
+
+        assert_eq!(value.getValue(), vec![7]);
+    }
+
+    #[test]
+    fn no_value_set_gives_no_value() {
+        assert_eq!(BarcodeValue::new().getValue(), Vec::<u32>::new());
     }
 }
