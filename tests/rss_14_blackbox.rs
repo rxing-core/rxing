@@ -56,3 +56,22 @@ fn rss14_black_box2_test_case() {
 
     tester.test_black_box()
 }
+
+/// The linear component of a GS1 Composite symbol sets the 2D linkage flag, which ISO/IEC
+/// 24724 adds to the symbol value as 10^13. The GTIN is the other 13 digits. Images made with
+/// bwip-js 4.11.4: DataBar Omnidirectional and Truncated with `linkage: true`, and a DataBar
+/// Omnidirectional composite whose 2D component holds `(10)ABC123`.
+#[cfg(feature = "image_formats")]
+#[test]
+fn rss14_black_box3_test_case() {
+    let mut tester = common::AbstractBlackBoxTestCase::new(
+        "test_resources/blackbox/rss14-3",
+        MultiFormatReader::default(),
+        BarcodeFormat::RSS_14,
+    );
+
+    tester.add_test(3, 3, 0.0);
+    tester.add_test(3, 3, 180.0);
+
+    tester.test_black_box()
+}
