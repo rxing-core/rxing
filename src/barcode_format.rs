@@ -75,6 +75,9 @@ pub enum BarcodeFormat {
     /** RSS EXPANDED */
     RSS_EXPANDED,
 
+    /** RSS LIMITED (GS1 DataBar Limited) */
+    RSS_LIMITED,
+
     /** TELEPEN */
     TELEPEN,
 
@@ -115,6 +118,7 @@ impl Display for BarcodeFormat {
                 BarcodeFormat::RECTANGULAR_MICRO_QR_CODE => "rmqr",
                 BarcodeFormat::RSS_14 => "rss 14",
                 BarcodeFormat::RSS_EXPANDED => "rss expanded",
+                BarcodeFormat::RSS_LIMITED => "rss limited",
                 BarcodeFormat::TELEPEN => "telepen",
                 BarcodeFormat::UPC_A => "upc a",
                 BarcodeFormat::UPC_E => "upc e",
@@ -162,6 +166,11 @@ impl From<&str> for BarcodeFormat {
             "rss 14" | "rss_14" | "rss14" | "gs1 databar" | "gs1 databar coupon"
             | "gs1_databar_coupon" => BarcodeFormat::RSS_14,
             "rss expanded" | "expanded rss" | "rss_expanded" => BarcodeFormat::RSS_EXPANDED,
+            "rss limited"
+            | "rss_limited"
+            | "rsslimited"
+            | "gs1 databar limited"
+            | "gs1_databar_limited" => BarcodeFormat::RSS_LIMITED,
             "telepen" => BarcodeFormat::TELEPEN,
             "upc a" | "upc_a" | "upca" => BarcodeFormat::UPC_A,
             "upc e" | "upc_e" | "upce" => BarcodeFormat::UPC_E,

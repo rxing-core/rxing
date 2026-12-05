@@ -23,6 +23,7 @@ use super::MultiFormatUPCEANReader;
 use super::OneDReader;
 use super::TelepenReader;
 use super::rss::RSS14Reader;
+use super::rss::RSSLimitedReader;
 use super::rss::expanded::RSSExpandedReader;
 use crate::DecodeHints;
 use crate::Exceptions;
@@ -40,6 +41,7 @@ pub struct MultiFormatOneDReader {
     use_code_39_check_digit: bool,
     rss_14_reader: RSS14Reader,
     rss_expanded_reader: RSSExpandedReader,
+    rss_limited_reader: RSSLimitedReader,
 }
 impl OneDReader for MultiFormatOneDReader {
     fn decode_row(
@@ -54,6 +56,7 @@ impl OneDReader for MultiFormatOneDReader {
             internal_hints,
             rss_14_reader,
             rss_expanded_reader,
+            rss_limited_reader,
         } = self;
 
         if !possible_formats.is_empty() {
@@ -102,6 +105,11 @@ impl OneDReader for MultiFormatOneDReader {
             {
                 return Ok(res);
             }
+            if possible_formats.contains(&BarcodeFormat::RSS_LIMITED)
+                && let Ok(res) = rss_limited_reader.decode_row(row_number, row, hints)
+            {
+                return Ok(res);
+            }
             if possible_formats.contains(&BarcodeFormat::TELEPEN)
                 && let Ok(res) = TelepenReader::default().decode_row(row_number, row, hints)
             {
@@ -136,6 +144,9 @@ impl OneDReader for MultiFormatOneDReader {
             if let Ok(res) = rss_expanded_reader.decode_row(row_number, row, hints) {
                 return Ok(res);
             }
+            if let Ok(res) = rss_limited_reader.decode_row(row_number, row, hints) {
+                return Ok(res);
+            }
             if let Ok(res) = TelepenReader::default().decode_row(row_number, row, hints) {
                 return Ok(res);
             }
@@ -159,6 +170,7 @@ impl MultiFormatOneDReader {
             rss_14_reader: RSS14Reader::default(),
             internal_hints: hints.clone(),
             rss_expanded_reader: RSSExpandedReader::default(),
+            rss_limited_reader: RSSLimitedReader::default(),
         }
     }
 }
@@ -225,5 +237,6 @@ impl Reader for MultiFormatOneDReader {
     fn reset(&mut self) {
         self.rss_14_reader.reset();
         self.rss_expanded_reader.reset();
+        self.rss_limited_reader.reset();
     }
 }

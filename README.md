@@ -6,7 +6,7 @@
 
 This is a port of the [ZXing](https://github.com/zxing/zxing) Java barcode library to pure Rust, converted by hand. ZXing is licensed under the Apache License 2.0; copyright remains with the original ZXing authors.
 
-Additional features were ported from [zxing-cpp](https://github.com/zxing-cpp/zxing-cpp), specifically enhancements to the QR Code, Datamatrix, and DX Film reader components. zxing-cpp is also licensed under the Apache License 2.0; copyright remains with the zxing-cpp contributors.
+Additional features were ported from [zxing-cpp](https://github.com/zxing-cpp/zxing-cpp), specifically enhancements to the QR Code, Datamatrix, and DX Film reader components, and the GS1 DataBar Limited reader. zxing-cpp is also licensed under the Apache License 2.0; copyright remains with the zxing-cpp contributors.
 
 Porting of the testing library is incomplete. Currently all positive tests are implemented. Negative verification tests are not implemented.
 
@@ -64,6 +64,7 @@ All barcode formats are tested and functioning in their current state against cu
 | upc e | complete | yes | yes |
 | rss-14 | complete | no | yes |
 | rss-expanded | complete | no | yes|
+| rss-limited | complete | no | yes |
 | telepen | complete | yes | yes |
 | micro qr | complete | no | yes |
 | rMQR | complete | no | yes |

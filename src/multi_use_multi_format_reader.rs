@@ -39,7 +39,7 @@ use crate::pdf417::PDF417Reader;
 #[cfg(feature = "qrcode")]
 use crate::qrcode::QRCodeReader;
 
-pub(crate) const ONE_D_FORMATS: [BarcodeFormat; 12] = [
+pub(crate) const ONE_D_FORMATS: [BarcodeFormat; 13] = [
     BarcodeFormat::UPC_A,
     BarcodeFormat::UPC_E,
     BarcodeFormat::EAN_13,
@@ -51,6 +51,7 @@ pub(crate) const ONE_D_FORMATS: [BarcodeFormat; 12] = [
     BarcodeFormat::ITF,
     BarcodeFormat::RSS_14,
     BarcodeFormat::RSS_EXPANDED,
+    BarcodeFormat::RSS_LIMITED,
     BarcodeFormat::TELEPEN,
 ];
 
