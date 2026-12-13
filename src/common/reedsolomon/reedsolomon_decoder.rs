@@ -124,6 +124,27 @@ impl ReedSolomonDecoder {
             }
             corrections.push((position as usize, error_magnitude));
         }
+        // Beyond the correction capacity, the locator's corrections may not reach a codeword.
+        // The plainest case is a locator of degree 0 for syndromes that are not all zero: it
+        // has no root, nothing is corrected, and the block would pass unchanged. So a block is
+        // accepted only when every syndrome of the corrected block is zero. Syndromes are
+        // linear, so each correction adds its own term to the received block's syndrome. A
+        // block within the capacity decodes to its codeword and is never refused here.
+        let order = self.field.getSize() as i64 - 1;
+        for i in 0..twoS {
+            let point = i64::from(i + self.field.getGeneratorBase());
+            let mut syndrome = syndromeCoefficients[syndromeCoefficients.len() - 1 - i as usize];
+            for &(position, magnitude) in &corrections {
+                let power = (received_len - 1 - position) as i64;
+                let term = self.field.exp(((point * power) % order) as i32);
+                syndrome = GenericGF::addOrSubtract(syndrome, self.field.multiply(magnitude, term));
+            }
+            if syndrome != 0 {
+                return Err(Exceptions::reed_solomon_with(
+                    "Corrected block is not a codeword",
+                ));
+            }
+        }
         Ok(corrections)
     }
 

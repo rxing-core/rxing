@@ -5,6 +5,10 @@
 //! with up to twice the correctable errors and on blocks of random words, which is what a
 //! decoder meets on a misread symbol. The field product they share is checked separately
 //! against the remainder form it replaced, on every pair of elements.
+//!
+//! One decision differs on purpose: the textbook version accepted a block beyond the correction
+//! capacity whose corrections do not reach a codeword (a locator of degree 0 accepts it with no
+//! correction at all); the current one refuses it, and only it.
 
 use crate::Exceptions;
 use crate::common::Result;
@@ -215,17 +219,30 @@ impl ReferenceDecoder {
 
 const BAD_LOCATION: &str = "Bad error location";
 const MISSING_ROOTS: &str = "Error locator degree does not match number of roots";
+const NOT_A_CODEWORD: &str = "Corrected block is not a codeword";
 
-/// What one block taught: decoded, refused the same way, or refused with the message that
-/// changed on purpose (roots that exist but lie outside the block).
+/// What one block taught: decoded, refused the same way, refused with the message that
+/// changed on purpose (roots that exist but lie outside the block), or refused because the
+/// reference's corrections left it outside the code.
 #[derive(Default, Debug)]
 struct Tally {
     decoded: usize,
     refused: usize,
     out_of_block: usize,
+    not_a_codeword: usize,
 }
 
-/// Decode one block with both decoders and require the same decision.
+/// Whether every syndrome of `words` is zero, that is, whether they form a codeword.
+fn is_codeword(field: GenericGFRef, words: &[i32], two_s: usize) -> bool {
+    let Ok(poly) = GenericGFPoly::new(field, words) else {
+        return false;
+    };
+    (0..two_s as i32)
+        .all(|i| poly.evaluateAt(field.exp(i + field.getGeneratorBase()) as usize) == 0)
+}
+
+/// Decode one block with both decoders and require the same decision, except that a block the
+/// reference accepted outside the code must now be refused, unchanged.
 fn compare(field: GenericGFRef, received: &[i32], two_s: usize, tally: &mut Tally) {
     let mut expected_words = received.to_vec();
     let expected = ReferenceDecoder { field }.decode(&mut expected_words, two_s as i32);
@@ -241,7 +258,21 @@ fn compare(field: GenericGFRef, received: &[i32], two_s: usize, tally: &mut Tall
                 expected_words, actual_words,
                 "{field}: corrected words, {received:?}"
             );
+            assert!(
+                is_codeword(field, &actual_words, two_s),
+                "{field}: an accepted block is a codeword, {received:?}"
+            );
             tally.decoded += 1;
+        }
+        (Ok(_), Err(actual_error))
+            if *actual_error == Exceptions::reed_solomon_with(NOT_A_CODEWORD) =>
+        {
+            assert!(
+                !is_codeword(field, &expected_words, two_s),
+                "{field}: refused a block the reference corrected into the code, {received:?}"
+            );
+            assert_eq!(actual_words, received, "{field}: refused block was changed");
+            tally.not_a_codeword += 1;
         }
         (Err(expected_error), Err(actual_error)) => {
             assert_eq!(
@@ -441,5 +472,76 @@ fn words_outside_the_field_decide_as_before() {
             compare(field, &block, ec, &mut tally);
         }
         assert!(tally.refused > 0, "{field}: {tally:?}");
+    }
+}
+
+/// A block whose upper syndromes all vanish while a lower one does not: the error polynomial
+/// `e(x)`, the product of `x - alpha^(i + b)` over the upper syndrome indices `i`, added to a
+/// codeword. The syndrome polynomial then has a degree below half the error-correction count,
+/// the Euclidean algorithm stops before its first step, and the locator has degree 0. The
+/// textbook decoder accepted such a block with no correction; it is not a codeword.
+#[test]
+fn a_block_the_locator_leaves_outside_the_code_is_refused() {
+    let shapes: [(GenericGFRef, usize, usize); 8] = [
+        (PredefinedGenericGF::QrCodeField256.into(), 19, 7),
+        (PredefinedGenericGF::QrCodeField256.into(), 16, 10),
+        (PredefinedGenericGF::QrCodeField256.into(), 122, 30),
+        (PredefinedGenericGF::DataMatrixField256.into(), 3, 5),
+        (PredefinedGenericGF::DataMatrixField256.into(), 44, 28),
+        (PredefinedGenericGF::AztecParam.into(), 4, 6),
+        (PredefinedGenericGF::AztecData6.into(), 20, 12),
+        (PredefinedGenericGF::MaxicodeField64.into(), 10, 10),
+    ];
+    let mut random = Xorshift(0xC0DE_0005);
+    for (field, data, ec) in shapes {
+        let base = field.getGeneratorBase();
+        let first_zero = (ec as i32 - 1) / 2 + 1;
+        let mut error = GenericGFPoly::new(field, &[1]).expect("one");
+        for i in first_zero..ec as i32 {
+            let factor = GenericGFPoly::new(field, &[1, field.exp(i + base)]).expect("factor");
+            error = error.multiply(&factor).expect("product");
+        }
+        let error = error.getCoefficients();
+        assert_eq!(
+            error.len() - 1,
+            ec - first_zero as usize,
+            "{field}: e(x) degree"
+        );
+
+        let size = field.getSize();
+        let mut encoder = ReedSolomonEncoder::new(field).expect("encoder");
+        for _ in 0..20 {
+            let mut block = vec![0; data + ec];
+            for word in block.iter_mut().take(data) {
+                *word = random.below(size) as i32;
+            }
+            encoder.encode(&mut block, ec).expect("encode");
+            let offset = block.len() - error.len();
+            for (word, &term) in block[offset..].iter_mut().zip(error) {
+                *word ^= term;
+            }
+            assert!(
+                !is_codeword(field, &block, ec),
+                "{field}: e(x) leaves the code"
+            );
+
+            let mut reference_words = block.clone();
+            let reference = ReferenceDecoder { field }.decode(&mut reference_words, ec as i32);
+            assert_eq!(
+                reference.as_ref().ok(),
+                Some(&0),
+                "{field}: the textbook decoder accepted it with no correction"
+            );
+            assert_eq!(reference_words, block, "{field}: and left it unchanged");
+
+            let mut words = block.clone();
+            let decoded = ReedSolomonDecoder::new(field).decode(&mut words, ec as i32);
+            assert_eq!(
+                decoded,
+                Err(Exceptions::reed_solomon_with(NOT_A_CODEWORD)),
+                "{field}: {block:?}"
+            );
+            assert_eq!(words, block, "{field}: a refused block is unchanged");
+        }
     }
 }
