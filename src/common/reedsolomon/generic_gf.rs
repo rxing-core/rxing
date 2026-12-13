@@ -124,6 +124,7 @@ impl GenericGF {
     /**
      * @return 2 to the power of a in GF(size)
      */
+    #[inline]
     pub const fn exp(&self, a: i32) -> i32 {
         debug_assert!((a as usize) < self.size, "GF element out of range");
         self.expTable[a as usize] as i32
@@ -160,6 +161,7 @@ impl GenericGF {
     /**
      * @return product of a and b in GF(size)
      */
+    #[inline]
     pub const fn multiply(&self, a: i32, b: i32) -> i32 {
         if a == 0 || b == 0 {
             return 0;
@@ -170,8 +172,15 @@ impl GenericGF {
             a_loc < self.size && b_loc < self.size,
             "GF element out of range"
         );
-        let comb_loc: usize = self.logTable[a_loc] as usize + self.logTable[b_loc] as usize;
-        self.expTable[comb_loc % (self.size - 1)] as i32
+        // Every logarithm is below the multiplicative order `size - 1` (an unused table entry
+        // reads 0), so their sum is below twice the order and one conditional subtraction
+        // reduces it exactly, without the division that `%` costs on every product.
+        let order = self.size - 1;
+        let mut comb_loc: usize = self.logTable[a_loc] as usize + self.logTable[b_loc] as usize;
+        if comb_loc >= order {
+            comb_loc -= order;
+        }
+        self.expTable[comb_loc] as i32
     }
 
     pub const fn getSize(&self) -> usize {

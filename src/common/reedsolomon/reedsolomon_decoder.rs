@@ -103,15 +103,13 @@ impl ReedSolomonDecoder {
         let Ok(syndrome) = GenericGFPoly::new::<i32>(self.field, &syndromeCoefficients) else {
             return Err(Exceptions::REED_SOLOMON);
         };
-        let sigmaOmega = self.runEuclideanAlgorithm(
+        let (sigma, omega) = self.runEuclideanAlgorithm(
             &GenericGF::buildMonomial(self.field, twoS as usize, 1),
             &syndrome,
             twoS as usize,
         )?;
-        let sigma = &sigmaOmega[0];
-        let omega = &sigmaOmega[1];
-        let errorLocations = self.findErrorLocations(sigma)?;
-        let errorMagnitudes = self.findErrorMagnitudes(omega, &errorLocations)?;
+        let errorLocations = self.findErrorLocations(&sigma, received_len)?;
+        let errorMagnitudes = self.findErrorMagnitudes(&omega, &errorLocations)?;
         let mut corrections = Vec::with_capacity(errorLocations.len());
         for (error_location, error_magnitude) in errorLocations.iter().zip(errorMagnitudes) {
             // for i in 0..errorLocations.len() {
@@ -129,61 +127,98 @@ impl ReedSolomonDecoder {
         Ok(corrections)
     }
 
+    /// Returns `(sigma, omega)`: the error locator and the error evaluator.
+    ///
+    /// The polynomials live in plain coefficient buffers (most significant first, without a
+    /// leading zero except in the zero polynomial `[0]`, exactly as [`GenericGFPoly`] normalizes
+    /// them) that the steps update in place, instead of a new polynomial for every monomial,
+    /// sum and product. Every coefficient goes through the same field operations as before.
     fn runEuclideanAlgorithm(
         &self,
         a: &GenericGFPoly,
         b: &GenericGFPoly,
         R: usize,
-    ) -> Result<Vec<GenericGFPoly>> {
+    ) -> Result<(GenericGFPoly, GenericGFPoly)> {
         // Assume a's degree is >= b's
-        let mut a = a.clone();
-        let mut b = b.clone();
-        if a.getDegree() < b.getDegree() {
-            std::mem::swap(&mut a, &mut b);
-        }
-
-        let mut rLast = a;
-        let mut r = b;
-        // let tLast = self.field.getZero();
-        // let t = self.field.getOne();
-        let mut tLast = rLast.getZero();
-        let mut t = rLast.getOne();
+        let (mut rLast, mut r) = if a.getDegree() < b.getDegree() {
+            (b.getCoefficients().clone(), a.getCoefficients().clone())
+        } else {
+            (a.getCoefficients().clone(), b.getCoefficients().clone())
+        };
+        let mut tLast = vec![0];
+        let mut t = vec![1];
+        let mut q: Vec<i32> = Vec::new();
+        let mut product: Vec<i32> = Vec::new();
 
         // Run Euclidean algorithm until r's degree is less than R/2
-        while 2 * r.getDegree() >= R {
-            let rLastLast = rLast;
-            let tLastLast = tLast;
-            rLast = r;
-            tLast = t;
+        while 2 * degree(&r) >= R {
+            // rLastLast = rLast, rLast = r, then r starts as rLastLast; the same for t.
+            std::mem::swap(&mut rLast, &mut r);
+            std::mem::swap(&mut tLast, &mut t);
 
             // Divide rLastLast by rLast, with quotient in q and remainder in r
-            if rLast.isZero() {
+            if is_zero(&rLast) {
                 // Oops, Euclidean algorithm already terminated?
                 return Err(Exceptions::reed_solomon_with("r_{i-1} was zero"));
             }
-            r = rLastLast;
-            let mut q = r.getZero();
-            let denominatorLeadingTerm = rLast.getCoefficient(rLast.getDegree());
-            let dltInverse = self.field.inverse(denominatorLeadingTerm)?;
-            while r.getDegree() >= rLast.getDegree() && !r.isZero() {
-                let degreeDiff = r.getDegree() - rLast.getDegree();
-                let scale = self
-                    .field
-                    .multiply(r.getCoefficient(r.getDegree()), dltInverse);
-                q = q.addOrSubtract(&GenericGF::buildMonomial(self.field, degreeDiff, scale))?;
-                r = r.addOrSubtract(&rLast.multiply_by_monomial(degreeDiff, scale)?)?;
+            // An empty `q` is the zero polynomial: no quotient term yet.
+            q.clear();
+            let rLastDegree = degree(&rLast);
+            let dltInverse = self.field.inverse(rLast[0])?;
+            while degree(&r) >= rLastDegree && !is_zero(&r) {
+                let degreeDiff = degree(&r) - rLastDegree;
+                let scale = self.field.multiply(r[0], dltInverse);
+                // The remainder's degree falls at every step, so the first term is the
+                // quotient's leading one and every later term lands on a zero coefficient.
+                if q.is_empty() {
+                    q.resize(degreeDiff + 1, 0);
+                }
+                let quotientLength = q.len();
+                q[quotientLength - 1 - degreeDiff] ^= scale;
+                // r -= scale * x^degreeDiff * rLast, both aligned on their leading term.
+                for (coefficient, &divisor) in r.iter_mut().zip(&rLast) {
+                    *coefficient ^= self.field.multiply(divisor, scale);
+                }
+                normalize(&mut r);
             }
 
-            t = (q.multiply(&tLast)?).addOrSubtract(&tLastLast)?;
+            // t = q * tLast + tLastLast, where t still holds tLastLast.
+            if !q.is_empty() && !is_zero(&tLast) {
+                product.clear();
+                product.resize(q.len() + tLast.len() - 1, 0);
+                for (i, &quotient) in q.iter().enumerate() {
+                    if quotient == 0 {
+                        continue;
+                    }
+                    for (sum, &factor) in product[i..].iter_mut().zip(&tLast) {
+                        *sum ^= self.field.multiply(quotient, factor);
+                    }
+                }
+                if is_zero(&t) {
+                    std::mem::swap(&mut t, &mut product);
+                } else {
+                    // Add the shorter polynomial into the longer one, aligned on x^0.
+                    if product.len() >= t.len() {
+                        std::mem::swap(&mut t, &mut product);
+                    }
+                    let offset = t.len() - product.len();
+                    for (sum, &addend) in t[offset..].iter_mut().zip(&product) {
+                        *sum ^= addend;
+                    }
+                    normalize(&mut t);
+                }
+            }
 
-            if r.getDegree() >= rLast.getDegree() {
+            if degree(&r) >= rLastDegree {
+                let r = GenericGFPoly::from_coefficients(self.field, r)?;
+                let rLast = GenericGFPoly::from_coefficients(self.field, rLast)?;
                 return Err(Exceptions::reed_solomon_with(format!(
                     "Division algorithm failed to reduce polynomial? r: {r}, rLast: {rLast}"
                 )));
             }
         }
 
-        let sigmaTildeAtZero = t.getCoefficient(0);
+        let sigmaTildeAtZero = t[t.len() - 1];
         if sigmaTildeAtZero == 0 {
             return Err(Exceptions::reed_solomon_with("sigmaTilde(0) was zero"));
         }
@@ -191,32 +226,75 @@ impl ReedSolomonDecoder {
         let Ok(inverse) = self.field.inverse(sigmaTildeAtZero) else {
             return Err(Exceptions::reed_solomon_with("ArithmetricException"));
         };
-        let sigma = t.multiply_with_scalar(inverse);
-        let omega = r.multiply_with_scalar(inverse);
-        Ok(vec![sigma, omega])
+        let sigma = GenericGFPoly::from_coefficients(self.field, t)?.multiply_with_scalar(inverse);
+        let omega = GenericGFPoly::from_coefficients(self.field, r)?.multiply_with_scalar(inverse);
+        Ok((sigma, omega))
     }
 
-    fn findErrorLocations(&self, errorLocator: &GenericGFPoly) -> Result<Vec<usize>> {
-        // This is a direct application of Chien's search
+    /// Chien's search for the roots of the error locator, returned as error locations.
+    ///
+    /// The caller refuses any location outside the `received_len` codewords, so only the
+    /// inverses of `alpha^l` for an in-block logarithm `l` are visited, and the search stops
+    /// as soon as the roots still missing outnumber the positions left. Each term
+    /// `sigma_j * x^j` is carried from one point to the next in the log domain, which costs one
+    /// addition per term instead of a full evaluation of the polynomial.
+    ///
+    /// The locations found are the same set as a search over the whole field followed by the
+    /// caller's range check would accept, so a block that decodes gets the same corrections.
+    /// A locator whose roots exist but fall outside the block was refused with "Bad error
+    /// location" and is now refused here, with the message for missing roots.
+    fn findErrorLocations(
+        &self,
+        errorLocator: &GenericGFPoly,
+        received_len: usize,
+    ) -> Result<Vec<usize>> {
         let numErrors = errorLocator.getDegree();
+        if numErrors == 0 {
+            return Ok(Vec::new());
+        }
         if numErrors == 1 {
             // shortcut
             return Ok(vec![errorLocator.getCoefficient(1) as usize]);
         }
-
-        let mut result: Vec<usize> = vec![0; numErrors];
-        let mut e = 0;
-        for i in 1..self.field.getSize() {
-            //for (int i = 1; i < field.getSize() && e < numErrors; i++) {
-            if e >= numErrors {
-                break;
-            }
-            if errorLocator.evaluateAt(i) == 0 {
-                result[e] = self.field.inverse(i as i32)? as usize;
-                e += 1;
+        // Every coefficient of the locator is a field product, even when a received word lies
+        // outside the field, so each non-zero one has a logarithm.
+        let order = self.field.getSize() - 1;
+        let positions = received_len.min(order);
+        // (log of sigma_j * x^j at the current point, log of x^-j) for each non-zero sigma_j.
+        let mut terms: Vec<(usize, usize)> = Vec::with_capacity(numErrors);
+        for j in 1..=numErrors {
+            let coefficient = errorLocator.getCoefficient(j);
+            if coefficient != 0 {
+                terms.push((
+                    self.field.log(coefficient)? as usize,
+                    (order - j % order) % order,
+                ));
             }
         }
-        if e != numErrors {
+        let constant = errorLocator.getCoefficient(0);
+        let mut result: Vec<usize> = Vec::with_capacity(numErrors);
+        for l in 0..positions {
+            if positions - l < numErrors - result.len() {
+                break;
+            }
+            // sigma evaluated at alpha^-l
+            let mut value = constant;
+            for (log, step) in terms.iter_mut() {
+                value ^= self.field.exp(*log as i32);
+                *log += *step;
+                if *log >= order {
+                    *log -= order;
+                }
+            }
+            if value == 0 {
+                // The location is the inverse of the root alpha^-l.
+                result.push(self.field.exp(l as i32) as usize);
+                if result.len() == numErrors {
+                    break;
+                }
+            }
+        }
+        if result.len() != numErrors {
             return Err(Exceptions::reed_solomon_with(
                 "Error locator degree does not match number of roots",
             ));
@@ -262,5 +340,27 @@ impl ReedSolomonDecoder {
             }
         }
         Ok(result)
+    }
+}
+
+/// Degree of a normalized coefficient buffer (most significant first).
+fn degree(coefficients: &[i32]) -> usize {
+    coefficients.len() - 1
+}
+
+/// Whether a normalized coefficient buffer is the zero polynomial `[0]`.
+fn is_zero(coefficients: &[i32]) -> bool {
+    coefficients[0] == 0
+}
+
+/// Strip leading zeros the way [`GenericGFPoly`] does: all zero collapses to `[0]`.
+fn normalize(coefficients: &mut Vec<i32>) {
+    if coefficients.len() > 1 && coefficients[0] == 0 {
+        match coefficients.iter().position(|&c| c != 0) {
+            None => coefficients.truncate(1),
+            Some(first_non_zero) => {
+                coefficients.drain(..first_non_zero);
+            }
+        }
     }
 }
