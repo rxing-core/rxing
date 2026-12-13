@@ -129,7 +129,9 @@ impl ReedSolomonDecoder {
         // has no root, nothing is corrected, and the block would pass unchanged. So a block is
         // accepted only when every syndrome of the corrected block is zero. Syndromes are
         // linear, so each correction adds its own term to the received block's syndrome. A
-        // block within the capacity decodes to its codeword and is never refused here.
+        // block within the capacity decodes to its codeword and is never refused here. (Words
+        // outside the field, which no symbol reader passes, have no codeword to reach: the
+        // check then only repeats the arithmetic their received syndromes went through.)
         let order = self.field.getSize() as i64 - 1;
         for i in 0..twoS {
             let point = i64::from(i + self.field.getGeneratorBase());

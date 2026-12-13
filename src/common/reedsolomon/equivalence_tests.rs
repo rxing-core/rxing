@@ -232,6 +232,14 @@ struct Tally {
     not_a_codeword: usize,
 }
 
+/// Whether every word is an element of the field. A word outside it stays outside after any
+/// correction, and the field product reads an unused table entry for it, so the syndromes of
+/// such a block are not a linear function of its words and say nothing about the code.
+fn in_field(field: GenericGFRef, words: &[i32]) -> bool {
+    let size = field.getSize() as i32;
+    words.iter().all(|&word| (0..size).contains(&word))
+}
+
 /// Whether every syndrome of `words` is zero, that is, whether they form a codeword.
 fn is_codeword(field: GenericGFRef, words: &[i32], two_s: usize) -> bool {
     let Ok(poly) = GenericGFPoly::new(field, words) else {
@@ -259,7 +267,7 @@ fn compare(field: GenericGFRef, received: &[i32], two_s: usize, tally: &mut Tall
                 "{field}: corrected words, {received:?}"
             );
             assert!(
-                is_codeword(field, &actual_words, two_s),
+                !in_field(field, received) || is_codeword(field, &actual_words, two_s),
                 "{field}: an accepted block is a codeword, {received:?}"
             );
             tally.decoded += 1;
@@ -268,7 +276,7 @@ fn compare(field: GenericGFRef, received: &[i32], two_s: usize, tally: &mut Tall
             if *actual_error == Exceptions::reed_solomon_with(NOT_A_CODEWORD) =>
         {
             assert!(
-                !is_codeword(field, &expected_words, two_s),
+                !in_field(field, received) || !is_codeword(field, &expected_words, two_s),
                 "{field}: refused a block the reference corrected into the code, {received:?}"
             );
             assert_eq!(actual_words, received, "{field}: refused block was changed");
