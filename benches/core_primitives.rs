@@ -101,6 +101,43 @@ fn reed_solomon(c: &mut Criterion) {
         }
     }
 
+    // --- Refusing blocks of misread words, what a misread symbol hands the decoder ---
+    {
+        let qr_dec = ReedSolomonDecoder::new(qr_field);
+        // QR blocks of version 1-M and of version 40-L, 64 blocks of each.
+        for (label, len, ec) in [("26_10ec", 26usize, 10i32), ("148_30ec", 148, 30)] {
+            let mut state = 0x9E37_79B9u32;
+            let misread: Vec<Vec<i32>> = (0..64)
+                .map(|_| {
+                    (0..len)
+                        .map(|_| {
+                            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                            (state >> 24) as i32
+                        })
+                        .collect()
+                })
+                .collect();
+            // Validate once before timing.
+            for block in &misread {
+                assert!(qr_dec.decode(&mut block.clone(), ec).is_err());
+            }
+            group.bench_function(
+                BenchmarkId::new("decode_refused_qr_gf256_x64", label),
+                |b| {
+                    let mut buf = vec![0i32; len];
+                    b.iter(|| {
+                        let mut refused = 0;
+                        for block in &misread {
+                            buf.copy_from_slice(block);
+                            refused += usize::from(qr_dec.decode(black_box(&mut buf), ec).is_err());
+                        }
+                        refused
+                    });
+                },
+            );
+        }
+    }
+
     group.finish();
 }
 
