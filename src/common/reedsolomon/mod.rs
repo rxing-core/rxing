@@ -2,6 +2,8 @@
 mod GenericGFPolyTestCase;
 #[cfg(test)]
 pub(crate) mod ReedSolomonTestCase;
+#[cfg(test)]
+mod equivalence_tests;
 
 /*
  * Copyright 2007 ZXing authors

@@ -63,7 +63,10 @@ impl GenericGFPoly {
 
     /// Build a polynomial from owned `i32` coefficients (most-significant first), stripping any
     /// leading zeros. Non-generic so it is compiled once regardless of the input codeword type.
-    fn from_coefficients(field: GenericGFRef, mut coefficients: Vec<i32>) -> Result<Self> {
+    pub(super) fn from_coefficients(
+        field: GenericGFRef,
+        mut coefficients: Vec<i32>,
+    ) -> Result<Self> {
         debug_assert!(!coefficients.is_empty());
         if coefficients.len() > 1 && coefficients[0] == 0 {
             // Leading term must be non-zero for anything except the constant polynomial "0"
