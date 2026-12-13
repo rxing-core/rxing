@@ -256,15 +256,9 @@ impl ReedSolomonDecoder {
             // shortcut
             return Ok(vec![errorLocator.getCoefficient(1) as usize]);
         }
-        let size = self.field.getSize();
-        let in_field = |c: i32| c >= 0 && (c as usize) < size;
-        if !errorLocator.getCoefficients().iter().all(|&c| in_field(c)) {
-            // Codewords outside the field (which no decoder of this crate passes) do not follow
-            // field arithmetic: keep the evaluation they always had.
-            return self.findErrorLocationsByEvaluation(errorLocator);
-        }
-
-        let order = size - 1;
+        // Every coefficient of the locator is a field product, even when a received word lies
+        // outside the field, so each non-zero one has a logarithm.
+        let order = self.field.getSize() - 1;
         let positions = received_len.min(order);
         // (log of sigma_j * x^j at the current point, log of x^-j) for each non-zero sigma_j.
         let mut terms: Vec<(usize, usize)> = Vec::with_capacity(numErrors);
@@ -301,31 +295,6 @@ impl ReedSolomonDecoder {
             }
         }
         if result.len() != numErrors {
-            return Err(Exceptions::reed_solomon_with(
-                "Error locator degree does not match number of roots",
-            ));
-        }
-        Ok(result)
-    }
-
-    /// The search over every non-zero field element by evaluation, kept for a locator whose
-    /// coefficients are outside the field.
-    fn findErrorLocationsByEvaluation(&self, errorLocator: &GenericGFPoly) -> Result<Vec<usize>> {
-        // This is a direct application of Chien's search
-        let numErrors = errorLocator.getDegree();
-        let mut result: Vec<usize> = vec![0; numErrors];
-        let mut e = 0;
-        for i in 1..self.field.getSize() {
-            //for (int i = 1; i < field.getSize() && e < numErrors; i++) {
-            if e >= numErrors {
-                break;
-            }
-            if errorLocator.evaluateAt(i) == 0 {
-                result[e] = self.field.inverse(i as i32)? as usize;
-                e += 1;
-            }
-        }
-        if e != numErrors {
             return Err(Exceptions::reed_solomon_with(
                 "Error locator degree does not match number of roots",
             ));

@@ -419,9 +419,9 @@ fn aztec_and_maxicode_blocks_decide_as_before() {
     );
 }
 
-/// A word outside the field follows the arithmetic the tables give it, not field arithmetic:
-/// the decoder keeps the evaluation it always had for such a locator. The field asserts its
-/// operands in a debug build, so this runs where the release tests do.
+/// A received word outside the field follows the arithmetic the tables give it, not field
+/// arithmetic; it never reaches the error locator, and the decoder decides as before. The field
+/// asserts its operands in a debug build, so this runs where the release tests do.
 #[cfg(not(debug_assertions))]
 #[test]
 fn words_outside_the_field_decide_as_before() {
