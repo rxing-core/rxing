@@ -53,37 +53,34 @@ fn testDecode() {
     );
 }
 
+/// Asserts the format information that the masked bits decode to, and its bit errors.
+fn assert_decodes_with_errors(masked_format_info1: u32, masked_format_info2: u32, errors: u32) {
+    let decoded =
+        FormatInformation::decodeFormatInformation(masked_format_info1, masked_format_info2)
+            .expect("return");
+    assert_eq!(0x07, decoded.getDataMask());
+    assert_eq!(ErrorCorrectionLevel::Q, decoded.getErrorCorrectionLevel());
+    assert_eq!(errors, decoded.hammingDistance);
+}
+
 #[test]
 fn testDecodeWithBitDifference() {
-    let expected = FormatInformation::decodeFormatInformation(
-        MASKED_TEST_FORMAT_INFO,
-        MASKED_TEST_FORMAT_INFO,
-    )
-    .unwrap();
+    assert_decodes_with_errors(MASKED_TEST_FORMAT_INFO, MASKED_TEST_FORMAT_INFO, 0);
     // 1,2,3,4 bits difference
-    assert_eq!(
-        expected,
-        FormatInformation::decodeFormatInformation(
-            MASKED_TEST_FORMAT_INFO ^ 0x01,
-            MASKED_TEST_FORMAT_INFO ^ 0x01
-        )
-        .expect("return")
+    assert_decodes_with_errors(
+        MASKED_TEST_FORMAT_INFO ^ 0x01,
+        MASKED_TEST_FORMAT_INFO ^ 0x01,
+        1,
     );
-    assert_eq!(
-        expected,
-        FormatInformation::decodeFormatInformation(
-            MASKED_TEST_FORMAT_INFO ^ 0x03,
-            MASKED_TEST_FORMAT_INFO ^ 0x03
-        )
-        .expect("return")
+    assert_decodes_with_errors(
+        MASKED_TEST_FORMAT_INFO ^ 0x03,
+        MASKED_TEST_FORMAT_INFO ^ 0x03,
+        2,
     );
-    assert_eq!(
-        expected,
-        FormatInformation::decodeFormatInformation(
-            MASKED_TEST_FORMAT_INFO ^ 0x07,
-            MASKED_TEST_FORMAT_INFO ^ 0x07
-        )
-        .expect("return")
+    assert_decodes_with_errors(
+        MASKED_TEST_FORMAT_INFO ^ 0x07,
+        MASKED_TEST_FORMAT_INFO ^ 0x07,
+        3,
     );
     assert!(
         FormatInformation::decodeFormatInformation(
@@ -96,17 +93,9 @@ fn testDecodeWithBitDifference() {
 
 #[test]
 fn testDecodeWithMisread() {
-    let expected = FormatInformation::decodeFormatInformation(
-        MASKED_TEST_FORMAT_INFO,
-        MASKED_TEST_FORMAT_INFO,
-    )
-    .unwrap();
-    assert_eq!(
-        expected,
-        FormatInformation::decodeFormatInformation(
-            MASKED_TEST_FORMAT_INFO ^ 0x03,
-            MASKED_TEST_FORMAT_INFO ^ 0x0F
-        )
-        .unwrap()
+    assert_decodes_with_errors(
+        MASKED_TEST_FORMAT_INFO ^ 0x03,
+        MASKED_TEST_FORMAT_INFO ^ 0x0F,
+        2,
     );
 }

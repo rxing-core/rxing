@@ -96,13 +96,13 @@ impl Default for FormatInformation {
 }
 
 impl FormatInformation {
-    fn new(format_info: u8) -> Result<Self> {
+    fn new(format_info: u8, hamming_distance: u32) -> Result<Self> {
         // Bits 3,4
         let errorCorrectionLevel = ErrorCorrectionLevel::forBits((format_info >> 3) & 0x03)?;
         // Bottom 3 bits
         let dataMask = format_info & 0x07;
         Ok(Self {
-            hammingDistance: 255,
+            hammingDistance: hamming_distance,
             microVersion: 0,
             error_correction_level: errorCorrectionLevel,
             data_mask: dataMask,
@@ -153,7 +153,7 @@ impl FormatInformation {
             let targetInfo = decodeInfo[0];
             if targetInfo == masked_format_info1 || targetInfo == masked_format_info2 {
                 // Found an exact match
-                return FormatInformation::new(decodeInfo[1] as u8).ok();
+                return FormatInformation::new(decodeInfo[1] as u8, 0).ok();
             }
             let mut bits_difference = Self::numBitsDiffering(masked_format_info1, targetInfo);
             if bits_difference < best_difference {
@@ -172,7 +172,7 @@ impl FormatInformation {
         // Hamming distance of the 32 masked codes is 7, by construction, so <= 3 bits
         // differing means we found a match
         if best_difference <= 3 {
-            return FormatInformation::new(best_format_info).ok();
+            return FormatInformation::new(best_format_info, best_difference).ok();
         }
         None
     }

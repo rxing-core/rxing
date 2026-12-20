@@ -20,6 +20,7 @@ use crate::common::{
 };
 
 use super::{BitMatrixParser, DataBlock, decoded_bit_stream_parser};
+use crate::ErrorCorrectionBlock;
 
 /**
  * <p>The main class which implements Data Matrix Code decoding -- as opposed to locating and extracting
@@ -119,6 +120,7 @@ impl Decoder {
         let mut resultBytes = vec![0u8; totalBytes as usize];
 
         let dataBlocksCount = dataBlocks.len();
+        let mut blocks = Vec::with_capacity(dataBlocksCount);
         // Error-correct and copy data blocks together into a stream of bytes
         for j in 0..dataBlocksCount {
             // for (int j = 0; j < dataBlocksCount; j++) {
@@ -128,9 +130,12 @@ impl Decoder {
             let errors_corrected = self.correctErrors(&mut codewordBytes, numDataCodewords as u32);
             if errors_corrected.is_err() && !fix259 {
                 return self.perform_decode(bits, true, is_flipped);
-            } else if errors_corrected.is_err() {
-                return Err(errors_corrected.err().unwrap());
             }
+            blocks.push(ErrorCorrectionBlock {
+                data_codewords: numDataCodewords,
+                error_correction_codewords: codewordBytes.len() - numDataCodewords,
+                errors_corrected: errors_corrected?,
+            });
             for i in 0..numDataCodewords {
                 // for (int i = 0; i < numDataCodewords; i++) {
                 // De-interlace data blocks.
@@ -139,7 +144,10 @@ impl Decoder {
         }
 
         // Decode the contents of that stream of bytes
-        decoded_bit_stream_parser::decode(&resultBytes, is_flipped)
+        let mut result = decoded_bit_stream_parser::decode(&resultBytes, is_flipped)?;
+        result.setErrorsCorrected(blocks.iter().map(|block| block.errors_corrected).sum());
+        result.setErrorCorrectionBlocks(blocks);
+        Ok(result)
     }
 
     /**
@@ -148,9 +156,10 @@ impl Decoder {
      *
      * @param codewordBytes data and error correction codewords
      * @param numDataCodewords number of codewords that are data bytes
+     * @return the number of errors corrected
      * @throws ChecksumException if error correction fails
      */
-    fn correctErrors(&self, codewordBytes: &mut [u8], numDataCodewords: u32) -> Result<()> {
+    fn correctErrors(&self, codewordBytes: &mut [u8], numDataCodewords: u32) -> Result<usize> {
         let _numCodewords = codewordBytes.len();
         // First read into an array of ints
         // let codewordsInts = vec![0;numCodewords];
@@ -161,7 +170,7 @@ impl Decoder {
         let mut codewordsInts: Vec<i32> = codewordBytes.iter().map(|x| *x as i32).collect();
 
         //try {
-        self.0.decode(
+        let errorsCorrected = self.0.decode(
             &mut codewordsInts,
             codewordBytes.len() as i32 - numDataCodewords as i32,
         )?;
@@ -175,7 +184,7 @@ impl Decoder {
             codewordBytes[i] = codewordsInts[i] as u8;
         }
         // codewordsInts.into_iter().take(numDataCodewords as usize).map(|x| x as u8).collect::<Vec<u8>>()
-        Ok(())
+        Ok(errorsCorrected)
     }
 }
 

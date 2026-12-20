@@ -65,6 +65,28 @@ pub enum RXingResultMetadataType {
     ERROR_CORRECTION_LEVEL,
 
     /**
+     * The number of errors corrected. If applicable, maps to a usize.
+     */
+    ERRORS_CORRECTED,
+
+    /**
+     * The number of erasures corrected. If applicable, maps to a usize.
+     */
+    ERASURES_CORRECTED,
+
+    /**
+     * The error correction blocks of the symbol, in order, and the errors corrected in each.
+     * Maps to a list of {@link ErrorCorrectionBlock}.
+     */
+    ERROR_CORRECTION_BLOCKS,
+
+    /**
+     * The number of bits that differ between the format information read from the symbol
+     * and the nearest valid format information. Maps to a u32.
+     */
+    FORMAT_INFORMATION_ERRORS,
+
+    /**
      * For some periodicals, indicates the issue number as an {@link Integer}.
      */
     ISSUE_NUMBER,
@@ -139,6 +161,16 @@ impl From<String> for RXingResultMetadataType {
             "ERROR_CORRECTION_LEVEL" | "ERRORCORRECTIONLEVEL" | "ECLEVEL" => {
                 RXingResultMetadataType::ERROR_CORRECTION_LEVEL
             }
+            "ERRORS_CORRECTED" | "ERRORSCORRECTED" => RXingResultMetadataType::ERRORS_CORRECTED,
+            "ERASURES_CORRECTED" | "ERASURESCORRECTED" => {
+                RXingResultMetadataType::ERASURES_CORRECTED
+            }
+            "ERROR_CORRECTION_BLOCKS" | "ERRORCORRECTIONBLOCKS" => {
+                RXingResultMetadataType::ERROR_CORRECTION_BLOCKS
+            }
+            "FORMAT_INFORMATION_ERRORS" | "FORMATINFORMATIONERRORS" => {
+                RXingResultMetadataType::FORMAT_INFORMATION_ERRORS
+            }
             "ISSUE_NUMBER" | "ISSUENUMBER" => RXingResultMetadataType::ISSUE_NUMBER,
             "SUGGESTED_PRICE" | "SUGGESTEDPRICE" => RXingResultMetadataType::SUGGESTED_PRICE,
             "POSSIBLE_COUNTRY" | "POSSIBLECOUNTRY" => RXingResultMetadataType::POSSIBLE_COUNTRY,
@@ -201,6 +233,14 @@ pub enum RXingResultMetadataValue {
      */
     ErrorCorrectionLevel(String),
 
+    ErrorsCorrected(usize),
+
+    ErasuresCorrected(usize),
+
+    ErrorCorrectionBlocks(Vec<ErrorCorrectionBlock>),
+
+    FormatInformationErrors(u32),
+
     /**
      * For some periodicals, indicates the issue number as an {@link Integer}.
      */
@@ -259,4 +299,13 @@ pub enum RXingResultMetadataValue {
     FilteredResolution((usize, usize)),
 
     ReaderInit(bool),
+}
+
+/// One Reed-Solomon error correction block of a symbol.
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub struct ErrorCorrectionBlock {
+    pub data_codewords: usize,
+    pub error_correction_codewords: usize,
+    pub errors_corrected: usize,
 }

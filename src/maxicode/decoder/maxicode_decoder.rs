@@ -17,7 +17,7 @@
 use once_cell::sync::Lazy;
 
 use crate::{
-    DecodeHints, Exceptions,
+    DecodeHints, ErrorCorrectionBlock, Exceptions,
     common::{
         BitMatrix, DecoderRXingResult, Result,
         reedsolomon::{PredefinedGenericGF, ReedSolomonDecoder},
@@ -48,18 +48,18 @@ pub fn decode_with_hints(bits: &BitMatrix, _hints: &DecodeHints) -> Result<Decod
     let parser = BitMatrixParser::new(bits);
     let mut codewords = parser.readCodewords();
 
-    correctErrors(&mut codewords, 0, 10, 10, ALL)?;
+    let mut blocks = vec![correctErrors(&mut codewords, 0, 10, 10, ALL)?];
     let mode = codewords[0] & 0x0F;
     let mut datawords;
     match mode {
         2..=4 => {
-            correctErrors(&mut codewords, 20, 84, 40, EVEN)?;
-            correctErrors(&mut codewords, 20, 84, 40, ODD)?;
+            blocks.push(correctErrors(&mut codewords, 20, 84, 40, EVEN)?);
+            blocks.push(correctErrors(&mut codewords, 20, 84, 40, ODD)?);
             datawords = vec![0u8; 94];
         }
         5 => {
-            correctErrors(&mut codewords, 20, 68, 56, EVEN)?;
-            correctErrors(&mut codewords, 20, 68, 56, ODD)?;
+            blocks.push(correctErrors(&mut codewords, 20, 68, 56, EVEN)?);
+            blocks.push(correctErrors(&mut codewords, 20, 68, 56, ODD)?);
             datawords = vec![0u8; 78];
         }
         _ => return Err(Exceptions::NOT_FOUND),
@@ -71,7 +71,10 @@ pub fn decode_with_hints(bits: &BitMatrix, _hints: &DecodeHints) -> Result<Decod
     datawords[10..datawords_len].clone_from_slice(&codewords[20..datawords_len + 10]);
     // System.arraycopy(codewords, 20, datawords, 10, datawords.length - 10);
 
-    decoded_bit_stream_parser::decode(&datawords, mode)
+    let mut result = decoded_bit_stream_parser::decode(&datawords, mode)?;
+    result.setErrorsCorrected(blocks.iter().map(|block| block.errors_corrected).sum());
+    result.setErrorCorrectionBlocks(blocks);
+    Ok(result)
 }
 
 fn correctErrors(
@@ -80,7 +83,7 @@ fn correctErrors(
     dataCodewords: u32,
     ecCodewords: u32,
     mode: u32,
-) -> Result<()> {
+) -> Result<ErrorCorrectionBlock> {
     let codewords = dataCodewords + ecCodewords;
 
     // in EVEN or ODD mode only half the codewords
@@ -94,7 +97,7 @@ fn correctErrors(
         }
     }
 
-    RS_DECODER.decode(&mut codewordsInts, (ecCodewords / divisor) as i32)?;
+    let errorsCorrected = RS_DECODER.decode(&mut codewordsInts, (ecCodewords / divisor) as i32)?;
 
     // Copy back into array of bytes -- only need to worry about the bytes that were data
     // We don't care about errors in the error-correction codewords
@@ -104,5 +107,9 @@ fn correctErrors(
             codewordBytes[(i + start) as usize] = codewordsInts[(i / divisor) as usize] as u8;
         }
     }
-    Ok(())
+    Ok(ErrorCorrectionBlock {
+        data_codewords: (dataCodewords / divisor) as usize,
+        error_correction_codewords: (ecCodewords / divisor) as usize,
+        errors_corrected: errorsCorrected,
+    })
 }

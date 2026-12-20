@@ -137,6 +137,7 @@ impl AztecReader {
                 RXingResultMetadataValue::ErrorCorrectionLevel(ecLevel.to_owned()),
             );
         }
+        result.putErrorCorrectionMetadata(&decoderRXingResult);
         if reader_init {
             result.putMetadata(
                 RXingResultMetadataType::READER_INIT,

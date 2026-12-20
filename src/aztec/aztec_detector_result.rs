@@ -21,7 +21,7 @@
 // import com.google.zxing.common.DetectorRXingResult;
 
 use crate::{
-    Point,
+    ErrorCorrectionBlock, Point,
     common::{BitMatrix, DetectorRXingResult},
 };
 
@@ -38,6 +38,7 @@ pub struct AztecDetectorRXingResult {
     nbDatablocks: u32,
     nbLayers: u32,
     reader_init: bool,
+    mode_message_block: Option<ErrorCorrectionBlock>,
 }
 
 impl DetectorRXingResult for AztecDetectorRXingResult {
@@ -66,7 +67,18 @@ impl AztecDetectorRXingResult {
             nbDatablocks,
             nbLayers,
             reader_init,
+            mode_message_block: None,
         }
+    }
+
+    pub const fn with_mode_message_block(mut self, block: Option<ErrorCorrectionBlock>) -> Self {
+        self.mode_message_block = block;
+        self
+    }
+
+    /// The Reed-Solomon block of the mode message, if the detector read one.
+    pub const fn getModeMessageBlock(&self) -> Option<ErrorCorrectionBlock> {
+        self.mode_message_block
     }
 
     pub const fn getNbLayers(&self) -> u32 {

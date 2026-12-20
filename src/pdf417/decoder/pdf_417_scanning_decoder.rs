@@ -17,7 +17,7 @@
 use std::sync::Arc;
 
 use crate::{
-    Exceptions, Point,
+    ErrorCorrectionBlock, Exceptions, Point,
     common::{BitMatrix, DecoderRXingResult, Result},
     pdf417::pdf_417_common,
 };
@@ -856,6 +856,11 @@ fn decodeCodewords(
         decoded_bit_stream_parser::decode(codewords, &ecLevel.to_string())?;
     decoderRXingResult.setErrorsCorrected(correctedErrorsCount);
     decoderRXingResult.setErasures(erasures.len());
+    decoderRXingResult.setErrorCorrectionBlocks(vec![ErrorCorrectionBlock {
+        data_codewords: codewords.len() - numECCodewords as usize,
+        error_correction_codewords: numECCodewords as usize,
+        errors_corrected: correctedErrorsCount,
+    }]);
 
     Ok(decoderRXingResult)
 }

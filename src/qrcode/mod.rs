@@ -21,4 +21,8 @@ pub mod cpp_port;
 #[cfg(all(feature = "image", feature = "encoders", feature = "decoders"))]
 mod QRCodeWriterTestCase;
 
+#[cfg(test)]
+#[cfg(all(feature = "encoders", feature = "decoders"))]
+mod ErrorCorrectionMetadataTestCase;
+
 pub mod common;

@@ -15,7 +15,7 @@
  */
 
 use crate::{
-    Point,
+    ErrorCorrectionBlock, Point,
     common::{
         BitMatrix, DefaultGridSampler, GridSampler, Quadrilateral, Result,
         detector::WhiteRectangleDetector,
@@ -52,6 +52,7 @@ pub struct Detector<'a> {
     nb_center_layers: u32,
     shift: u32,
     reader_init: bool,
+    mode_message_block: Option<ErrorCorrectionBlock>,
 }
 
 impl<'a> Detector<'_> {
@@ -64,6 +65,7 @@ impl<'a> Detector<'_> {
             nb_center_layers: 0,
             shift: 0,
             reader_init: false,
+            mode_message_block: None,
         }
     }
 
@@ -163,7 +165,8 @@ impl<'a> Detector<'_> {
             self.nb_data_blocks,
             self.nb_layers,
             self.reader_init,
-        ))
+        )
+        .with_mode_message_block(self.mode_message_block))
     }
 
     /**
@@ -213,7 +216,9 @@ impl<'a> Detector<'_> {
 
         // Corrects parameter data using RS.  Returns just the data portion
         // without the error correction.
-        let mut corrected_data = Self::get_corrected_parameter_data(parameter_data, self.compact)?;
+        let (mut corrected_data, mode_message_block) =
+            Self::get_corrected_parameter_data(parameter_data, self.compact)?;
+        self.mode_message_block = Some(mode_message_block);
 
         // Reader initialization symbols set the top bit of the data-block field. A real
         // data-block count can never reach that bit for these sizes (a 1-layer compact
@@ -280,9 +285,13 @@ impl<'a> Detector<'_> {
      *
      * @param parameterData parameter bits
      * @param compact true if this is a compact Aztec code
+     * @return the parameter data and its error correction block
      * @throws NotFoundException if the array contains too many errors
      */
-    fn get_corrected_parameter_data(parameterData: u64, compact: bool) -> Result<u32> {
+    fn get_corrected_parameter_data(
+        parameterData: u64,
+        compact: bool,
+    ) -> Result<(u32, ErrorCorrectionBlock)> {
         let mut parameter_data = parameterData;
 
         let num_codewords: i32;
@@ -305,14 +314,21 @@ impl<'a> Detector<'_> {
         }
         let field = reedsolomon::PredefinedGenericGF::AztecParam.into();
         let rs_decoder = ReedSolomonDecoder::new(field);
-        rs_decoder.decode(&mut parameterWords, num_eccodewords)?;
+        let errors_corrected = rs_decoder.decode(&mut parameterWords, num_eccodewords)?;
         // Toss the error correction.  Just return the data as an integer
         let mut result: u32 = 0;
         for i in 0..num_data_codewords {
             // for (int i = 0; i < numDataCodewords; i++) {
             result = (result << 4) + parameterWords[i as usize] as u32;
         }
-        Ok(result)
+        Ok((
+            result,
+            ErrorCorrectionBlock {
+                data_codewords: num_data_codewords as usize,
+                error_correction_codewords: num_eccodewords as usize,
+                errors_corrected,
+            },
+        ))
     }
 
     /**

@@ -87,6 +87,7 @@ impl MultipleBarcodeReader for QRCodeMultiReader {
                     RXingResultMetadataType::ERROR_CORRECTION_LEVEL,
                     RXingResultMetadataValue::ErrorCorrectionLevel(ecLevel.to_owned()),
                 );
+                result.putErrorCorrectionMetadata(&decoderRXingResult);
                 // }
                 if decoderRXingResult.hasStructuredAppend() {
                     result.putMetadata(

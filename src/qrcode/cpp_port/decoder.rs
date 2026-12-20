@@ -4,7 +4,6 @@
 */
 // SPDX-License-Identifier: Apache-2.0
 
-use crate::Exceptions;
 use crate::common::cpp_essentials::{DecoderResult, StructuredAppendInfo};
 use crate::common::reedsolomon::{PredefinedGenericGF, ReedSolomonDecoder};
 use crate::common::{
@@ -15,6 +14,7 @@ use crate::qrcode::cpp_port::bitmatrix_parser::{
     ReadCodewords, ReadFormatInformation, ReadVersion,
 };
 use crate::qrcode::decoder::DataBlock;
+use crate::{ErrorCorrectionBlock, Exceptions};
 
 /**
 * <p>Given data and error-correction codewords received, possibly corrupted by errors, attempts to
@@ -22,15 +22,13 @@ use crate::qrcode::decoder::DataBlock;
 *
 * @param codewordBytes data and error correction codewords
 * @param numDataCodewords number of codewords that are data bytes
-* @return false if error correction fails
+* @return the number of errors corrected
 */
-pub fn CorrectErrors(codewordBytes: &mut [u8], numDataCodewords: u32) -> Result<bool> {
+pub fn CorrectErrors(codewordBytes: &mut [u8], numDataCodewords: u32) -> Result<usize> {
     let numECCodewords = ((codewordBytes.len() as u32) - numDataCodewords) as i32;
     let rs = ReedSolomonDecoder::new(PredefinedGenericGF::QrCodeField256.into());
 
-    rs.decode(codewordBytes, numECCodewords)?;
-
-    Ok(true)
+    rs.decode(codewordBytes, numECCodewords)
 }
 
 /**
@@ -406,14 +404,17 @@ pub fn Decode(bits: &BitMatrix) -> Result<DecoderResult<bool>> {
 
     // Error-correct and copy data blocks together into a stream of bytes
     let mut codewordBytes: Vec<u8> = Vec::new();
+    let mut blocks = Vec::with_capacity(dataBlocks.len());
     for dataBlock in dataBlocks.iter() {
         codewordBytes.clear();
         codewordBytes.extend_from_slice(dataBlock.getCodewords());
         let numDataCodewords = dataBlock.getNumDataCodewords() as usize;
 
-        if !CorrectErrors(&mut codewordBytes, numDataCodewords as u32)? {
-            return Err(Exceptions::CHECKSUM);
-        }
+        blocks.push(ErrorCorrectionBlock {
+            data_codewords: numDataCodewords,
+            error_correction_codewords: codewordBytes.len() - numDataCodewords,
+            errors_corrected: CorrectErrors(&mut codewordBytes, numDataCodewords as u32)?,
+        });
 
         // resultIterator = std::copy_n(codewordBytes.begin(), numDataCodewords, resultIterator);
         resultBytes[resultIterator..(resultIterator + numDataCodewords)]
@@ -424,7 +425,10 @@ pub fn Decode(bits: &BitMatrix) -> Result<DecoderResult<bool>> {
     // Decode the contents of that stream of bytes
     Ok(
         DecodeBitStream(&resultBytes, version, formatInfo.error_correction_level)?
-            .withIsMirrored(formatInfo.isMirrored),
+            .withIsMirrored(formatInfo.isMirrored)
+            .withErrorsCorrected(blocks.iter().map(|block| block.errors_corrected).sum())
+            .withErrorCorrectionBlocks(blocks)
+            .withFormatInformationErrors(formatInfo.hammingDistance),
     )
 }
 

@@ -226,6 +226,7 @@ impl DataMatrixReader {
                 RXingResultMetadataValue::ErrorCorrectionLevel(ecLevel.to_string()),
             );
         }
+        result.putErrorCorrectionMetadata(&decoderRXingResult);
         let other_meta = decoderRXingResult.getOther();
         if let Some(other) = other_meta
             && let Some(dcr) = other.downcast_ref::<String>()

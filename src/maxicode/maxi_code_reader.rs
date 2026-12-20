@@ -153,6 +153,7 @@ impl MaxiCodeReader {
                 crate::RXingResultMetadataValue::ErrorCorrectionLevel(ecLevel.to_owned()),
             );
         }
+        result.putErrorCorrectionMetadata(&decoderRXingResult);
 
         if let Some(rot) = rotation
             && rot > 0.0

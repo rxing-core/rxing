@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use crate::{Exceptions, common::ECIStringBuilder};
+use crate::{ErrorCorrectionBlock, Exceptions, common::ECIStringBuilder};
 
 use super::StructuredAppendInfo;
 
@@ -16,6 +16,9 @@ where
     structuredAppend: StructuredAppendInfo,
     isMirrored: bool, // = false;
     readerInit: bool, // = false;
+    errorsCorrected: usize,
+    errorCorrectionBlocks: Vec<ErrorCorrectionBlock>,
+    formatInformationErrors: Option<u32>,
     //Error _error;
     //std::shared_ptr<CustomData> _extra;
     error: Option<Exceptions>,
@@ -35,6 +38,9 @@ where
             structuredAppend: Default::default(),
             isMirrored: false,
             readerInit: false,
+            errorsCorrected: 0,
+            errorCorrectionBlocks: Vec::new(),
+            formatInformationErrors: None,
             error: None,
             extra: Default::default(),
         }
@@ -132,6 +138,33 @@ where
     }
     pub fn withReaderInit(mut self, reader_init: bool) -> DecoderResult<T> {
         self.setReaderInit(reader_init);
+        self
+    }
+
+    pub fn errorsCorrected(&self) -> usize {
+        self.errorsCorrected
+    }
+    pub fn withErrorsCorrected(mut self, errors_corrected: usize) -> DecoderResult<T> {
+        self.errorsCorrected = errors_corrected;
+        self
+    }
+
+    pub fn errorCorrectionBlocks(&self) -> &[ErrorCorrectionBlock] {
+        &self.errorCorrectionBlocks
+    }
+    pub fn withErrorCorrectionBlocks(
+        mut self,
+        blocks: Vec<ErrorCorrectionBlock>,
+    ) -> DecoderResult<T> {
+        self.errorCorrectionBlocks = blocks;
+        self
+    }
+
+    pub fn formatInformationErrors(&self) -> Option<u32> {
+        self.formatInformationErrors
+    }
+    pub fn withFormatInformationErrors(mut self, errors: u32) -> DecoderResult<T> {
+        self.formatInformationErrors = Some(errors);
         self
     }
 

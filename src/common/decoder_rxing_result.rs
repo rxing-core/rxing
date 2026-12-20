@@ -20,6 +20,8 @@
 
 use std::{any::Any, sync::Arc};
 
+use crate::ErrorCorrectionBlock;
+
 /**
  * <p>Encapsulates the result of decoding a matrix of bits. This typically
  * applies to 2D barcode formats. For now it contains the raw bytes obtained,
@@ -35,6 +37,8 @@ pub struct DecoderRXingResult {
     ecLevel: String,
     errorsCorrected: usize,
     erasures: usize,
+    errorCorrectionBlocks: Vec<ErrorCorrectionBlock>,
+    formatInformationErrors: Option<u32>,
     other: Option<Arc<dyn Any + Send + Sync>>,
     structuredAppendParity: i32,
     structuredAppendSequenceNumber: i32,
@@ -125,6 +129,8 @@ impl DecoderRXingResult {
             ecLevel,
             errorsCorrected: 0,
             erasures: 0,
+            errorCorrectionBlocks: Vec::new(),
+            formatInformationErrors: None,
             other: None,
             structuredAppendParity: saParity,
             structuredAppendSequenceNumber: saSequence,
@@ -198,6 +204,28 @@ impl DecoderRXingResult {
 
     pub const fn setErasures(&mut self, erasures: usize) {
         self.erasures = erasures
+    }
+
+    /**
+     * @return the error correction blocks and the errors corrected in each, empty if not applicable
+     */
+    pub fn getErrorCorrectionBlocks(&self) -> &[ErrorCorrectionBlock] {
+        &self.errorCorrectionBlocks
+    }
+
+    pub fn setErrorCorrectionBlocks(&mut self, blocks: Vec<ErrorCorrectionBlock>) {
+        self.errorCorrectionBlocks = blocks;
+    }
+
+    /**
+     * @return bits that differ from the nearest valid format information, or None if not applicable
+     */
+    pub const fn getFormatInformationErrors(&self) -> Option<u32> {
+        self.formatInformationErrors
+    }
+
+    pub const fn setFormatInformationErrors(&mut self, errors: Option<u32>) {
+        self.formatInformationErrors = errors;
     }
 
     /**

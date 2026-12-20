@@ -18,7 +18,7 @@ use std::{collections::HashMap, fmt};
 
 use crate::{
     BarcodeFormat, MetadataDictionary, Point, RXingResultMetadataType, RXingResultMetadataValue,
-    common::cpp_essentials::DecoderResult,
+    common::{DecoderRXingResult, cpp_essentials::DecoderResult},
 };
 
 pub type RXingResultMetaDataDictionary = HashMap<RXingResultMetadataType, RXingResultMetadataValue>;
@@ -159,6 +159,24 @@ impl RXingResult {
             RXingResultMetadataType::SYMBOLOGY_IDENTIFIER,
             RXingResultMetadataValue::SymbologyIdentifier(res.symbologyIdentifier()),
         );
+        meta_data.insert(
+            RXingResultMetadataType::ERRORS_CORRECTED,
+            RXingResultMetadataValue::ErrorsCorrected(res.errorsCorrected()),
+        );
+        if !res.errorCorrectionBlocks().is_empty() {
+            meta_data.insert(
+                RXingResultMetadataType::ERROR_CORRECTION_BLOCKS,
+                RXingResultMetadataValue::ErrorCorrectionBlocks(
+                    res.errorCorrectionBlocks().to_vec(),
+                ),
+            );
+        }
+        if let Some(errors) = res.formatInformationErrors() {
+            meta_data.insert(
+                RXingResultMetadataType::FORMAT_INFORMATION_ERRORS,
+                RXingResultMetadataValue::FormatInformationErrors(errors),
+            );
+        }
 
         new_res.putAllMetadata(meta_data);
 
@@ -232,6 +250,28 @@ impl RXingResult {
         value: RXingResultMetadataValue,
     ) {
         self.resultMetadata.insert(md_type, value);
+    }
+
+    /// Puts the error correction measurements of a decoder result.
+    pub(crate) fn putErrorCorrectionMetadata(&mut self, decoderRXingResult: &DecoderRXingResult) {
+        self.putMetadata(
+            RXingResultMetadataType::ERRORS_CORRECTED,
+            RXingResultMetadataValue::ErrorsCorrected(decoderRXingResult.getErrorsCorrected()),
+        );
+        if !decoderRXingResult.getErrorCorrectionBlocks().is_empty() {
+            self.putMetadata(
+                RXingResultMetadataType::ERROR_CORRECTION_BLOCKS,
+                RXingResultMetadataValue::ErrorCorrectionBlocks(
+                    decoderRXingResult.getErrorCorrectionBlocks().to_vec(),
+                ),
+            );
+        }
+        if let Some(errors) = decoderRXingResult.getFormatInformationErrors() {
+            self.putMetadata(
+                RXingResultMetadataType::FORMAT_INFORMATION_ERRORS,
+                RXingResultMetadataValue::FormatInformationErrors(errors),
+            );
+        }
     }
 
     pub fn putAllMetadata(&mut self, metadata: RXingResultMetaDataDictionary) {

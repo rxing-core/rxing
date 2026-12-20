@@ -124,6 +124,11 @@ impl PDF417Reader {
                     decoderRXingResult.getECLevel().to_owned(),
                 ),
             );
+            result.putErrorCorrectionMetadata(&decoderRXingResult);
+            result.putMetadata(
+                RXingResultMetadataType::ERASURES_CORRECTED,
+                RXingResultMetadataValue::ErasuresCorrected(decoderRXingResult.getErasures()),
+            );
 
             if let Some(pdf417RXingResultMetadata) = decoderRXingResult.getOther()
                 && pdf417RXingResultMetadata.is::<PDF417RXingResultMetadata>()
