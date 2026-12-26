@@ -106,7 +106,7 @@ fn get_encoded_data(corrected_bits: &[bool]) -> Result<String> {
 
     // Final decoded string result
     // (correctedBits-5) / 4 is an upper bound on the size (all-digit result)
-    let mut result = String::with_capacity((corrected_bits.len() - 5) / 4);
+    let mut result = String::with_capacity(corrected_bits.len().saturating_sub(5) / 4);
 
     // Intermediary buffer of decoded bytes, which is decoded into a string and flushed
     // when character encoding changes (ECI) or input ends.

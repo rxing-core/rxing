@@ -369,7 +369,7 @@ fn decodeC40Segment(
             return Ok(());
         }
 
-        parseTwoBytes(firstByte, bits.readBits(8)?, &mut cValues);
+        parseTwoBytes(firstByte, bits.readBits(8)?, &mut cValues)?;
 
         for cValue in cValues {
             // for i in 0..3 {
@@ -477,7 +477,7 @@ fn decodeTextSegment(
             return Ok(());
         }
 
-        parseTwoBytes(firstByte, bits.readBits(8)?, &mut cValues);
+        parseTwoBytes(firstByte, bits.readBits(8)?, &mut cValues)?;
 
         for cValue in cValues {
             // for (int i = 0; i < 3; i++) {
@@ -583,7 +583,7 @@ fn decodeAnsiX12Segment(bits: &mut BitSource, result: &mut ECIStringBuilder) -> 
             return Ok(());
         }
 
-        parseTwoBytes(firstByte, bits.readBits(8)?, &mut cValues);
+        parseTwoBytes(firstByte, bits.readBits(8)?, &mut cValues)?;
 
         for cValue in cValues {
             // for (int i = 0; i < 3; i++) {
@@ -634,14 +634,18 @@ fn decodeAnsiX12Segment(bits: &mut BitSource, result: &mut ECIStringBuilder) -> 
     Ok(())
 }
 
-fn parseTwoBytes(firstByte: u32, secondByte: u32, result: &mut [u32]) {
-    let mut fullBitValue = (firstByte << 8) + secondByte - 1;
+fn parseTwoBytes(firstByte: u32, secondByte: u32, result: &mut [u32]) -> Result<()> {
+    // The three values are written plus one, so two codewords of 0 hold none.
+    let mut fullBitValue = ((firstByte << 8) + secondByte)
+        .checked_sub(1)
+        .ok_or(Exceptions::FORMAT)?;
     let mut temp = fullBitValue / 1600;
     result[0] = temp;
     fullBitValue -= temp * 1600;
     temp = fullBitValue / 40;
     result[1] = temp;
     result[2] = fullBitValue - temp * 40;
+    Ok(())
 }
 
 /**
@@ -735,7 +739,11 @@ fn decodeBase256Segment(
  * Returns whether the ECI can be processed: ECIs 0 to 899 are character sets (AIM ECI Part 1).
  */
 fn decodeECISegment(bits: &mut BitSource, result: &mut ECIStringBuilder) -> Result<bool> {
+    // The codewords of an ECI are written plus one: 0 is none of them.
     let firstByte = bits.readBits(8)?;
+    if firstByte == 0 {
+        return Err(Exceptions::FORMAT);
+    }
     if firstByte <= 127 {
         result.append_eci(Eci::from(firstByte - 1));
         return Ok(true);
@@ -748,6 +756,9 @@ fn decodeECISegment(bits: &mut BitSource, result: &mut ECIStringBuilder) -> Resu
     }
 
     let thirdByte = bits.readBits(8)?;
+    if secondByte == 0 {
+        return Err(Exceptions::FORMAT);
+    }
 
     result.append_eci(Eci::from(
         (firstByte - 192) * 64516 + 16383 + (secondByte - 1) * 254 + thirdByte - 1,
@@ -888,6 +899,18 @@ mod tests {
             assert_eq!("A", result.getText());
             assert_eq!(1, result.getSymbologyModifier());
             assert_eq!("UnknownECI", result.getContentType());
+        }
+    }
+
+    #[test]
+    fn testZeroCodewordsAreAFormatError() {
+        // C40, ANSI X12 and Text (latches 230, 238 and 239), then a pair of zeros
+        for latch in [230, 238, 239] {
+            assert!(decoded_bit_stream_parser::decode(&[latch, 0, 0, 66, 129], false).is_err());
+        }
+        // An ECI whose first codeword is 0, or the second one of three
+        for codewords in [[241, 0, 66, 129, 129], [241, 192, 0, 1, 66]] {
+            assert!(decoded_bit_stream_parser::decode(&codewords, false).is_err());
         }
     }
 }

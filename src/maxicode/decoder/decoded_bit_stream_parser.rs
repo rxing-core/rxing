@@ -152,7 +152,7 @@ pub fn decode(bytes: &[u8], mode: u8) -> Result<DecoderRXingResult> {
             // let service = threeDigits.format(getServiceClass(bytes));
             let country = format!("{:0>3}", getCountry(bytes)); //threeDigits.format(getCountry(bytes));
             let service = format!("{:0>3}", getServiceClass(bytes));
-            result.push_str(&getMessage(bytes, 10, 84));
+            result.push_str(&getMessage(bytes, 10, 84)?);
             if result.starts_with(&format!("[)>{}{}{}", RS, "01", GS)) {
                 result.insert_str(9, &format!("{postcode}{GS}{country}{GS}{service}{GS}"));
             } else {
@@ -160,10 +160,10 @@ pub fn decode(bytes: &[u8], mode: u8) -> Result<DecoderRXingResult> {
             }
         }
         4 => {
-            result.push_str(&getMessage(bytes, 1, 93));
+            result.push_str(&getMessage(bytes, 1, 93)?);
         }
         5 => {
-            result.push_str(&getMessage(bytes, 1, 77));
+            result.push_str(&getMessage(bytes, 1, 77)?);
         }
         _ => {}
     }
@@ -221,7 +221,7 @@ fn getPostCode3(bytes: &[u8]) -> String {
     sb
 }
 
-fn getMessage(bytes: &[u8], start: u32, len: u32) -> String {
+fn getMessage(bytes: &[u8], start: u32, len: u32) -> Result<String> {
     let mut sb = String::new();
     let mut shift = -1;
     let mut set = 0;
@@ -259,16 +259,15 @@ fn getMessage(bytes: &[u8], start: u32, len: u32) -> String {
             }
             NS => {
                 // let nsval = (bytes[++i] << 24) + (bytes[++i] << 18) + (bytes[++i] << 12) + (bytes[++i] << 6) + bytes[++i];
-                i += 1;
-                let mut nsval = (bytes[i as usize] as u32) << 24;
-                i += 1;
-                nsval += (bytes[i as usize] as u32) << 18;
-                i += 1;
-                nsval += (bytes[i as usize] as u32) << 12;
-                i += 1;
-                nsval += (bytes[i as usize] as u32) << 6;
-                i += 1;
-                nsval += bytes[i as usize] as u32;
+                // The five codewords of the number are part of the message.
+                if i + 5 >= start + len {
+                    return Err(Exceptions::FORMAT);
+                }
+                let mut nsval = 0;
+                for _ in 0..5 {
+                    i += 1;
+                    nsval = (nsval << 6) + bytes[i as usize] as u32;
+                }
                 // sb.append(new DecimalFormat("000000000").format(nsval));},
                 sb.push_str(&format!("{nsval:0>9}"));
             }
@@ -286,7 +285,7 @@ fn getMessage(bytes: &[u8], start: u32, len: u32) -> String {
         i += 1;
     }
 
-    String::from(sb.trim_end_matches(PAD))
+    Ok(String::from(sb.trim_end_matches(PAD)))
 }
 
 fn subtract_two_single_char_strings(str1: &str, str2: &str) -> usize {
@@ -299,4 +298,36 @@ fn subtract_two_single_char_strings(str1: &str, str2: &str) -> usize {
         ((str2_bytes[0] as usize) << 4) + ((str2_bytes[1] as usize) << 2) + str2_bytes[2] as usize;
 
     str1_u16 - str2_u16
+}
+
+#[cfg(test)]
+mod tests {
+    use super::decode;
+
+    const LETTER_A: u8 = 1;
+    // In code set A: a number of nine digits, in the five codewords after it.
+    const NUMBER: u8 = 31;
+
+    #[test]
+    fn a_number_that_ends_the_message_is_read() {
+        let mut codewords = [LETTER_A; 94];
+        codewords[88] = NUMBER;
+        codewords[89..].copy_from_slice(&[0, 0, 0, 1, 2]);
+        let result = decode(&codewords, 4).expect("decode");
+        assert_eq!(result.getText(), &("A".repeat(87) + "000000066"));
+    }
+
+    #[test]
+    fn a_number_cut_by_the_end_of_the_message_is_a_format_error() {
+        for (mode, length) in [(2, 94), (3, 94), (4, 94), (5, 78)] {
+            for place in length - 5..length {
+                let mut codewords = vec![LETTER_A; length];
+                codewords[place] = NUMBER;
+                assert!(
+                    decode(&codewords, mode).is_err(),
+                    "mode {mode}, place {place}"
+                );
+            }
+        }
+    }
 }
