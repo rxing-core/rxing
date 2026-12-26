@@ -230,12 +230,9 @@ impl OneDReader for TelepenReader {
         runningCount += self.counters.iter().take(startOffset).sum::<u32>();
         let left: f32 = runningCount as f32;
 
-        runningCount += self
-            .counters
-            .iter()
-            .skip(startOffset)
-            .take(self.counterLength - startOffset - end)
-            .sum::<u32>();
+        // `end` is the place of the last bar of the symbol in the row, not a
+        // length: bars of something else may come before the symbol.
+        runningCount += self.counters[startOffset..=end].iter().sum::<u32>();
 
         let right: f32 = runningCount as f32;
 
@@ -696,6 +693,33 @@ mod tests {
 
         let result = TelepenReader::new().decode_row(0, &row, &numeric_hints());
         assert!(matches!(result, Err(Exceptions::FormatException(_))));
+    }
+
+    /// A symbol with other bars on its left. The place of its last bar was
+    /// taken for a length: from the third run before the symbol on, the
+    /// subtraction went below zero, a panic where overflow is checked and a
+    /// right edge at the end of the row elsewhere.
+    #[test]
+    fn a_symbol_right_of_other_bars_says_where_it_lies() {
+        // zint -b TELEPEN_NUM --dump -d 12345X (Zint 2.16.0), 95 modules.
+        let dump = "AA B8 AB AE A2 A2 88 BA B8 EE E2 AA";
+        let edges = |row: &BitArray| {
+            let result = TelepenReader::new()
+                .decode_row(0, row, &numeric_hints())
+                .unwrap();
+            assert_eq!("12345X", result.getText());
+            let points = result.getPoints();
+            (points[0].x, points[1].x)
+        };
+
+        let alone = row_from_dump(dump, 95, 3, 60);
+        assert_eq!((180.0, 465.0), edges(&alone));
+
+        let mut beside = alone;
+        for x in (12..30).chain(36..42).chain(60..90) {
+            beside.set(x);
+        }
+        assert_eq!((180.0, 465.0), edges(&beside));
     }
 
     /// Regression test: an entirely-black row makes the "move to first white
