@@ -98,7 +98,10 @@ impl OneDReader for Code39Reader {
         let cached_row_result = self.decodeRowRXingResult.chars().collect::<Vec<_>>();
 
         if self.usingCheckDigit {
-            let max = cached_row_result.len() - 1;
+            let max = cached_row_result
+                .len()
+                .checked_sub(1)
+                .ok_or(Exceptions::NOT_FOUND)?;
             let mut total = 0;
             for i in 0..max {
                 if let Some(pos) = ALPHABET_STRING.find(

@@ -309,6 +309,11 @@ impl Circle<'_> {
 }
 
 pub fn detect(image: &BitMatrix, try_harder: bool) -> Result<MaxicodeDetectionResult> {
+    // A symbol has 33 rows of 30 modules: a smaller image holds none, and its box has no room.
+    if image.getWidth() < 33 || image.getHeight() < 33 {
+        return Err(Exceptions::NOT_FOUND);
+    }
+
     // find concentric circles
     let Some(mut circles) = find_concentric_circles(image) else {
         return Err(Exceptions::NOT_FOUND);
@@ -1173,7 +1178,8 @@ mod narrow_image_test {
 
     use crate::{
         BinaryBitmap, DecodeHintValue, DecodeHints, Luma8LuminanceSource, Reader,
-        common::HybridBinarizer, maxicode::MaxiCodeReader,
+        common::{BitMatrix, HybridBinarizer},
+        maxicode::MaxiCodeReader,
     };
 
     /// A blank image less than 13 pixels wide used to make the try harder detector loop
@@ -1196,6 +1202,24 @@ mod narrow_image_test {
                 Ok(is_err) => assert!(is_err, "{width}x{height}: blank image must not decode"),
                 Err(_) => panic!("{width}x{height}: MaxiCode detection did not finish"),
             }
+        }
+    }
+
+    /// The rings of a bullseye in an image smaller than a symbol used to stop the detector.
+    #[test]
+    fn a_bullseye_in_a_small_image_is_no_symbol() {
+        for (width, height) in [(26, 26), (32, 32), (26, 40), (40, 26)] {
+            let mut image = BitMatrix::new(width, height).expect("matrix");
+            // Square rings one pixel wide around three white pixels: the detector reads one row
+            // and one column of them.
+            for (y, x) in (6..19).flat_map(|y| (6..19).map(move |x| (y, x))) {
+                let away = 12u32.abs_diff(x).max(12u32.abs_diff(y));
+                if away > 0 && away % 2 == 0 {
+                    image.set(x, y);
+                }
+            }
+            assert!(super::find_concentric_circles(&image).is_some());
+            assert!(super::detect(&image, true).is_err(), "{width}x{height}");
         }
     }
 }
