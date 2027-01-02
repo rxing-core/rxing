@@ -31,8 +31,6 @@ use crate::{Exceptions, LuminanceSource};
 #[derive(Debug, Clone)]
 pub struct RGBLuminanceSource {
     luminances: Box<[u8]>,
-    dataWidth: usize,
-    dataHeight: usize,
     width: usize,
     height: usize,
     invert: bool,
@@ -48,7 +46,7 @@ impl LuminanceSource for RGBLuminanceSource {
         }
         let width = self.get_width();
 
-        let offset = (y) * self.dataWidth;
+        let offset = y * width;
 
         if self.invert {
             Some(Cow::Owned(self.invert_block_of_bytes(
@@ -80,20 +78,26 @@ impl LuminanceSource for RGBLuminanceSource {
     }
 
     fn crop(&self, left: usize, top: usize, width: usize, height: usize) -> Result<Self> {
-        RGBLuminanceSource::new_complex(
-            self.luminances
-                .chunks_exact(self.dataWidth)
+        if left + width > self.width || top + height > self.height {
+            return Err(Exceptions::illegal_argument_with(
+                "Crop rectangle does not fit within image data.",
+            ));
+        }
+
+        // Only the cropped pixels are copied, so the rows of the new source are `width` apart.
+        Ok(Self {
+            luminances: self
+                .luminances
+                .chunks_exact(self.width)
                 .skip(top)
                 .take(height)
-                .flat_map(|row| row.iter().skip(left).take(width))
+                .flat_map(|row| &row[left..left + width])
                 .copied()
                 .collect(),
-            self.dataWidth,
-            self.dataHeight,
             width,
             height,
-        )
-        .map_err(|_| Exceptions::UNSUPPORTED_OPERATION)
+            invert: self.invert,
+        })
     }
 
     fn invert(&mut self) {
@@ -101,7 +105,7 @@ impl LuminanceSource for RGBLuminanceSource {
     }
 
     fn get_luma8_point(&self, x: usize, y: usize) -> u8 {
-        let row_offset = (y) * self.dataWidth;
+        let row_offset = y * self.width;
         let col_offset = x;
 
         self.luminances[row_offset + col_offset]
@@ -114,9 +118,6 @@ impl RGBLuminanceSource {
         height: usize,
         pixels: &[u32],
     ) -> Result<Self> {
-        let dataWidth = width;
-        let dataHeight = height;
-
         // In order to measure pure decoding speed, we convert the entire image to a greyscale array
         // up front, which is the same as the Y channel of the YUVLuminanceSource in the real app.
         //
@@ -140,30 +141,6 @@ impl RGBLuminanceSource {
         }
         Ok(Self {
             luminances: luminances.into_boxed_slice(),
-            dataWidth,
-            dataHeight,
-            width,
-            height,
-            invert: false,
-        })
-    }
-
-    fn new_complex(
-        pixels: Box<[u8]>,
-        data_width: usize,
-        data_height: usize,
-        width: usize,
-        height: usize,
-    ) -> Result<Self> {
-        if width > data_width || height > data_height {
-            return Err(Exceptions::illegal_argument_with(
-                "Crop rectangle does not fit within image data.",
-            ));
-        }
-        Ok(Self {
-            luminances: pixels,
-            dataWidth: data_width,
-            dataHeight: data_height,
             width,
             height,
             invert: false,
